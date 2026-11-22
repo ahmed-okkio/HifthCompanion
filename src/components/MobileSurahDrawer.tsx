@@ -29,7 +29,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
   const [bookmarkedPage, toggleBookmarkedPage] = usePinnedPage(basePath);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
   const hasAutoScrolledRef = useRef(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -74,7 +73,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
   useEffect(() => {
     if (open) {
       document.body.style.overflow = 'hidden';
-      setTimeout(() => searchInputRef.current?.focus(), 150);
     } else {
       document.body.style.overflow = '';
     }
@@ -159,7 +157,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 <circle cx="11" cy="11" r="6" strokeWidth={2} />
               </svg>
               <input
-                ref={searchInputRef}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder={t('reader.searchSurah')}

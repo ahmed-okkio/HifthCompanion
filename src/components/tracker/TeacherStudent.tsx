@@ -1,6 +1,6 @@
 'use client';
 
-import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, logAndReview, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
+import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '@/hooks/useNow';
 import { useRouter } from 'next/navigation';
@@ -16,7 +16,7 @@ import { SubAssignForm, CoveredBy, AttributionProvider, Attribution } from './su
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import NotesThread from './NotesThread';
 import {
-  homeworkStatus, aggregateStatus, focusExamId, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
+  homeworkStatus, doneLogCount, aggregateStatus, focusExamId, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
 } from '@/lib/homework';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
@@ -123,7 +123,7 @@ export default function TeacherStudent({
   // 0014 I1: shared by both StudentSessions mounts — see useSessionsState.
   const sessionsState = useSessionsState(initialSessions, member.schedule);
   // Homework/logs live here too, so the KPI + Agenda counts move with them.
-  const homeworkState = useHomeworkState(initialHomework, logs);
+  const homeworkState = useHomeworkState(initialHomework, logs, circle.teacher_statuses);
   // Annotations live in the desktop profile column; below lg they become a tab.
   const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
@@ -957,17 +957,17 @@ export type Entry =
  * panel, so prescribing/grading/submitting also updates the KPIs and the Agenda
  * tab live — no page refresh, and no reset when a tab switch unmounts the panel.
  */
-export function useHomeworkState(initialHomework: Homework[], initialLogs: ProgressLog[]) {
+export function useHomeworkState(initialHomework: Homework[], initialLogs: ProgressLog[], teacherStatuses: StatusConfig[]) {
   const [items, setItems] = useSynced(initialHomework);
   const [logRows, setLogRows] = useSynced(initialLogs);
   const onGraded = (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) =>
     setLogRows((p) => p.map((l) => (l.id === id ? { ...l, ...grade, reviewed_at: new Date().toISOString() } : l)));
-  // Linked-log count per prescription drives derived status (D10/B4).
+  // Linked-log count per prescription drives derived status (D10/B4); failed grades don't count.
   const linkedCount = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of logRows) if (l.homework_id) m.set(l.homework_id, (m.get(l.homework_id) ?? 0) + 1);
-    return m;
-  }, [logRows]);
+    const byHw = new Map<string, ProgressLog[]>();
+    for (const l of logRows) if (l.homework_id) (byHw.get(l.homework_id) ?? byHw.set(l.homework_id, []).get(l.homework_id)!).push(l);
+    return new Map([...byHw].map(([id, ls]) => [id, doneLogCount(ls, teacherStatuses)]));
+  }, [logRows, teacherStatuses]);
   const openCount = useMemo(
     () => items.filter((h) => homeworkStatus(h, linkedCount.get(h.id) ?? 0, today()) === 'open').length,
     [items, linkedCount],
@@ -992,7 +992,7 @@ export function HomeworkPanel({
   canPrescribe?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { items, setItems, logRows, setLogRows, onGraded, linkedCount } = state;
+  const { items, setItems, logRows, onGraded, linkedCount } = state;
 
   // Logs linked to a prescription (nested under its card) vs open self-submissions.
   const logsByHomework = useMemo(() => {
@@ -1061,9 +1061,6 @@ export function HomeworkPanel({
     }
   }
 
-  // Teacher-submitted homework result → prepend it to the log feed.
-  const onResult = (log: ProgressLog) => vt(() => setLogRows((p) => [log, ...p]));
-
   // Unified review feed: prescription groups + self-submissions in one list,
   // newest first. Each entry carries a sort timestamp (a group uses its newest
   // row's created_at). Self-submissions are no longer a separate section.
@@ -1127,7 +1124,7 @@ export function HomeworkPanel({
             key={entry.key} group={entry.group} locale={locale}
             linkedCount={linkedCount} logsByHomework={logsByHomework}
             teacherStatuses={teacherStatuses} onGraded={onGraded} onEditDeadline={handleEditDeadline}
-            onDelete={handleDeleteHomework} onResult={onResult} membershipId={membershipId}
+            onDelete={handleDeleteHomework}
             canPrescribe={canPrescribe} setId={setId}
           />
         ) : (
@@ -1149,7 +1146,7 @@ export function HomeworkPanel({
 // Header (type + status) is always shown; instructions, deadline editor, entries
 // and their gradeable logs appear only once the card is selected.
 function PrescriptionCard({
-  group, locale, linkedCount, logsByHomework, teacherStatuses, onGraded, onEditDeadline, onDelete, onResult, membershipId, canPrescribe, setId,
+  group, locale, linkedCount, logsByHomework, teacherStatuses, onGraded, onEditDeadline, onDelete, canPrescribe, setId,
 }: {
   canPrescribe: boolean;
   setId: string | null;
@@ -1161,8 +1158,6 @@ function PrescriptionCard({
   onGraded: (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => void;
   onEditDeadline: (ids: string[], value: string) => void;
   onDelete: (ids: string[]) => void;
-  onResult: (log: ProgressLog) => void;
-  membershipId: string;
 }) {
   const { t, fmtNum } = useI18n();
   const [open, setOpen] = useState(false);
@@ -1226,9 +1221,7 @@ function PrescriptionCard({
                 </span>
                 {subs.length === 0
                   ? <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>
-                  : subs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
-                <TeacherResultForm hw={h} membershipId={membershipId} teacherStatuses={teacherStatuses} onResult={onResult} />
-              </div>
+                  : subs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}              </div>
             </div>
           );
         })}
@@ -1241,93 +1234,6 @@ function PrescriptionCard({
           </ActionButton>
         )}
       </>)}
-    </div>
-  );
-}
-
-// --- Teacher submits a log for a homework on the student's behalf --------------
-// Mirrors the student's homework-attach form (StudentCircle LogForm): creates a
-// normal unreviewed submission (student_status) linked to the homework, using
-// the homework's own scope. The teacher can then grade it like any other log.
-function TeacherResultForm({
-  hw, membershipId, teacherStatuses, onResult,
-}: {
-  hw: Homework;
-  membershipId: string;
-  teacherStatuses: StatusConfig[];
-  onResult: (log: ProgressLog) => void;
-}) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [logDate, setLogDate] = useState(today());
-  // Review, submitted in the same shot (D6-teacher): grade + comment + reviewed_at.
-  const [teacherStatus, setTeacherStatus] = useState<string | null>(null);
-  const [comment, setComment] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  async function submit() {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    // Close first: the form has nothing more to say once the values are read.
-    const draft = { comment };
-    setOpen(false);
-    setComment('');
-    try {
-      const log = await logAndReview({
-        membership_id: membershipId,
-        homework_id: hw.id,
-        log_date: logDate,
-        log_type: hw.type,
-        page_start: hw.page_start,
-        page_end: hw.page_end,
-        surah: hw.surah,
-        ayah_start: hw.ayah_start,
-        ayah_end: hw.ayah_end,
-        student_status: null,
-        student_notes: null,
-        teacher_status: teacherStatus,
-        teacher_comment: draft.comment || null,
-      });
-      onResult(log);
-    } catch (e) {
-      // Re-open with the text intact rather than losing the teacher's typing.
-      setOpen(true);
-      setComment(draft.comment);
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="btn btn-ghost btn-sm self-start">
-        {t('homework.submitForStudent')}
-      </button>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2 mt-1">
-      <label className="flex flex-col gap-1 text-xs text-secondary">
-        {t('log.date')}
-        <input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)}
-               className="input input-sm min-h-8" />
-      </label>
-      <span className="text-xs text-muted">{t('grade.teacherStatus')}</span>
-      <GradeButtons statuses={teacherStatuses} value={teacherStatus} onPick={setTeacherStatus} />
-      <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('grade.comment')} className="input input-sm min-h-8" />
-      {error && <span className="text-xs text-danger">{error}</span>}
-      <div className="flex gap-2">
-        <ActionButton onClick={submit} disabled={busy} className="btn btn-primary btn-sm self-start">
-          {t('log.submit')}
-        </ActionButton>
-        <button onClick={() => setOpen(false)} className="btn btn-ghost btn-sm">
-          {t('common.cancel')}
-        </button>
-      </div>
     </div>
   );
 }
@@ -1912,7 +1818,7 @@ export function GradeableLog({
     <div className={`flex flex-col gap-1 ${divided ? 'border-t border-subtle pt-2' : ''}`}>
       <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0">
         <span className="text-sm font-medium text-primary">
-          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}–{fmtNum(l.page_end)}
+          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`}
           {l.surah && l.ayah_start ? ` · ${fmtNum(l.surah)}:${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : ''}
         </span>
         <span className="flex items-center gap-2 shrink-0">
@@ -1930,7 +1836,7 @@ export function GradeableLog({
         // Locked/graded — mirrors the student-side treatment (G4).
         <div className="flex flex-col gap-0.5 mt-1">
           <div className="text-xs text-accent">
-            {t('grade.reviewed')}{l.teacher_status && <>: <GradeMark label={l.teacher_status} statuses={statuses} /></>}
+            {t('grade.reviewed')}{l.teacher_status && <> · <GradeMark label={l.teacher_status} statuses={statuses} /></>}
             {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
           </div>
           {/* E4/E5: who graded — teacher vs "· sub". */}

@@ -874,8 +874,13 @@ export function gradePair(statuses: StatusConfig[]) {
 export function GradeMark({ label, statuses }: { label: string; statuses: StatusConfig[] }) {
   const { t } = useI18n();
   const p = statuses.find((s) => s.label === label)?.polarity;
-  if (p === 'positive') return <span role="img" aria-label={t('grade.pass')} className="inline-flex align-middle text-green-600"><Icon name="check" size={14} /></span>;
-  if (p === 'negative') return <span role="img" aria-label={t('grade.fail')} className="inline-flex align-middle text-danger"><Icon name="x" size={14} /></span>;
+  const mark = (name: string, icon: 'check' | 'x', color: string) => (
+    <span role="img" aria-label={name} className={`inline-flex items-center gap-0.5 align-middle font-medium ${color}`}>
+      <Icon name={icon} size={14} />{name}
+    </span>
+  );
+  if (p === 'positive') return mark(t('grade.pass'), 'check', 'text-green-600');
+  if (p === 'negative') return mark(t('grade.fail'), 'x', 'text-danger');
   return <>{label}</>;
 }
 

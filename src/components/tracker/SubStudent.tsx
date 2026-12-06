@@ -44,7 +44,7 @@ export default function SubStudent({
   const [err, setErr] = useState<string | null>(null);
   // C4: grade fields only (the DB stamps graded_by). Shared with HomeworkPanel so
   // marking a prescription updates this tab and the KPI without a refresh.
-  const homeworkState = useHomeworkState(homework, logs);
+  const homeworkState = useHomeworkState(homework, logs, teacherStatuses);
   const { logRows, onGraded } = homeworkState;
 
   const covered = new Set(coveredInstants.map(key));

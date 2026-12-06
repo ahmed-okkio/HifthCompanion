@@ -10,7 +10,7 @@ import { type NewProgressLog } from '@/lib/services/progressLog';
 import { useRouter } from 'next/navigation';
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import { NoteCard } from './NotesThread';
-import { homeworkStatus, aggregateStatus, focusExamId, groupHomework, nearestFirst, homeworkEntryLabel, homeworkTarget, type HomeworkStatus } from '@/lib/homework';
+import { homeworkStatus, doneLogCount, aggregateStatus, focusExamId, groupHomework, nearestFirst, homeworkEntryLabel, homeworkTarget, type HomeworkStatus } from '@/lib/homework';
 import { recurringSlots, sectionSessions } from '@/lib/recurrence';
 import { getSurahForPage, getAyahsOnPage, getPageForAyah, juzPageBounds } from '@/lib/quran';
 import MarkedPagesList from '@/components/MarkedPagesList';
@@ -171,7 +171,7 @@ export default function StudentCircle({
           {/* Everything waiting on the student: homework (E2/E3/E4/E6), exams, today's session, new notes. */}
           {tab === 'todo' && (
             <TodoList
-              homework={initialHomework} exams={initialExams} logs={logs} statuses={statuses}
+              homework={initialHomework} exams={initialExams} logs={logs} statuses={statuses} teacherStatuses={circle.teacher_statuses}
               sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy}
               newNotes={newNotes} onOpenNotes={() => selectTab('log')}
               membershipId={membership.id} onCreated={addLog}
@@ -379,12 +379,13 @@ type TodoItem =
   | { kind: 'notes'; key: string; date: string };
 
 function TodoList({
-  homework, exams, logs, statuses, sessions, schedule, coveredBy, newNotes, onOpenNotes, membershipId, onCreated,
+  homework, exams, logs, statuses, teacherStatuses, sessions, schedule, coveredBy, newNotes, onOpenNotes, membershipId, onCreated,
 }: {
   homework: Homework[];
   exams: Exam[];
   logs: ProgressLog[];
   statuses: StatusConfig[];
+  teacherStatuses: StatusConfig[];
   sessions: Session[];
   schedule: Recurrence | null;
   coveredBy?: Record<string, string>;
@@ -415,7 +416,7 @@ function TodoList({
     const list: TodoItem[] = [
       // Done work leaves the list: submitted homework and graded exams (they stay in Log/Exams).
       ...groupHomework(homework).filter((g) => aggregateStatus(
-        g.items.map((h) => homeworkStatus(h, (linked.get(h.id) ?? []).length, day))) !== 'completed').map((g) => ({
+        g.items.map((h) => homeworkStatus(h, doneLogCount(linked.get(h.id) ?? [], teacherStatuses), day))) !== 'completed').map((g) => ({
         kind: 'homework' as const, key: `hw:${g.key}`, items: g.items,
         date: g.items[0].deadline ?? g.items[0].created_at.slice(0, 10),
       })),
@@ -424,7 +425,7 @@ function TodoList({
       ...(newNotes > 0 ? [{ kind: 'notes' as const, key: 'notes', date: day }] : []),
     ];
     return list.sort((a, b) => nearestFirst(a.date, b.date, day));
-  }, [homework, exams, sessions, schedule, now, newNotes, day, linked]);
+  }, [homework, exams, sessions, schedule, now, newNotes, day, linked, teacherStatuses]);
   const focusId = focusExamId(exams, day);
 
   return (
@@ -436,7 +437,7 @@ function TodoList({
           switch (item.kind) {
             case 'homework':
               return <HomeworkCard key={item.key} items={item.items} linked={linked}
-                statuses={statuses} membershipId={membershipId} onCreated={onCreated} />;
+                statuses={statuses} teacherStatuses={teacherStatuses} membershipId={membershipId} onCreated={onCreated} />;
             case 'exam':
               return <ExamCard key={item.key} exam={item.exam} locale={locale} defaultOpen={item.exam.id === focusId} />;
             case 'session': {
@@ -469,18 +470,19 @@ function TodoList({
 }
 
 function HomeworkCard({
-  items, linked, statuses, membershipId, onCreated,
+  items, linked, statuses, teacherStatuses, membershipId, onCreated,
 }: {
   items: Homework[];
   linked: Map<string, ProgressLog[]>;
   statuses: StatusConfig[];
+  teacherStatuses: StatusConfig[];
   membershipId: string;
   onCreated: (log: ProgressLog) => void;
 }) {
   const { t, locale, fmtNum } = useI18n();
   const [attaching, setAttaching] = useState<string | null>(null); // per-entry (row) attach form
   const groupStatus = aggregateStatus(
-    items.map((h) => homeworkStatus(h, (linked.get(h.id) ?? []).length, today())),
+    items.map((h) => homeworkStatus(h, doneLogCount(linked.get(h.id) ?? [], teacherStatuses), today())),
   );
   const first = items[0];
 
@@ -501,7 +503,7 @@ function HomeworkCard({
       {/* One entry (surah row) per line; linking + status stay per row (H4) */}
       {items.map((h) => {
         const linkedLogs = linked.get(h.id) ?? [];
-        const open = homeworkStatus(h, linkedLogs.length, today()) === 'open';
+        const open = homeworkStatus(h, doneLogCount(linkedLogs, teacherStatuses), today()) === 'open';
         return (
           <div key={h.id} className="flex flex-col gap-1 border-t border-subtle pt-2">
             {items.length > 1 && (
@@ -518,7 +520,7 @@ function HomeworkCard({
             />
             {linkedLogs.map((l) => (
               <div key={l.id} className="text-xs flex items-center gap-1 text-secondary ps-2">
-                <Icon name="check" size={13} /> p{fmtNum(l.page_start)}–{fmtNum(l.page_end)} · {l.log_date}
+                <Icon name="check" size={13} /> p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`} · {l.log_date}
                 {l.student_status ? ` · ${l.student_status}` : ''}
               </div>
             ))}
@@ -836,7 +838,7 @@ function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teach
       style={{ viewTransitionName: vtName('log', l.id) }}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-primary">
-          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}–{fmtNum(l.page_end)}
+          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`}
           {l.surah && l.ayah_start ? ` · ${fmtNum(l.surah)}:${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : ''}
           {l.homework_id && <span className="badge badge-muted text-micro ms-2">{t('homework.assignedToYou')}</span>}
         </span>
@@ -845,7 +847,7 @@ function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teach
       {l.student_status && <div className="text-xs mt-1 text-secondary">{l.student_status}</div>}
       {l.reviewed_at ? (
         <div className="text-xs mt-1 text-green-600">
-          {t('grade.reviewed')}{l.teacher_status && <>: <GradeMark label={l.teacher_status} statuses={teacherStatuses} /></>}
+          {t('grade.reviewed')}{l.teacher_status && <> · <GradeMark label={l.teacher_status} statuses={teacherStatuses} /></>}
           {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
         </div>
       ) : (

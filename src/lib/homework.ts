@@ -1,4 +1,4 @@
-import type { Exam, Homework } from '@/types';
+import type { Exam, Homework, ProgressLog, StatusConfig } from '@/types';
 import { AYAH_COUNTS, SURAH_FIRST_PAGES, TOTAL_PAGES, TOTAL_SURAHS, getJuzForPage, getSurahName } from '@/lib/quran';
 
 // Pure homework logic — no supabase import so B4 unit tests can import it freely.
@@ -21,6 +21,19 @@ export function homeworkStatus(
   if (linkedLogCount >= 1) return 'completed';
   if (!homework.deadline || homework.deadline >= today) return 'open';
   return 'missed';
+}
+
+/**
+ * Linked logs that count toward homeworkStatus: a submission the teacher graded
+ * as a fail (negative polarity) doesn't complete the homework — it stays open
+ * for a redo. Ungraded and passed submissions count.
+ */
+export function doneLogCount(
+  logs: Pick<ProgressLog, 'teacher_status'>[],
+  teacherStatuses: Pick<StatusConfig, 'label' | 'polarity'>[],
+): number {
+  const failed = new Set(teacherStatuses.filter((s) => s.polarity === 'negative').map((s) => s.label));
+  return logs.filter((l) => !l.teacher_status || !failed.has(l.teacher_status)).length;
 }
 
 /**

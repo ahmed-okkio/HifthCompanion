@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { homeworkStatus, wholeSurahPages, aggregateStatus, focusExamId, groupHomework, homeworkTarget, nearestFirst } from '../lib/homework';
+import { homeworkStatus, doneLogCount, wholeSurahPages, aggregateStatus, focusExamId, groupHomework, homeworkTarget, nearestFirst } from '../lib/homework';
 import { SURAH_FIRST_PAGES, TOTAL_PAGES, JUZ_START_PAGES, juzPageBounds } from '../lib/quran';
 import type { Homework } from '../types';
 
@@ -109,5 +109,15 @@ describe('nearestFirst (To do ordering)', () => {
     const dates = ['2026-07-01', '2026-07-20', '2026-07-10', '2026-07-09', '2026-07-11'];
     expect(dates.sort((a, b) => nearestFirst(a, b, today)))
       .toEqual(['2026-07-10', '2026-07-11', '2026-07-20', '2026-07-09', '2026-07-01']);
+  });
+});
+
+describe('doneLogCount', () => {
+  const statuses = [{ label: 'Pass', polarity: 'positive' as const }, { label: 'Needs work', polarity: 'negative' as const }];
+  it('counts ungraded and passed submissions, not failed ones', () => {
+    expect(doneLogCount([{ teacher_status: null }, { teacher_status: 'Pass' }, { teacher_status: 'Needs work' }], statuses)).toBe(2);
+  });
+  it('a failed-only submission leaves the homework open', () => {
+    expect(homeworkStatus({ deadline: null }, doneLogCount([{ teacher_status: 'Needs work' }], statuses), '2026-07-01')).toBe('open');
   });
 });

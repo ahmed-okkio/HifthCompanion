@@ -267,6 +267,19 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await student.getByRole('tab', { name: 'To Do' }).click();
     await expect(student.getByText('New notes from your teacher')).toHaveCount(0);
 
+    // 7b) Teacher marks the open homework ✓ straight from its card (no student
+    //     submission) → it completes, and drops off the student's To Do.
+    await teacher.reload();
+    await teacher.getByRole('tab', { name: 'Homework' }).click();
+    const hwHeader = teacher.getByRole('button', { name: /Memorize.*Faatiha/ });
+    await hwHeader.click();
+    const hwCard = teacher.locator('.card').filter({ has: hwHeader });
+    await hwCard.getByRole('button', { name: 'Pass' }).click();
+    await hwCard.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(hwCard.getByText('Completed')).toBeVisible();
+    await student.reload();
+    await expect(student.locator('.card').filter({ hasText: 'Due' })).toHaveCount(0);
+
     // 8) Notes are a log type: no Notes tab, no Homework-due card; a text-only
     //    "Note" entry from the Log form lands in the Log feed and survives reload.
     await expect(student.getByRole('tab', { name: 'Notes' })).toHaveCount(0);

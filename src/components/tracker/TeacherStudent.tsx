@@ -1,6 +1,6 @@
 'use client';
 
-import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
+import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, logAndReview, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '@/hooks/useNow';
 import { useRouter } from 'next/navigation';
@@ -992,7 +992,7 @@ export function HomeworkPanel({
   canPrescribe?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { items, setItems, logRows, onGraded, linkedCount } = state;
+  const { items, setItems, logRows, setLogRows, onGraded, linkedCount } = state;
 
   // Logs linked to a prescription (nested under its card) vs open self-submissions.
   const logsByHomework = useMemo(() => {
@@ -1061,6 +1061,26 @@ export function HomeworkPanel({
     }
   }
 
+  // Teacher marks a homework directly (no student submission): the graded log
+  // shows at once and is swapped for the server row, or removed if the write fails.
+  async function handleMark(h: Homework, grade: { teacher_status: string; teacher_comment: string | null }) {
+    const now = new Date().toISOString();
+    const draft = {
+      membership_id: membershipId, homework_id: h.id, log_date: today(), log_type: h.type,
+      page_start: h.page_start, page_end: h.page_end, surah: h.surah, ayah_start: h.ayah_start, ayah_end: h.ayah_end,
+      student_status: null, student_notes: null,
+    };
+    const tmpId = `pending-${h.id}-${now}`;
+    vt(() => setLogRows((p) => [{ ...draft, ...grade, id: tmpId, reviewed_at: now, created_at: now, updated_at: now }, ...p]));
+    try {
+      const log = await logAndReview({ ...draft, ...grade });
+      setLogRows((p) => p.map((l) => (l.id === tmpId ? log : l)));
+    } catch (e) {
+      vt(() => setLogRows((p) => p.filter((l) => l.id !== tmpId)));
+      throw e;
+    }
+  }
+
   // Unified review feed: prescription groups + self-submissions in one list,
   // newest first. Each entry carries a sort timestamp (a group uses its newest
   // row's created_at). Self-submissions are no longer a separate section.
@@ -1124,7 +1144,7 @@ export function HomeworkPanel({
             key={entry.key} group={entry.group} locale={locale}
             linkedCount={linkedCount} logsByHomework={logsByHomework}
             teacherStatuses={teacherStatuses} onGraded={onGraded} onEditDeadline={handleEditDeadline}
-            onDelete={handleDeleteHomework}
+            onDelete={handleDeleteHomework} onMark={handleMark}
             canPrescribe={canPrescribe} setId={setId}
           />
         ) : (
@@ -1146,7 +1166,7 @@ export function HomeworkPanel({
 // Header (type + status) is always shown; instructions, deadline editor, entries
 // and their gradeable logs appear only once the card is selected.
 function PrescriptionCard({
-  group, locale, linkedCount, logsByHomework, teacherStatuses, onGraded, onEditDeadline, onDelete, canPrescribe, setId,
+  group, locale, linkedCount, logsByHomework, teacherStatuses, onGraded, onEditDeadline, onDelete, onMark, canPrescribe, setId,
 }: {
   canPrescribe: boolean;
   setId: string | null;
@@ -1158,6 +1178,7 @@ function PrescriptionCard({
   onGraded: (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => void;
   onEditDeadline: (ids: string[], value: string) => void;
   onDelete: (ids: string[]) => void;
+  onMark: (h: Homework, grade: { teacher_status: string; teacher_comment: string | null }) => Promise<void>;
 }) {
   const { t, fmtNum } = useI18n();
   const [open, setOpen] = useState(false);
@@ -1221,7 +1242,11 @@ function PrescriptionCard({
                 </span>
                 {subs.length === 0
                   ? <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>
-                  : subs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}              </div>
+                  : subs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
+                {(linkedCount.get(h.id) ?? 0) === 0 && (
+                  <TeacherMark statuses={teacherStatuses} onMark={(grade) => onMark(h, grade)} />
+                )}
+              </div>
             </div>
           );
         })}
@@ -1234,6 +1259,42 @@ function PrescriptionCard({
           </ActionButton>
         )}
       </>)}
+    </div>
+  );
+}
+
+// --- Teacher marks a homework entry ✓/✗ straight from the card ---------------
+// Shown while the entry isn't done (no submission, or only failed ones).
+function TeacherMark({ statuses, onMark }: {
+  statuses: StatusConfig[];
+  onMark: (grade: { teacher_status: string; teacher_comment: string | null }) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<string | null>(null);
+  const [comment, setComment] = useState('');
+
+  async function mark() {
+    if (!status) return;
+    const draft = { teacher_status: status, teacher_comment: comment || null };
+    setStatus(null);
+    setComment('');
+    try {
+      await onMark(draft);
+    } catch (e) {
+      setStatus(draft.teacher_status);
+      setComment(draft.teacher_comment ?? '');
+      throw e;
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-1">
+      <GradeButtons statuses={statuses} value={status} onPick={setStatus} />
+      <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('grade.comment')}
+             className="input input-sm min-h-8 flex-1 min-w-32" />
+      <ActionButton onClick={mark} disabled={!status} className="btn btn-primary btn-sm">
+        {t('grade.markReviewed')}
+      </ActionButton>
     </div>
   );
 }

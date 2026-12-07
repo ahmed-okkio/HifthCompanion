@@ -19,6 +19,7 @@ import { NumberStepper } from '@/components/ui';
 import { createWird, updateWird } from '@/lib/services/wird';
 import { dailyRate, portionSizes, projectedFinishDays } from '@/lib/wirdRate';
 import { TOTAL_PAGES, getAyahsOnPage, getSurahName } from '@/lib/quran';
+import { surahPages } from '@/lib/wirdRead';
 import { ScopePicker, type Preset, type ScopeValue } from './ScopePicker';
 
 const PERIODS = [1, 7, 14, 30] as const;
@@ -30,6 +31,7 @@ export interface WirdEdit {
   scope_source: ScopeValue['scope_source'];
   page_start: number;
   page_end: number;
+  surahs?: number[] | null;
   pages_per_period: number;
   period_days: number;
 }
@@ -64,11 +66,11 @@ export default function WirdForm({
   const [name, setName] = useState(wird?.name ?? '');
   const [openedAt] = useState(() => Date.now());
   const [preset, setPreset] = useState<Preset>(
-    wird ? (wird.scope_source === 'memorized' ? 'memorized' : '') : 'whole',
+    wird ? (wird.scope_source === 'pages' ? '' : wird.scope_source) : 'whole',
   );
   const [scope, setScope] = useState<ScopeValue>(
     wird
-      ? { scope_source: wird.scope_source, page_start: wird.page_start, page_end: wird.page_end }
+      ? { scope_source: wird.scope_source, page_start: wird.page_start, page_end: wird.page_end, surahs: wird.surahs ?? undefined }
       : { scope_source: 'pages', page_start: 1, page_end: TOTAL_PAGES },
   );
   const [pagesPerPeriod, setPagesPerPeriod] = useState(wird?.pages_per_period ?? 1);
@@ -103,15 +105,19 @@ export default function WirdForm({
       ? t('wird.dailyPortion', { n: minSize })
       : t('wird.dailyPortionRange', { min: minSize, max: maxSize });
 
-  // Pages in one pass. For 'memorized' the range is server-derived, so use the
-  // caller's memorized pages for the start bounds and projection.
-  const memorized = scope.scope_source === 'memorized';
+  // Pages in one pass. For 'memorized' and 'surahs' the range is server-derived
+  // and gappy, so use their page lists for the start bounds and projection.
+  const gappy =
+    scope.scope_source === 'memorized' ? memorizedPages
+      : scope.scope_source === 'surahs' ? surahPages(scope.surahs ?? [])
+        : null;
   const endBeforeStart = scope.scope_source === 'pages' && scope.page_end < scope.page_start;
-  const lo = memorized ? memorizedPages[0] : scope.page_start;
-  const hi = memorized ? memorizedPages[memorizedPages.length - 1] : scope.page_end;
-  const showStart = !editing && !endBeforeStart && (!memorized || memorizedPages.length > 0);
+  const noSurahs = scope.scope_source === 'surahs' && gappy?.length === 0;
+  const lo = gappy ? gappy[0] : scope.page_start;
+  const hi = gappy ? gappy[gappy.length - 1] : scope.page_end;
+  const showStart = !editing && !endBeforeStart && (!gappy || gappy.length > 0);
   // Clamped at render so a scope change never leaves the start outside it.
-  // Memorized: the stepper only offers memorized pages (gaps skipped).
+  // Gappy scopes: the stepper only offers their pages (gaps skipped).
   const firstPage = showStart ? Math.min(Math.max(startPage ?? lo, lo), hi) : lo;
   // What the start page holds, e.g. "Al-Baqara 6–16" or "Al-Ikhlas 1–4 · Al-Falaq 1–5".
   const onPage = showStart ? getAyahsOnPage(firstPage) : [];
@@ -122,8 +128,8 @@ export default function WirdForm({
       return `${getSurahName(s, locale)} ${a === b ? a : `${a}–${b}`}`;
     })
     .join(' · ');
-  const passPages = memorized
-    ? memorizedPages.filter((p) => p >= firstPage).length
+  const passPages = gappy
+    ? gappy.filter((p) => p >= firstPage).length
     : scope.page_end - firstPage + 1;
 
   const finishDays = passPages > 0 ? projectedFinishDays(passPages, rate) : 0;
@@ -137,6 +143,7 @@ export default function WirdForm({
   const submit = () => {
     if (name.trim() === '') { setError(t('wird.errorName')); return; }
     if (endBeforeStart) { setError(t('wird.errorEndBeforeStart')); return; }
+    if (noSurahs) { setError(t('wird.errorNoSurahs')); return; }
     setError('');
     setPending(true); // dialog vanishes now; write runs in the background
     onSubmitStart?.(); // parent shows a loading placeholder for the gap
@@ -145,6 +152,7 @@ export default function WirdForm({
       scope_source: scope.scope_source,
       page_start: scope.scope_source === 'pages' ? scope.page_start : undefined,
       page_end: scope.scope_source === 'pages' ? scope.page_end : undefined,
+      surahs: scope.scope_source === 'surahs' ? scope.surahs : undefined,
       start_page: showStart ? firstPage : undefined,
       pages_per_period: pagesPerPeriod,
       period_days: periodDays,
@@ -218,7 +226,7 @@ export default function WirdForm({
                 value={firstPage}
                 min={lo}
                 max={hi}
-                values={memorized ? memorizedPages : undefined}
+                values={gappy ?? undefined}
                 onChange={setStartPage}
               />
               <span data-testid="start-page-content" className="text-sm font-semibold text-primary">

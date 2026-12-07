@@ -560,7 +560,7 @@ class MockQueryBuilder {
       } else if (table === 'wird') {
         // Mirrors the column defaults in 20260921000001_wird.sql.
         row = {
-          user_id: this.userId, scope_source: 'pages', cycle_seq: 1,
+          user_id: this.userId, scope_source: 'pages', surahs: null, cycle_seq: 1,
           created_at: now, updated_at: now, deleted_at: null, ...row,
         };
       } else if (table === 'wird_entry') {

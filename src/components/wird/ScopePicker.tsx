@@ -3,41 +3,30 @@
 /**
  * ScopePicker — the scope half of the wird form (K2–K6).
  *
- * A SegmentedControl of four presets (whole mushaf / juz range / one sūra /
- * what I've memorized). Each preset FILLS page_start/page_end (K2); the two
+ * A SegmentedControl of four presets (whole mushaf / juz range / sūras /
+ * what I've memorized). 'whole' and 'juz' FILL page_start/page_end (K2); the two
  * page NumberSteppers below stay editable, and editing either clears the active
  * preset (K3). 'memorized' hides the page steppers, sets scope_source
- * 'memorized' and shows the D8/K5 note; every other preset is 'pages' (K6).
- *
- * All page maths comes from @/lib/quran — nothing is reinvented here. The sūra
- * end page is the next sūra's first page − 1, and 604 for An-Nās, the last sūra
- * (K4 — there is no "next sūra").
+ * 'memorized' and shows the D8/K5 note. 'surahs' picks any set of sūras (read in
+ * mushaf order, skipping the pages between them) and hides the steppers too; the
+ * service derives the page envelope. The rest are 'pages' (K6).
  */
 
 import { useState } from 'react';
 import { useI18n } from '@/components/I18nProvider';
 import { SegmentedControl, NumberStepper } from '@/components/ui';
 import { SurahCombobox } from '@/components/tracker/ui';
-import {
-  juzPageBounds,
-  SURAH_FIRST_PAGES,
-  TOTAL_JUZ,
-  TOTAL_SURAHS,
-  TOTAL_PAGES,
-} from '@/lib/quran';
+import { juzPageBounds, getSurahName, TOTAL_JUZ, TOTAL_SURAHS, TOTAL_PAGES } from '@/lib/quran';
 import type { WirdScopeSource } from '@/types';
 
-export type Preset = 'whole' | 'juz' | 'surah' | 'memorized' | '';
+export type Preset = 'whole' | 'juz' | 'surahs' | 'memorized' | '';
 
 export interface ScopeValue {
   scope_source: WirdScopeSource;
   page_start: number;
   page_end: number;
-}
-
-/** K4: a sūra's last page = next sūra's first page − 1, or 604 for An-Nās. */
-export function surahEndPage(surah: number): number {
-  return surah >= TOTAL_SURAHS ? TOTAL_PAGES : SURAH_FIRST_PAGES[surah + 1] - 1;
+  /** 'surahs' scope only, ascending. */
+  surahs?: number[];
 }
 
 export function ScopePicker({
@@ -53,11 +42,12 @@ export function ScopePicker({
   setValue: (v: ScopeValue) => void;
   canUseMemorized: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, fmtNum } = useI18n();
   // Juz-range picker state; only meaningful while preset === 'juz'.
   const [juzFrom, setJuzFrom] = useState(1);
   const [juzTo, setJuzTo] = useState(1);
-  const [surah, setSurah] = useState(0);
+  // Kept across preset switches so flipping away and back restores the picks.
+  const [surahs, setSurahs] = useState<number[]>(value.surahs ?? []);
 
   const pickPreset = (key: string) => {
     const p = key as Preset;
@@ -67,9 +57,9 @@ export function ScopePicker({
     } else if (p === 'juz') {
       setPreset(p);
       fillJuz(juzFrom, juzTo);
-    } else if (p === 'surah') {
+    } else if (p === 'surahs') {
       setPreset(p);
-      if (surah) fillSurah(surah);
+      fillSurahs(surahs);
     } else if (p === 'memorized') {
       if (!canUseMemorized) return;
       setPreset(p);
@@ -89,12 +79,10 @@ export function ScopePicker({
     });
   };
 
-  const fillSurah = (s: number) => {
-    setValue({
-      scope_source: 'pages',
-      page_start: SURAH_FIRST_PAGES[s],
-      page_end: surahEndPage(s),
-    });
+  // Page bounds are derived server-side from the surahs; leave them as-is here.
+  const fillSurahs = (list: number[]) => {
+    setSurahs(list);
+    setValue({ ...value, scope_source: 'surahs', surahs: list });
   };
 
   // K3: hand-editing either page number drops the preset (now a custom range).
@@ -110,7 +98,7 @@ export function ScopePicker({
   const presets = [
     { key: 'whole', label: t('wird.presetWhole') },
     { key: 'juz', label: t('wird.presetJuz') },
-    { key: 'surah', label: t('wird.presetSurah') },
+    { key: 'surahs', label: t('wird.presetSurahs') },
     { key: 'memorized', label: t('wird.presetMemorized') },
   ];
 
@@ -140,20 +128,42 @@ export function ScopePicker({
         </div>
       )}
 
-      {preset === 'surah' && (
-        <SurahCombobox
-          value={surah}
-          onChange={(s) => { setSurah(s); if (s) fillSurah(s); }}
-          locale={locale}
-          placeholder={t('homework.searchSurah')}
-        />
+      {preset === 'surahs' && (
+        <div className="flex flex-col gap-2">
+          {surahs.length > 0 && (
+            <ul className="list-none m-0 p-0 flex flex-wrap gap-2" aria-label={t('wird.presetSurahs')}>
+              {surahs.map((s) => (
+                <li key={s} className="flex items-center gap-1 ps-3 rounded-full bg-accent-muted text-sm text-primary">
+                  {fmtNum(s)}. {getSurahName(s, locale)}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon btn-sm"
+                    aria-label={t('wird.removeSurah', { name: getSurahName(s, locale) })}
+                    onClick={() => fillSurahs(surahs.filter((x) => x !== s))}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <SurahCombobox
+            value={0}
+            onChange={(s) => { if (s) fillSurahs([...surahs, s].sort((a, b) => a - b)); }}
+            surahs={Array.from({ length: TOTAL_SURAHS }, (_, i) => i + 1).filter((s) => !surahs.includes(s))}
+            locale={locale}
+            placeholder={t('wird.addSurah')}
+          />
+        </div>
       )}
 
-      {preset === 'memorized' ? (
+      {preset === 'memorized' && (
         <p className="text-sm text-secondary leading-normal">
           {t('wird.memorizedNote')}
         </p>
-      ) : (
+      )}
+
+      {preset !== 'memorized' && preset !== 'surahs' && (
         <div className="flex flex-wrap items-end gap-2">
           <NumberStepper
             label={t('wird.pageStart')}

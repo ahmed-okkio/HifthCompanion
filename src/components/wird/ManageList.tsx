@@ -24,6 +24,7 @@ import WirdHeatmap from './WirdHeatmap';
 import PortionSheet, { type PortionChoice, type PortionEdit } from './PortionSheet';
 import type { WirdScopeSource } from '@/types';
 import { localDate } from '@/lib/localDate';
+import { getSurahName } from '@/lib/quran';
 
 export interface ManageRow extends WirdEdit {
   scope_source: WirdScopeSource;
@@ -90,7 +91,9 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
   const scopeText =
     row.scope_source === 'memorized'
       ? t('wird.scopeMemorized')
-      : t('wird.scopePages', { range: `${fmtNum(row.page_start)}–${fmtNum(row.page_end)}` });
+      : row.scope_source === 'surahs'
+        ? (row.surahs ?? []).map((s) => getSurahName(s, locale)).join(' · ')
+        : t('wird.scopePages', { range: `${fmtNum(row.page_start)}–${fmtNum(row.page_end)}` });
   const rateText = `${fmtNum(row.pages_per_period)} ${t('wird.ratePages')} · ${t(`wird.period${row.period_days}` as 'wird.period1')}`;
 
   async function loadHistory() {

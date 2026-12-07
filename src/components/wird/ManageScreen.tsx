@@ -20,6 +20,7 @@ async function fetchManage() {
     scope_source: w.scope_source,
     page_start: w.page_start,
     page_end: w.page_end,
+    surahs: w.surahs,
     pages_per_period: w.pages_per_period,
     period_days: w.period_days,
     doneDates: entriesByWird[w.id] ?? [],

@@ -33,7 +33,7 @@ import ReminderSheet, { reminderSheetStart, type ReminderSheetStart } from './Re
 export interface WirdCardData {
   id: string;
   name: string;
-  scope: { memorized: true } | { memorized: false; range: string };
+  scope: { memorized: true } | { memorized: false; range: string; surahs?: string };
   opening: string;
   closing: string;
   portionRange: string;

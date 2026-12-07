@@ -64,7 +64,7 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
 
   const scopeText = card.scope.memorized
     ? t('wird.scopeMemorized')
-    : t('wird.scopePages', { range: card.scope.range });
+    : card.scope.surahs ?? t('wird.scopePages', { range: card.scope.range });
 
   const done = card.doneToday || justDone;
 

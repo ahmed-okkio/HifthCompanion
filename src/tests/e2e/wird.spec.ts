@@ -238,6 +238,33 @@ test.describe('Wird daily screen', () => {
     }
   });
 
+  test('create: a wird over several surahs reads only their pages', async ({ page }) => {
+    guardConsole(page);
+    await reset(page, []);
+
+    await page.goto('/wird');
+    await streamSettled(page);
+    await page.getByRole('button', { name: 'New wird' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'New wird' });
+    await dialog.getByLabel('Name').fill('Night surahs');
+    await dialog.getByRole('button', { name: 'Sūras' }).click();
+    const add = dialog.getByPlaceholder('Add a sūra…');
+    for (const q of ['114', '67', '1']) {
+      await add.fill(q);
+      await add.press('Enter');
+    }
+    // Remove one again: Al-Fatiha drops out of the wird.
+    await dialog.getByRole('button', { name: /^Remove Al-Faatiha/ }).click();
+    await dialog.getByRole('button', { name: 'Create' }).click();
+
+    // Outcome, read back from the server: Al-Mulk (562–564) + An-Nas (604) = 4
+    // pages, the 39 pages between them skipped; the card names both surahs.
+    await page.goto('/wird');
+    await streamSettled(page);
+    await expect(page.getByText('4 pages to go')).toHaveCount(1);
+    await expect(page.getByText(/Al-Mulk · An-Naas/)).toHaveCount(1);
+  });
+
   test('create: a memorized wird can start midway, skipping gap pages', async ({ page }) => {
     guardConsole(page);
     await reset(page, []);

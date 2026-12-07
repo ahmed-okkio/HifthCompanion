@@ -2,7 +2,7 @@
 
 import { createClient, createClientAction } from '@/lib/supabase/server';
 import { dailyRate, portionSize, wrapCycle, coveredCount, splitRead, type WirdCycle } from '@/lib/wirdRate';
-import { me, memorizedBounds, cyclePages } from '@/lib/wirdRead';
+import { me, memorizedBounds, cyclePages, surahPages } from '@/lib/wirdRead';
 import { getMyMemorization, getMyProfile } from '@/lib/services/profile';
 import { localDate } from '@/lib/localDate';
 import type { Wird, WirdEntry, WirdScopeSource } from '@/types';
@@ -25,16 +25,43 @@ async function todayLocal(): Promise<string> {
   return localDate((await getMyProfile())?.timezone);
 }
 
+interface ScopeInput {
+  scope_source: WirdScopeSource;
+  page_start?: number;
+  page_end?: number;
+  surahs?: number[];
+}
+
+/** A wird's stored scope from the form's input. Surahs are validated here (trust boundary). */
+async function resolveScope(
+  input: ScopeInput,
+): Promise<{ page_start: number; page_end: number; surahs: number[] | null }> {
+  if (input.scope_source === 'memorized') {
+    const bounds = memorizedBounds((await getMyMemorization()).ranges);
+    if (bounds === null) throw new Error('No memorized ranges to build a wird from');
+    return { ...bounds, surahs: null };
+  }
+  if (input.scope_source === 'surahs') {
+    const surahs = [...new Set(input.surahs ?? [])].sort((a, b) => a - b);
+    if (surahs.length === 0 || surahs.some((n) => !Number.isInteger(n) || n < 1 || n > 114)) {
+      throw new Error('A surahs wird needs at least one valid surah');
+    }
+    const pages = surahPages(surahs);
+    return { page_start: pages[0], page_end: pages[pages.length - 1], surahs };
+  }
+  if (input.page_start === undefined || input.page_end === undefined) {
+    throw new Error('A pages wird needs page_start and page_end');
+  }
+  return { page_start: input.page_start, page_end: input.page_end, surahs: null };
+}
+
 /**
  * Create a wird (F2). Name is trimmed and an empty/whitespace name is rejected
  * with no write. cycle_seq seeds to 1 with cycle_page_* = the resolved scope.
  * A 'memorized' wird with no memorized ranges is rejected server-side (D10).
  */
-export async function createWird(input: {
+export async function createWird(input: ScopeInput & {
   name: string;
-  scope_source: WirdScopeSource;
-  page_start?: number;
-  page_end?: number;
   /** Where the first pass begins (already midway through). Clamped into scope;
       later passes run the full scope (wrap resets cycle_page_start). */
   start_page?: number;
@@ -44,19 +71,7 @@ export async function createWird(input: {
   const name = input.name.trim();
   if (name === '') throw new Error('Wird name is empty');
 
-  let page_start: number;
-  let page_end: number;
-  if (input.scope_source === 'memorized') {
-    const bounds = memorizedBounds((await getMyMemorization()).ranges);
-    if (bounds === null) throw new Error('No memorized ranges to build a wird from');
-    ({ page_start, page_end } = bounds);
-  } else {
-    if (input.page_start === undefined || input.page_end === undefined) {
-      throw new Error('A pages wird needs page_start and page_end');
-    }
-    page_start = input.page_start;
-    page_end = input.page_end;
-  }
+  const { page_start, page_end, surahs } = await resolveScope(input);
 
   const supabase = await createClientAction();
   const { data, error } = await supabase
@@ -66,6 +81,7 @@ export async function createWird(input: {
       scope_source: input.scope_source,
       page_start,
       page_end,
+      surahs,
       pages_per_period: input.pages_per_period,
       period_days: input.period_days,
       cycle_seq: 1,
@@ -139,11 +155,8 @@ export async function deleteWirdEntry(entryId: string): Promise<void> {
  */
 export async function updateWird(
   id: string,
-  input: {
+  input: ScopeInput & {
     name: string;
-    scope_source: WirdScopeSource;
-    page_start?: number;
-    page_end?: number;
     pages_per_period: number;
     period_days: number;
   },
@@ -151,19 +164,7 @@ export async function updateWird(
   const name = input.name.trim();
   if (name === '') throw new Error('Wird name is empty');
 
-  let page_start: number;
-  let page_end: number;
-  if (input.scope_source === 'memorized') {
-    const bounds = memorizedBounds((await getMyMemorization()).ranges);
-    if (bounds === null) throw new Error('No memorized ranges to build a wird from');
-    ({ page_start, page_end } = bounds);
-  } else {
-    if (input.page_start === undefined || input.page_end === undefined) {
-      throw new Error('A pages wird needs page_start and page_end');
-    }
-    page_start = input.page_start;
-    page_end = input.page_end;
-  }
+  const { page_start, page_end, surahs } = await resolveScope(input);
 
   const supabase = await createClientAction();
   const { data, error } = await supabase
@@ -178,13 +179,15 @@ export async function updateWird(
   const scopeChanged =
     input.scope_source !== cur.scope_source ||
     page_start !== cur.cycle_page_start ||
-    page_end !== cur.cycle_page_end;
+    page_end !== cur.cycle_page_end ||
+    String(surahs) !== String(cur.surahs ?? null);
 
   const patch: Partial<Wird> = {
     name,
     scope_source: input.scope_source,
     page_start,
     page_end,
+    surahs,
     pages_per_period: input.pages_per_period,
     period_days: input.period_days,
   };

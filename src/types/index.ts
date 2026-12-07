@@ -262,7 +262,7 @@ export interface MembershipNote {
 
 /** Where a wird's page bounds come from: fixed pages, or the user's declared
  *  memorization, which is re-derived from `user_hifth` on every read (D8). */
-export type WirdScopeSource = 'pages' | 'memorized';
+export type WirdScopeSource = 'pages' | 'memorized' | 'surahs';
 
 /** A recitation loop over a page range. There is no cursor column (D3):
  *  position = max(page_end) + 1 over the entries of `cycle_seq`, or
@@ -275,6 +275,8 @@ export interface Wird {
   page_start: number;
   page_end: number;
   scope_source: WirdScopeSource;
+  /** 'surahs' scope only: the surahs read, ascending; page_* are their envelope. Null otherwise. */
+  surahs?: number[] | null;
   /** Rate is the pair; the daily portion is derived, never stored (C1/C2). */
   pages_per_period: number;
   period_days: number;

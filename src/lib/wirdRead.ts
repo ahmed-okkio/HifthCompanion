@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dailyRate, portionSize, orderWirdViews, spanPages, coveredCount } from '@/lib/wirdRate';
-import { getPageForAyah } from '@/lib/quran';
+import { getPageForAyah, AYAH_COUNTS, SURAH_FIRST_PAGES } from '@/lib/quran';
 import { localDate } from '@/lib/localDate';
 import type { Wird, WirdEntry, MemorizedRange } from '@/types';
 
@@ -76,13 +76,29 @@ export function memorizedPages(ranges: MemorizedRange[]): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/** Every page of the given surahs, ascending and unique (a shared page counts once). */
+export function surahPages(surahs: number[]): number[] {
+  const set = new Set<number>();
+  for (const s of surahs) {
+    // Last ayah's page, not "next surah's first page − 1": surahs often share a page.
+    for (let p = SURAH_FIRST_PAGES[s]; p <= getPageForAyah(s, AYAH_COUNTS[s]); p += 1) set.add(p);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
 /**
  * The ordered pages of a wird's current pass. Pages-scope is the contiguous
  * cycle span; memorized-scope is the live memorized pages clamped to the frozen
  * cycle envelope — so gaps (unmemorized pages) are skipped, and pages memorized
- * mid-cycle (beyond the envelope) only join at the next wrap (D8).
+ * mid-cycle (beyond the envelope) only join at the next wrap (D8). Surahs-scope
+ * is the chosen surahs' pages, the same gap-skipping way.
  */
 export function cyclePages(w: Wird, ranges: MemorizedRange[] | null): number[] {
+  if (w.scope_source === 'surahs') {
+    return surahPages(w.surahs ?? []).filter(
+      (p) => p >= w.cycle_page_start && p <= w.cycle_page_end,
+    );
+  }
   if (w.scope_source === 'memorized') {
     return memorizedPages(ranges ?? []).filter(
       (p) => p >= w.cycle_page_start && p <= w.cycle_page_end,

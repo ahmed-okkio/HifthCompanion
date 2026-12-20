@@ -6,6 +6,7 @@ export const qk = {
   wird: ['wird'] as const,
   wirdDaily: ['wird', 'daily'] as const,
   wirdManage: ['wird', 'manage'] as const,
+  bookmarks: ['bookmarks'] as const,
   sets: ['sets'] as const,
   notes: (setId: string, page: number) => ['notes', setId, page] as const,
   annotation: (setId: string, page: number) => ['annotation', setId, page] as const,

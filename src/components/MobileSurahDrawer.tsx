@@ -8,6 +8,7 @@ import { useI18n } from '@/components/I18nProvider';
 import { useGoToPage } from '@/hooks/useGoToPage';
 import { sortMarked, type MarkedPage } from '@/lib/markedPages';
 import MarkedPagesList from '@/components/MarkedPagesList';
+import PageJump from '@/components/PageJump';
 import { SegmentedControl } from '@/components/ui';
 
 interface Props {
@@ -113,6 +114,16 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
 
         {/* Header */}
         <div className="px-3 pt-2 pb-3 shrink-0">
+          {/* Only while open: closed, the sheet is off-screen but still in the DOM. */}
+          {open && (
+            <div className="mb-2 flex h-11 items-center justify-center">
+              <PageJump
+                currentPage={currentPage}
+                label={fmtNum(currentPage)}
+                onGo={page => { onOpenChange(false); void goToPage(page); }}
+              />
+            </div>
+          )}
           <div className="rounded-lg border border-subtle bg-surface-app p-3">
             <div className="flex items-center justify-between gap-2 mb-3">
               {markedPages === undefined ? (

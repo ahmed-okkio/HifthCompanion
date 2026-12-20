@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { TOTAL_PAGES, clampPage } from '@/lib/quran';
 import SurahNavPanel from './SurahNavPanel';
 import MobileSurahDrawer from './MobileSurahDrawer';
+import { BookmarkButton, BookmarkSync } from './Bookmark';
 import MobileNavDrawer from './MobileNavDrawer';
 import NavRail from './NavRail';
 import ProfileMenu from './ProfileMenu';
@@ -177,6 +178,7 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
             </div>
 
             <div className={navStyles.actions}>
+              <BookmarkButton pages={[pageNum]} basePath={basePath} />
               {account ? (
                 <ProfileMenu name={account.name} email={account.email} />
               ) : (
@@ -213,6 +215,7 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
       </div>
 
       <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={basePath} markedPages={markedRows} />
+      <BookmarkSync />
       <MobileNavDrawer open={navOpen} onOpenChange={setNavOpen} />
     </div>
   );

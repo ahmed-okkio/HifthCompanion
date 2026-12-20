@@ -246,6 +246,64 @@
   }
 }
 
+/* Below lg the navigator is one grey capsule: "Al-Kahf  Juz 15" (opens the list) + bookmark. */
+.surahCapsule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  padding-inline: var(--space-16) var(--space-8);
+  border: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background-color 160ms var(--ease-out);
+}
+
+.surahCapsule:hover {
+  background: var(--neutral-200);
+}
+
+@media (min-width: 1024px) {
+  .surahCapsule {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* One row at every width below lg: capsule centred, shrinking before the sides do. */
+  .inner:has(.surahCapsule) {
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
+    grid-template-rows: 72px;
+    height: 72px;
+    align-items: center;
+    padding-block: 0;
+  }
+
+  .inner:has(.surahCapsule) > .actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .inner > .navigator:has(> .surahCapsule) {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--neutral-100);
+    box-shadow: none;
+  }
+}
+
 .pageShell {
   display: inline-flex;
   align-items: baseline;

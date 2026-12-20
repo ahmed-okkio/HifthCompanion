@@ -126,6 +126,29 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
       .toBeGreaterThanOrEqual(page.viewportSize()!.height - 1);
   });
 
+  test('top bar names the surah and juz; the sheet shows the page and jumps to another', async ({ page }) => {
+    listenForErrors(page);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/reader/294');
+    const capsule = page.getByRole('button', { name: 'Open surah list' });
+    await expect(capsule).toHaveText('Al-KahfJuz 15');
+    await expect(page.getByTitle('Click to jump to page')).toBeHidden();
+    for (const width of [768, 1000, 360]) { // tablets too: one row, nothing pushed off-screen
+      await page.setViewportSize({ width, height: 780 });
+      const bar = page.locator('nav').filter({ has: capsule });
+      expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(73);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+
+    await capsule.tap();
+    const sheet = page.getByTestId('mobile-surah-sheet');
+    await sheet.getByTitle('Click to jump to page').tap();
+    await sheet.getByRole('spinbutton').fill('255');
+    await sheet.getByRole('spinbutton').press('Enter');
+    await expect(page).toHaveURL(/\/reader\/255$/);
+    await expect(capsule).toContainText('Juz 13');
+  });
+
   // (b) Floating pill absent
   test('(b) floating "Surahs" pill is absent', async ({ page }) => {
     listenForErrors(page);

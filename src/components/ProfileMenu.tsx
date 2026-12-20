@@ -17,6 +17,7 @@ import { displayName } from '@/lib/displayName';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { queryClient } from '@/lib/query/Provider';
+import { clearLocalBookmarks } from '@/lib/bookmark';
 import { clearQueryCache } from '@/lib/query/persist';
 import { AnchoredPopup, Avatar } from '@/components/tracker/ui';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
@@ -48,6 +49,7 @@ export default function ProfileMenu({ name, email }: { name: string; email: stri
     const supabase = createClient();
     await supabase.auth.signOut();
     await clearQueryCache(queryClient); // PRD 0016 E6: wipe before the next screen renders
+    clearLocalBookmarks();
     document.cookie = 'hc-onboarded=; Max-Age=0; path=/'; // next user re-checks onboarding (A8)
     setOpen(false);
     router.push('/login');

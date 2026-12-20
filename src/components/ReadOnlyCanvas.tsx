@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { fabric } from 'fabric';
+import { BookmarkRibbon } from '@/components/Bookmark';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { calculatePageCanvasSize, type PageCanvasSize } from '@/lib/pageCanvas';
 import NoteBadgeLayer from '@/components/NoteBadgeLayer';
@@ -126,6 +127,7 @@ export default function ReadOnlyCanvas({ pageNum, imageUrl, canvasJson, setId, n
   }, [pageNum, imageUrl, canvasJson]);
 
   return (
+    <div className="relative w-fit max-w-full">
     <PageDisplayFrame containerRef={containerRef} size={canvasSize} maxHeightOffset={24} ready={ready}>
       <div className="relative inline-block">
         {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
@@ -134,5 +136,7 @@ export default function ReadOnlyCanvas({ pageNum, imageUrl, canvasJson, setId, n
         {setId && <NoteBadgeLayer fabricRef={fabricRef} setId={setId} pageNum={pageNum} canvasReady={ready} notes={notes ?? []} />}
       </div>
     </PageDisplayFrame>
+    {setId && <BookmarkRibbon pages={[pageNum]} basePath={`/share/${setId}`} />}
+    </div>
   );
 }

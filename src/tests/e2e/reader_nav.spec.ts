@@ -63,7 +63,7 @@ test('desktop: mobile surah burger button is hidden', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/reader/1');
   await expect(page.locator('[data-testid="surah-panel"]')).toBeVisible({ timeout: 10000 });
-  await expect(page.locator('button[aria-label="Open surah list"]')).toBeHidden();
+  await expect(page.locator('button[aria-label^="Open surah list"]')).toBeHidden();
 });
 
 // Page-fit guard: the canvas must fill its frame (no "too small" gap) and the page must not

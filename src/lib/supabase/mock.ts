@@ -51,6 +51,7 @@ const globalForDb = global as unknown as {
   mockUserHifth?: Row[];
   mockSetCollaborators?: Row[];
   mockCovering?: Row[];
+  mockMushafBookmark?: Row[];
 };
 
 if (!globalForDb.mockSets) {
@@ -75,6 +76,7 @@ if (!globalForDb.mockWirdEntry) globalForDb.mockWirdEntry = [];
 if (!globalForDb.mockUserHifth) globalForDb.mockUserHifth = [];
 if (!globalForDb.mockSetCollaborators) globalForDb.mockSetCollaborators = [];
 if (!globalForDb.mockCovering) globalForDb.mockCovering = [];
+if (!globalForDb.mockMushafBookmark) globalForDb.mockMushafBookmark = [];
 // One seeded profile for the mock user; email_prefs '{}' ⇒ all events enabled.
 if (!globalForDb.mockProfiles) globalForDb.mockProfiles = [
   // wird_reminder_time mirrors the 20260925000001 column default.
@@ -109,8 +111,9 @@ const TRACKER_STORAGE: Record<string, string> = {
   user_hifth: 'mock_supabase_user_hifth',
   set_collaborators: 'mock_supabase_set_collaborators',
   covering: 'mock_supabase_covering',
+  mushaf_bookmark: 'mock_supabase_mushaf_bookmark',
 };
-const TRACKER_GLOBAL: Record<string, 'mockCircle' | 'mockMembership' | 'mockProgressLog' | 'mockSession' | 'mockHomework' | 'mockMembershipNote' | 'mockAgendaItem' | 'mockExam' | 'mockProfiles' | 'mockWird' | 'mockWirdEntry' | 'mockUserHifth' | 'mockSetCollaborators' | 'mockCovering'> = {
+const TRACKER_GLOBAL: Record<string, 'mockCircle' | 'mockMembership' | 'mockProgressLog' | 'mockSession' | 'mockHomework' | 'mockMembershipNote' | 'mockAgendaItem' | 'mockExam' | 'mockProfiles' | 'mockWird' | 'mockWirdEntry' | 'mockUserHifth' | 'mockSetCollaborators' | 'mockCovering' | 'mockMushafBookmark'> = {
   circle: 'mockCircle',
   membership: 'mockMembership',
   progress_log: 'mockProgressLog',
@@ -126,6 +129,7 @@ const TRACKER_GLOBAL: Record<string, 'mockCircle' | 'mockMembership' | 'mockProg
   set_collaborators: 'mockSetCollaborators',
   // Mock-only: rows the covering_sessions() RPC returns ({substitute_user_id, default_set_id, ...}).
   covering: 'mockCovering',
+  mushaf_bookmark: 'mockMushafBookmark',
 };
 function trackerGet(table: string): Row[] {
   if (IS_SERVER) return (globalForDb as unknown as Record<string, Row[]>)[TRACKER_GLOBAL[table]]!;
@@ -214,6 +218,7 @@ class MockQueryBuilder {
 
   private op: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
   private opValues: Row | null = null;
+  private conflictKeys = ['membership_id', 'scheduled_at'];
 
   constructor(table: string, userId: string = MOCK_USER_ID) {
     this.table = table;
@@ -291,6 +296,7 @@ class MockQueryBuilder {
   upsert(values: Row | Row[], options?: { onConflict?: string }) {
     this.op = 'upsert';
     this.opValues = values;
+    if (options?.onConflict) this.conflictKeys = options.onConflict.split(',');
     return this;
   }
 
@@ -502,11 +508,10 @@ class MockQueryBuilder {
       // upsert: replace existing row matching the conflict keys, else insert.
       const rowsToWrite = Array.isArray(this.opValues) ? this.opValues : [this.opValues];
       if (this.op === 'upsert') {
-        // Only caller is generateSessions: onConflict (membership_id, scheduled_at).
         const written: Row[] = [];
         for (const v of rowsToWrite) {
           const idx = rows.findIndex(
-            (r: Row) => r.membership_id === v.membership_id && r.scheduled_at === v.scheduled_at,
+            (r: Row) => this.conflictKeys.every(k => r[k] === v[k]),
           );
           if (idx >= 0) {
             Object.assign(rows[idx], v);
@@ -753,6 +758,7 @@ export function __resetMockStore(tables?: string[], userId?: string) {
   globalForDb.mockUserHifth = [];
   globalForDb.mockSetCollaborators = [];
   globalForDb.mockCovering = [];
+  globalForDb.mockMushafBookmark = [];
 }
 
 export function __seedMockStore(payload: Partial<{

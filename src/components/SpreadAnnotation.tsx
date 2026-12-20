@@ -8,6 +8,7 @@ import { useToolState } from '@/hooks/useAnnotationCanvas';
 import AnnotationCanvas, { type CanvasHandle } from '@/components/AnnotationCanvas';
 import { useViewportState, useHoverState } from '@/hooks/canvas/useViewportState';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
+import { BookmarkRibbon } from '@/components/Bookmark';
 import ToolHoverPopover from '@/components/ToolHoverPopover';
 import ZoomControl from '@/components/ZoomControl';
 import { LegendButton } from '@/components/LegendModal';
@@ -149,6 +150,9 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
       {/* Low/odd page on the RIGHT, high/even on the LEFT — a physical book layout, identical
           in both locales. Pin dir=ltr so the flush/arrow logic (authored physical) isn't
           logical-flipped under ar's dir=rtl (which double-flipped the pages). */}
+      {/* mb-9 leaves the ribbon room above the zoom row (PAGE_BOTTOM_GAP in useCanvasViewport). */}
+      <div className="relative mb-9">
+      <BookmarkRibbon pages={pages} basePath={sharePageBasePath} />
       <div
         className="relative flex flex-row-reverse items-start overflow-hidden rounded-page shadow-e2"
         dir="ltr"
@@ -197,6 +201,7 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
             sharePageBasePath={sharePageBasePath}
           />
         </div>
+      </div>
       </div>
 
       <div className="flex justify-center items-center gap-3">

@@ -11,6 +11,7 @@ import ReaderNav from './ReaderNav';
 import Brand from './Brand';
 import SurahNavPanel from './SurahNavPanel';
 import MobileSurahDrawer from './MobileSurahDrawer';
+import { BookmarkSync } from './Bookmark';
 import MobileNavDrawer from './MobileNavDrawer';
 import NotifyBanner from './NotifyBanner';
 import ReaderTaskBanner from './ReaderTaskBanner';
@@ -447,6 +448,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
         )}
       </div>
       <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
+      <BookmarkSync />
       <MobileNavDrawer open={navOpen} onOpenChange={setNavOpen} />
     </div>
   );

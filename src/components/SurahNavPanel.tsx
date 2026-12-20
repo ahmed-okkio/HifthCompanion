@@ -313,7 +313,7 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
                   type="button"
                   onClick={() => togglePin(group.page)}
                   title={pinnedPage === group.page ? t('reader.removeBookmark') : t('reader.bookmarkAsDefault')}
-                  aria-label={pinnedPage === group.page ? t('reader.removeDefaultBookmark') : t('reader.bookmarkAsDefault')}
+                  aria-label={pinnedPage === group.page ? t('reader.removeBookmark') : t('reader.bookmarkAsDefault')}
                   aria-pressed={pinnedPage === group.page}
                   className={`absolute start-2 top-1/2 -translate-y-1/2 z-10 flex h-8 w-8 items-center justify-center transition-opacity duration-150 ${
                     pinnedPage === group.page ? 'opacity-100 text-green-600' : 'opacity-0 text-muted focus-visible:opacity-100 group-hover/row:opacity-100'

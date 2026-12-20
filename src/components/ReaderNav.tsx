@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
-import { TOTAL_PAGES, spreadOf } from '@/lib/quran';
+import { getJuzForPage, getSurahForPage, getSurahName, spreadOf } from '@/lib/quran';
 import { useGoToPage } from '@/hooks/useGoToPage';
+import { BookmarkButton } from './Bookmark';
+import PageJump from './PageJump';
 import ProfileMenu from './ProfileMenu';
 import Brand from './Brand';
 import Link from 'next/link';
@@ -39,13 +40,8 @@ export default function ReaderNav({
     const [a, b] = locale === 'ar' ? [high, low] : [low, high];
     return `${fmtNum(a)}-${fmtNum(b)}`;
   };
-  const [jumpInput, setJumpInput] = useState('');
-  const [jumpFocused, setJumpFocused] = useState(false);
-
-  const go = (page: number) => {
-    void goToPage(page);
-    setJumpInput('');
-  };
+  const surah = getSurahName(getSurahForPage(currentPage), locale);
+  const juz = t('reader.juz', { n: getJuzForPage(currentPage) });
 
   return (
     <nav
@@ -80,56 +76,27 @@ export default function ReaderNav({
               type="button"
               onClick={onOpenSurah}
               title={t('share.openSurahList')}
-              aria-label={t('share.openSurahList')}
-              className={styles.surahButton}
+              aria-haspopup="dialog"
+              aria-label={`${t('share.openSurahList')}: ${surah}, ${juz}`}
+              className={styles.surahCapsule}
             >
-              {/* Bug 2 fix: explicit width/height prevents FOUC at intrinsic size */}
-              <svg width="16" height="16" className={styles.navIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <line x1="8" y1="6" x2="21" y2="6" />
-                <line x1="8" y1="12" x2="21" y2="12" />
-                <line x1="8" y1="18" x2="21" y2="18" />
-                <line x1="3" y1="6" x2="3.01" y2="6" />
-                <line x1="3" y1="12" x2="3.01" y2="12" />
-                <line x1="3" y1="18" x2="3.01" y2="18" />
+              <span className="truncate text-small font-bold text-primary">{surah}</span>
+              <span className="shrink-0 text-caption text-secondary">{juz}</span>
+              <svg width="16" height="16" className="shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M6 9l6 6 6-6" />
               </svg>
             </button>
           )}
-          <div className={styles.pageShell}>
-            <span className={styles.pageLabel}>{t('home.page')}</span>
-            {jumpFocused ? (
-              <input
-                type="number"
-                min={1}
-                max={TOTAL_PAGES}
-                value={jumpInput}
-                autoFocus
-                onChange={e => setJumpInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') { go(parseInt(jumpInput, 10)); setJumpFocused(false); setJumpInput(''); }
-                  if (e.key === 'Escape') setJumpFocused(false);
-                }}
-                onBlur={() => {
-                  setJumpFocused(false);
-                  setJumpInput('');
-                }}
-                placeholder={String(currentPage)}
-                className={styles.pageInput}
-              />
-            ) : (
-              <span
-                onClick={() => setJumpFocused(true)}
-                title={t('reader.clickToJumpPage')}
-                className={styles.pageCurrent}
-                role="button"
-                tabIndex={0}
-                onKeyDown={e => { if (e.key === 'Enter') setJumpFocused(true); }}
-              >
-                {isSpread ? spreadLabel(currentPage) : fmtNum(currentPage)}
-              </span>
-            )}
-            <span className={styles.pageDivider}>/</span>
-            <span className={styles.pageTotal}>{fmtNum(TOTAL_PAGES)}</span>
-          </div>
+          <span className="hidden lg:contents">
+            <PageJump
+              currentPage={currentPage}
+              label={isSpread ? spreadLabel(currentPage) : fmtNum(currentPage)}
+              onGo={page => { void goToPage(page); }}
+            />
+          </span>
+          <span className="lg:-me-2.5">
+            <BookmarkButton pages={isSpread ? spreadOf(currentPage) : [currentPage]} basePath={sharePageBasePath} />
+          </span>
         </div>
 
         <div className={styles.actions}>

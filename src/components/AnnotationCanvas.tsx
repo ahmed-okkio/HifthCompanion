@@ -6,6 +6,7 @@ import type { AnnotationSet } from '@/types';
 import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
+import { BookmarkRibbon } from '@/components/Bookmark';
 import PageNavArrow from '@/components/PageNavArrow';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
 import MobileAnnotationBar from '@/components/MobileAnnotationBar';
@@ -343,6 +344,7 @@ function AnnotationCanvasInner(
                 aria-label={t('reader.prevPage')}
                 className="absolute inset-y-0 left-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex"
               />
+              <BookmarkRibbon pages={[pageNum]} basePath={sharePageBasePath} />
             </div>
             )}
 
@@ -370,7 +372,7 @@ function AnnotationCanvasInner(
             {/* Zoom control — floats just below the page (desktop). In spread mode the shell
                 renders ONE zoom control that scales both pages, so each canvas hides its own. */}
             {!controlled && (
-              <div className="flex items-center justify-center gap-3">
+              <div className="flex items-center justify-center gap-3 lg:mt-12">
                 <LegendButton />
                 <ZoomControl
                   zoom={eff.zoom}

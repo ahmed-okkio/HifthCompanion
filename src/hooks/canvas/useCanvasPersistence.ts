@@ -263,6 +263,8 @@ export function useCanvasPersistence({
   const applyBackground = useCallback((canvas: fabric.Canvas, url: string) => {
     return new Promise<PageCanvasSize>((resolve) => {
       fabric.Image.fromURL(url, (fbImg) => {
+        // Disposed while the image loaded (page left): never resolve, so no caller touches it.
+        if (!(canvas as unknown as { lowerCanvasEl?: HTMLCanvasElement }).lowerCanvasEl) return;
         const natW = (fbImg.width as number) || 1;
         const natH = (fbImg.height as number) || 1;
         const fit = sizeCanvasForImage(canvas, natW, natH);

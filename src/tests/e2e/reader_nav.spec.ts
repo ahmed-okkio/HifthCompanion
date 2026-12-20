@@ -117,3 +117,33 @@ test('mobile: page is not clipped (frame wraps the full canvas)', async ({ page 
     expect(m.canvasW, `p${p} canvas fills column width`).toBeGreaterThan(300);
   }
 });
+
+test("leaving while a turned page's image is still loading does not crash", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  let release = () => {};
+  const held = new Promise<void>(r => { release = r; });
+  await page.route('**/quran-pages/100.png*', async route => { await held; await route.continue(); });
+
+  await page.addInitScript(() => localStorage.setItem('reader-spread-mode', '0'));
+  await page.goto('/reader/99');
+  await page.waitForSelector('[data-canvas-ready="true"]');
+  const next = page.locator('button[aria-label="Next page"]:visible');
+  const nextBox = (await next.boundingBox())!;
+  await next.click({ position: { x: nextBox.width - 10, y: nextBox.height / 2 } });
+  await expect(page).toHaveURL(/\/reader\/100$/); // live canvas now waits for page 100
+  await page.locator('a[href="/wird"]').filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/wird$/);
+  await expect(page.locator('canvas.upper-canvas')).toHaveCount(0);
+  release();
+  // Resolves after the abandoned canvas's own callback for the same image.
+  await page.evaluate(async () => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = '/quran-pages/100.png';
+    await img.decode();
+    await new Promise(r => setTimeout(r, 100));
+  });
+  expect(errors).toEqual([]);
+});

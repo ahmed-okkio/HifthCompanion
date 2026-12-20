@@ -65,7 +65,7 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
         <span
           aria-hidden
           className={`aspect-7/22 self-start bg-green-800 [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
-            spread ? 'w-[clamp(8px,2cqw,14px)]' : 'w-[clamp(8px,3cqw,14px)]'
+            spread ? 'w-[clamp(8px,2cqw,10px)]' : 'w-[clamp(8px,3cqw,12px)]'
           }`}
         />
       </button>

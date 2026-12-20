@@ -85,15 +85,23 @@ test('moving the bookmark can be undone; the ribbon hangs from the page without 
   expect(bottom).toBeLessThanOrEqual(controls);
   expect(Math.abs(m.inside)).toBeLessThan(1.5); // even page: its inside edge is the right
   // The printed page decides the side, so Arabic (RTL) must not move the ribbon.
-  const edgeGap = () => page.evaluate(() =>
-    document.querySelector('.page-display-frame')!.getBoundingClientRect().right
-    - document.querySelector('[data-testid="bookmark-ribbon"] span')!.getBoundingClientRect().right);
-  expect(await edgeGap()).toBeCloseTo(16, 0);
+  // Size and inset are shares of the page width, so the ribbon scales with the page.
+  const shares = () => page.evaluate(() => {
+    const p = document.querySelector('.page-display-frame')!.getBoundingClientRect();
+    const r = document.querySelector('[data-testid="bookmark-ribbon"] span')!.getBoundingClientRect();
+    return { inset: (p.right - r.right) / p.width, width: r.width / p.width };
+  });
+  const expectScaled = async () => {
+    const { inset, width } = await shares();
+    expect(inset).toBeCloseTo(0.035, 2);
+    expect(width).toBeCloseTo(0.03, 2);
+  };
+  await expectScaled();
   await context.addCookies([{ name: 'locale', value: 'ar', domain: 'localhost', path: '/' }]);
   await page.reload();
   await page.waitForSelector('[data-canvas-ready="true"]');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  expect(await edgeGap()).toBeCloseTo(16, 0);
+  await expectScaled();
   await ribbon(page).click();
   await expect(page).toHaveURL(/\/reader\/5$/);
 });

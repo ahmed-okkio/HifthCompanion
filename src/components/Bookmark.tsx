@@ -44,19 +44,32 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
   if (pinned === null || pages.includes(pinned)) return null;
   const label = t('reader.goToBookmark', { n: pinned });
   return (
-    <button
-      type="button"
-      dir="ltr" // left/right follow the printed page, not the UI language
-      data-testid="bookmark-ribbon"
-      aria-label={label}
-      title={label}
-      onClick={() => { void goToPage(pinned); }}
-      className={`absolute top-full z-5 flex h-11 w-11 cursor-pointer drop-shadow-sm ${
-        spread ? 'left-1/2 -translate-x-1/2 justify-center' : pages[0] % 2 ? 'left-0 justify-start pl-4' : 'right-0 justify-end pr-4'
+    // Spans the page's width so cqw units scale the ribbon with it (capped at the gap above the zoom row).
+    // ltr: left/right follow the printed page, not the UI language.
+    <div
+      dir="ltr"
+      className={`@container pointer-events-none absolute inset-x-0 top-full z-5 flex ${
+        spread ? 'justify-center' : pages[0] % 2 ? 'justify-start' : 'justify-end'
       }`}
     >
-      <span aria-hidden className="h-11 w-3.5 bg-green-800 [clip-path:polygon(0_0,100%_0,100%_100%,50%_calc(100%_-_9px),0_100%)]" />
-    </button>
+      <button
+        type="button"
+        data-testid="bookmark-ribbon"
+        aria-label={label}
+        title={label}
+        onClick={() => { void goToPage(pinned); }}
+        className={`pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${
+          spread ? 'justify-center' : pages[0] % 2 ? 'justify-start pl-[min(3.5cqw,16px)]' : 'justify-end pr-[min(3.5cqw,16px)]'
+        }`}
+      >
+        <span
+          aria-hidden
+          className={`aspect-7/22 self-start bg-green-800 [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
+            spread ? 'w-[clamp(8px,2cqw,14px)]' : 'w-[clamp(8px,3cqw,14px)]'
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 

@@ -58,13 +58,13 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
         aria-label={label}
         title={label}
         onClick={() => { void goToPage(pinned); }}
-        className={`pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${
+        className={`group pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${
           spread ? 'justify-center' : pages[0] % 2 ? 'justify-start pl-[min(3.5cqw,16px)]' : 'justify-end pr-[min(3.5cqw,16px)]'
         }`}
       >
         <span
           aria-hidden
-          className={`aspect-7/22 self-start bg-green-800 [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
+          className={`aspect-7/22 origin-top self-start bg-green-800 transition-transform duration-200 ease-out group-hover:scale-y-115 group-focus-visible:scale-y-115 motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
             spread ? 'w-[clamp(8px,2cqw,10px)]' : 'w-[clamp(8px,3cqw,12px)]'
           }`}
         />

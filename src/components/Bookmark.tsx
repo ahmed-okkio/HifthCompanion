@@ -45,6 +45,7 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
   const label = t('reader.goToBookmark', { n: pinned });
   return (
     // Spans the page's width so cqw units scale the ribbon with it (capped at the gap above the zoom row).
+    // 3% of one page in both views; a spread is two pages plus 40px of arrow gutter each side.
     // ltr: left/right follow the printed page, not the UI language.
     <div
       dir="ltr"
@@ -65,7 +66,7 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
         <span
           aria-hidden
           className={`aspect-7/22 origin-top self-start bg-green-800 transition-transform duration-200 ease-out group-hover:scale-y-115 group-focus-visible:scale-y-115 motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
-            spread ? 'w-[clamp(6px,1.4cqw,10px)]' : 'w-[clamp(6px,3cqw,12px)]'
+            spread ? 'w-[clamp(6px,(50cqw_-_40px)*0.03,12px)]' : 'w-[clamp(6px,3cqw,12px)]'
           }`}
         />
       </button>

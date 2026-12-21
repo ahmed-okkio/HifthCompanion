@@ -1,5 +1,6 @@
 import { guarded } from '@/lib/query/guarded';
 import { qk } from '@/lib/query/keys';
+import { queryClient } from '@/lib/query/Provider';
 import * as membership from '@/lib/services/membership';
 import * as agenda from '@/lib/services/agenda';
 import * as circle from '@/lib/services/circle';
@@ -22,7 +23,13 @@ export const setDone = tracked(agenda.setDone);
 export const updateBody = tracked(agenda.updateBody);
 export const createCircle = tracked(circle.createCircle);
 export const rotateInviteCode = tracked(circle.rotateInviteCode);
-export const deleteCircle = tracked(circle.deleteCircle);
+// Refreshes only the list, and waits for it: the open circle page would refetch into a 404, and with
+// a stale list /tracker would redirect back to the deleted circle.
+export const deleteCircle = async (id: string) => {
+  await guarded(qk.trackerRail, circle.deleteCircle)(id);
+  await queryClient.invalidateQueries({ queryKey: qk.trackerRail });
+};
+export const renameCircle = tracked((id: string, name: string) => circle.updateCircleConfig(id, { name }));
 export const postNote = tracked(notes.postNote);
 export const createLog = tracked(logs.createLog);
 export const deleteLog = tracked(logs.deleteLog);

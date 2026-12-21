@@ -18,7 +18,7 @@ test.describe('Annotations', () => {
     await expect(canvas).toBeVisible();
 
     // Check for login prompt
-    await expect(page.locator('text=Sign in to annotate')).toBeVisible();
+    await expect(page.locator('text=Log in to annotate')).toBeVisible();
   });
 
   test('should show the signed-in reader when authenticated', async ({ page, context }) => {
@@ -45,8 +45,8 @@ test.describe('Annotations', () => {
     // {sets.length > 0 ? (...) : (<p>No sets found...</p>)}
     
     // For this test, we just want to see if the "logged in" branch is hit.
-    // If authenticated, it won't show "Sign in to annotate".
-    await expect(page.locator('text=Sign in to annotate')).not.toBeVisible();
+    // If authenticated, it won't show "Log in to annotate".
+    await expect(page.locator('text=Log in to annotate')).not.toBeVisible();
   });
 
   test('should draw with highlighter tool', async ({ page, context }) => {

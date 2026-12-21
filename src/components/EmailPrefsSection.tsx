@@ -60,20 +60,14 @@ export default function EmailPrefsSection({ initial }: { initial: EmailPrefs }) 
   return (
     <div className="flex flex-col">
       <h3 className="m-0 mb-1 text-sm font-bold text-primary">{t('profile.emailPrefs.title')}</h3>
-      <p className="text-sm text-muted mb-2 max-lg:hidden">
-        {t('profile.emailPrefs.help')}
-      </p>
       {KEYS.map((key, i) => (
-        <div
+        <label
           key={key}
-          className={`flex items-center justify-between gap-4 py-3 ${i === 0 ? '' : 'border-t border-subtle'}`}
+          className={`flex items-center justify-between gap-4 py-3 cursor-pointer ${i === 0 ? '' : 'border-t border-subtle'}`}
         >
           <div className="flex flex-col gap-1 min-w-0">
             <span id={`pref-${key}`} className="text-sm font-medium text-primary">
               {t(`profile.emailPrefs.${key}`)}
-            </span>
-            <span className="text-xs text-muted max-lg:hidden">
-              {t(`profile.emailPrefs.${key}.desc`)}
             </span>
           </div>
           <Switch
@@ -81,7 +75,7 @@ export default function EmailPrefsSection({ initial }: { initial: EmailPrefs }) 
             onChange={(v) => toggle(key, v)}
             labelledBy={`pref-${key}`}
           />
-        </div>
+        </label>
       ))}
       {error && <span role="alert" className="text-danger text-caption">{error}</span>}
     </div>

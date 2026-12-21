@@ -29,7 +29,7 @@ function Divider() {
   return (
     <div
       aria-hidden
-      className="mx-2 h-8 w-px self-center bg-subtle"
+      className="mx-1 h-8 w-px self-center bg-subtle"
     />
   );
 }
@@ -83,7 +83,7 @@ export default function AnnotationToolbar({
         className="relative min-h-16 w-full overflow-hidden rounded-lg border border-subtle bg-surface-main [clip-path:inset(0_round_var(--radius-lg))]"
       >
       <div
-        className="relative flex min-h-16 w-full items-stretch gap-2 overflow-x-auto p-2"
+        className="relative flex min-h-16 w-full items-stretch gap-1 overflow-x-auto p-2"
       >
         {/* Move/pan tool — left of the drawing tools. Active = drag pans the zoomed page. */}
         <button
@@ -131,7 +131,7 @@ export default function AnnotationToolbar({
           aria-disabled={!canUndo}
           className={`${cellBase} [&>svg]:h-6 [&>svg]:w-6 hover:bg-neutral-100 ${!canUndo ? cellDisabled : 'text-secondary'}`}
         >
-          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <svg data-mirror fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
           </svg>
           <span className={labelCls}>{t('annot.undo')}</span>
@@ -145,7 +145,7 @@ export default function AnnotationToolbar({
           aria-disabled={!canRedo}
           className={`${cellBase} [&>svg]:h-6 [&>svg]:w-6 hover:bg-neutral-100 ${!canRedo ? cellDisabled : 'text-secondary'}`}
         >
-          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <svg data-mirror fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
           </svg>
           <span className={labelCls}>{t('annot.redo')}</span>
@@ -168,8 +168,8 @@ export default function AnnotationToolbar({
 
         <Divider />
 
-        {/* Color swatches — small circles, fixed group at the right (not stretched). */}
-        <div className="flex flex-shrink-0 items-center gap-3 px-2">
+        {/* Color swatches — two rows of three, so the bar fits beside both side panels. */}
+        <div className="grid flex-shrink-0 grid-cols-3 content-center gap-2 px-2">
           {PRESET_COLORS.map(c => (
             <button
               key={c.value}

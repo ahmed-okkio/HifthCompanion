@@ -118,6 +118,12 @@ export default function AgendaPanel({
 
       {noSessions ? scheduleLink : sessionCard}
 
+      {waiting?.exam && now && examDaysAway(waiting.exam, now) > 0 && (
+        <WaitingRow icon="cap" onClick={onNavigate && (() => onNavigate('homework'))}>
+          {t('waiting.exam', { n: fmtNum(examDaysAway(waiting.exam, now)) })}
+        </WaitingRow>
+      )}
+
       <div className="flex flex-col gap-2">
         <SectionTitle>{t('agenda.title')}</SectionTitle>
         <p className="text-xs text-muted max-lg:hidden">{t('agenda.studentVisible')}</p>
@@ -162,7 +168,11 @@ export default function AgendaPanel({
   );
 }
 
-/** "Waiting on you" (F1–F4). Renders nothing when there is nothing to do (F6). */
+const examDaysAway = (exam: { scheduled_date: string }, now: Date) =>
+  Math.round((Date.parse(exam.scheduled_date) - Date.parse(now.toISOString().slice(0, 10))) / DAY);
+
+/** "Needs attention" (F1–F4). Renders nothing when there is nothing to do (F6);
+ *  an exam still ahead sits under the next session instead. */
 function WaitingBlock({
   w, now, onNavigate,
 }: {
@@ -171,9 +181,8 @@ function WaitingBlock({
   onNavigate?: (tab: string) => void;
 }) {
   const { t, fmtNum, locale } = useI18n();
-  const examDays = w.exam
-    ? Math.round((Date.parse(w.exam.scheduled_date) - Date.parse(now.toISOString().slice(0, 10))) / DAY)
-    : 0;
+  const examDays = w.exam ? examDaysAway(w.exam, now) : 1;
+  if (!w.dueHomework.length && !w.ungraded.length && !w.attendance && examDays > 0) return null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -200,11 +209,9 @@ function WaitingBlock({
         </WaitingRow>
       )}
 
-      {w.exam && (
-        <WaitingRow icon="cap" warn={examDays <= 0} onClick={onNavigate && (() => onNavigate('homework'))}>
-          {examDays < 0 ? t('waiting.examOverdue')
-            : examDays === 0 ? t('waiting.examToday')
-            : t('waiting.exam', { n: fmtNum(examDays) })}
+      {examDays <= 0 && (
+        <WaitingRow icon="cap" warn onClick={onNavigate && (() => onNavigate('homework'))}>
+          {t(examDays < 0 ? 'waiting.examOverdue' : 'waiting.examToday')}
         </WaitingRow>
       )}
     </div>
@@ -277,7 +284,7 @@ function Row({
         </button>
       )}
 
-      <ActionButton onClick={() => onToggle(item, true)} aria-label={t('agenda.dismiss')} className="btn btn-ghost btn-icon lg:btn-sm shrink-0 text-muted max-lg:-me-3">
+      <ActionButton onClick={() => onToggle(item, true)} aria-label={t('agenda.dismiss')} className="btn btn-ghost btn-icon btn-sm shrink-0 text-muted max-lg:hidden">
         <Icon name="x" size={16} />
       </ActionButton>
     </div>

@@ -24,9 +24,10 @@ export default function MobileTabBar() {
   return (
     <>
       {/* In flow: reserves the bar's height so it never covers the end of a page. */}
-      <div aria-hidden className="lg:hidden flex-none h-(--tab-bar-h)" />
+      <div aria-hidden data-chrome="extra" className="lg:hidden flex-none h-(--tab-bar-h)" />
       <nav
         aria-label={t('nav.mainNavigation')}
+        data-chrome="bottom"
         className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-(--tab-bar-h) pb-[calc(0px+env(safe-area-inset-bottom,0px))] bg-surface-main border-t border-subtle"
       >
         <ul role="list" className="m-0 p-0 list-none flex h-full">

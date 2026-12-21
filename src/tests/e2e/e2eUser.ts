@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
 /**
  * F4: a fresh mock identity for this context. Specs share one server mock store across
@@ -32,4 +32,9 @@ export async function seedSet(request: APIRequestContext, name: string, userId =
   });
   if (!res.ok()) throw new Error(`seedSet failed: ${res.status()}`);
   return id;
+}
+
+/** Desktop reader: Notes and Share stay closed until asked for. */
+export async function openSidePanel(page: Page) {
+  await page.getByTestId('context-panel').getByRole('button', { name: 'Notes', exact: true }).click();
 }

@@ -2,6 +2,10 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { usePathname } from '@/lib/i18n/usePathname';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useClientValue } from '@/hooks/useClientValue';
+import { useI18n } from './I18nProvider';
+import { PanelIcon, ICON_PATHS } from './PanelCard';
 import type { AnnotationSet } from '@/types';
 import { getPageImageUrl, clampPage } from '@/lib/quran';
 import { prefetchPageImages } from '@/lib/pagePrefetch';
@@ -23,6 +27,8 @@ import { createClient } from '@/lib/supabase/client';
 import { markedPages as fetchMarkedPages } from '@/lib/services/markedPages';
 import type { MarkColors, MarkedPage } from '@/lib/markedPages';
 
+const SIDE_PANEL_KEY = 'reader-side-panel';
+const SURAH_LIST_KEY = 'reader-surah-list';
 const FALLBACK_NAV_HEIGHT = 72; // mirrored by h-18 / [--nav-h:72px] in ReaderShellSkeleton
 
 /** Shared shimmer gradient classes for skeleton blocks. */
@@ -44,7 +50,7 @@ function ShellSkeleton() {
         </div>
         {/* Surah sidebar skeleton */}
         <div
-          className="flex flex-col flex-shrink-0 gap-3 w-75 h-full overflow-hidden bg-surface-main shadow-e2 px-3 py-4"
+          className="flex flex-col flex-shrink-0 gap-3 w-64 h-full overflow-hidden bg-surface-main shadow-e2 px-3 py-4"
         >
           {/* Search bar skeleton */}
           <div className={`${SHIMMER} h-10 w-full`} />
@@ -76,7 +82,7 @@ function ShellSkeleton() {
 
       {/* REGION 3 skeleton — context panel */}
       <div
-        className="w-full px-4 pt-6 sm:px-6 lg:flex lg:flex-col lg:flex-shrink-0 lg:w-68 lg:px-0 lg:h-full lg:min-h-0"
+        className="w-full px-4 pt-6 sm:px-6 lg:flex lg:flex-col lg:flex-shrink-0 lg:w-22 lg:px-0 lg:h-full lg:min-h-0"
       >
         <div className="flex flex-col gap-4">
           {/* Sets card skeleton */}
@@ -108,7 +114,7 @@ export function ReaderShellSkeleton() {
         <div className={`${SHIMMER} size-9 !rounded-full`} />
       </div>
       <div
-        className="[--nav-h:72px] flex flex-col mobile-nav-offset bg-surface-app lg:flex-1 lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-6 lg:pr-6"
+        className="[--nav-h:72px] flex flex-col mobile-nav-offset bg-surface-app lg:flex-1 lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-4 lg:pe-4"
       >
         <ShellSkeleton />
       </div>
@@ -267,6 +273,33 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const navRef = useRef<HTMLDivElement>(null);
   const [navHeight, setNavHeight] = useState(FALLBACK_NAV_HEIGHT);
   const [surahOpen, setSurahOpen] = useState(false);
+  // Phone: a tap on the page leaves only the page (styles: [data-full-screen] in globals.css). Kept across page turns.
+  const [fullScreen, setFullScreen] = useState(false);
+
+  // Desktop: Notes and Share stay closed so the mushaf gets the width; the choice is remembered.
+  // Open from the start where the panel is the point: a task to mark, someone else's mushaf, a login prompt.
+  const { t } = useI18n();
+  const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
+  const panelStored = useClientValue(() => { try { return localStorage.getItem(SIDE_PANEL_KEY) === '1'; } catch { return false; } }, false);
+  const panelOpen = panelChoice ?? (panelStored || !user || !!sharePageBasePath || searchParams.has('task'));
+  const choosePanel = (open: boolean) => {
+    setPanelChoice(open);
+    try { localStorage.setItem(SIDE_PANEL_KEY, open ? '1' : '0'); } catch {}
+  };
+  // Desktop: hiding the surah list gives its width to the pages; the choice is remembered.
+  const [listChoice, setListChoice] = useState<boolean | null>(null);
+  const listStored = useClientValue(() => { try { return localStorage.getItem(SURAH_LIST_KEY) !== '0'; } catch { return true; } }, true);
+  const listOpen = listChoice ?? listStored;
+  const chooseList = (open: boolean) => {
+    setListChoice(open);
+    try { localStorage.setItem(SURAH_LIST_KEY, open ? '1' : '0'); } catch {}
+  };
+  // A note badge tapped on the page scrolls to its note, so the panel must be on screen first.
+  useEffect(() => {
+    const reveal = () => flushSync(() => setPanelChoice(true));
+    window.addEventListener('hifth:note-focus', reveal);
+    return () => window.removeEventListener('hifth:note-focus', reveal);
+  }, []);
 
   useEffect(() => {
     const wrap = navRef.current;
@@ -288,6 +321,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
 
   return (
     <div
+      data-full-screen={fullScreen || undefined}
       className="app-shell lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden bg-surface-app"
     >
       <div ref={navRef} className="lg:flex-shrink-0">
@@ -322,14 +356,14 @@ export default function ReaderShell({ children, user, sets, account = null, lock
           (lg:overflow-hidden preserves the no-document-scroll behavior). Mobile is unchanged:
           everything collapses to the single stacked column it was before. */}
       <div
-        className="flex flex-col mobile-nav-offset bg-surface-app lg:flex-1 lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-6 lg:pr-6"
+        className="flex flex-col mobile-nav-offset bg-surface-app lg:flex-1 lg:min-h-0 lg:flex-row lg:items-stretch lg:gap-4 lg:pe-4"
         // eslint-disable-next-line shadcn/no-inline-styles -- measured nav height
         style={{ ['--nav-h' as string]: `${navHeight}px` } as React.CSSProperties}
         suppressHydrationWarning
       >
         {/* Mobile copy — inside the nav offset so it clears the fixed ReaderNav. */}
         {user && (
-          <div className="lg:hidden">
+          <div data-chrome="extra" className="lg:hidden">
             <NotifyBanner />
           </div>
         )}
@@ -357,9 +391,9 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               >
                 <NavRail />
               </div>
-              {/* Surah sidebar — 260px. */}
+              {/* Surah sidebar. Hidden, not unmounted: it keeps its scroll position and tab. */}
               <div
-                className="flex flex-col flex-shrink-0 w-75 h-full overflow-hidden bg-surface-main shadow-e2"
+                className={`${listOpen ? 'flex' : 'hidden'} flex-col flex-shrink-0 w-64 h-full overflow-hidden bg-surface-main shadow-e2`}
               >
                 <SurahNavPanel currentPage={pageNum} topOffset={navHeight} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
               </div>
@@ -373,8 +407,8 @@ export default function ReaderShell({ children, user, sets, account = null, lock
                   subtree is position:fixed and a transformed ancestor (e.g. animate-fade-in,
                   which keeps a computed matrix via animation-fill-mode: both) would make it the
                   containing block, pinning the fixed bar to <main> instead of the viewport. */}
-              <main className="w-full flex-grow px-4 pt-0 pb-2 sm:px-6 sm:pt-8 lg:flex lg:flex-col lg:justify-center lg:min-h-0 lg:overflow-hidden lg:px-3 lg:py-0">
-                <div data-canvas-centered className="mx-auto flex w-full max-w-330 flex-col gap-6 items-stretch lg:h-full lg:min-h-0 lg:justify-center">
+              <main className="w-full flex-grow px-4 pt-0 pb-2 sm:px-6 sm:pt-8 lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden lg:px-3 lg:pt-4 lg:pb-0">
+                <div data-canvas-centered className="mx-auto flex w-full max-w-330 flex-col gap-6 items-stretch lg:h-full lg:min-h-0">
 
                   <div className="flex min-w-0 flex-col gap-4">
                     {/* Mobile: bleed past <main>'s px-4 so the page spans the full viewport width. */}
@@ -405,6 +439,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
                           lockedSet={lockedSet}
                           sharePageBasePath={sharePageBasePath}
                           onSaved={patchMarked}
+                          onToggleFullScreen={() => setFullScreen((on) => !on)}
                         />
                       )}
                     </div>
@@ -424,8 +459,33 @@ export default function ReaderShell({ children, user, sets, account = null, lock
             <div
               data-testid="context-panel"
               data-mobile-testid="mobile-context-panel"
-              className="w-full px-4 pb-[calc(88px+env(safe-area-inset-bottom,0px))] sm:px-6 lg:flex lg:flex-col lg:flex-shrink-0 lg:w-68 lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 lg:overflow-y-auto thin-scroll pt-6"
+              className={`w-full px-4 sm:px-6 lg:flex lg:flex-col lg:flex-shrink-0 ${panelOpen ? 'lg:w-68' : 'lg:w-22'} lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 lg:overflow-y-auto thin-scroll pt-6 lg:pt-4`}
             >
+              {panelOpen ? (
+                <button type="button" onClick={() => choosePanel(false)} className="hidden lg:inline-flex btn btn-ghost btn-sm self-end mb-2">
+                  {t('reader.closePanel')}
+                </button>
+              ) : (
+                <div className="hidden lg:flex flex-col gap-1 card p-1">
+                  {([['note', 'notes.title'], ['share', 'share.shareButton']] as const).map(([icon, label]) => (
+                    <button key={icon} type="button" aria-expanded={false} onClick={() => choosePanel(true)}
+                            className="flex flex-col items-center gap-1 py-3 rounded-md border-0 bg-transparent cursor-pointer text-meta text-secondary hover:bg-accent-muted hover:text-green-600 [&>svg]:size-5">
+                      <PanelIcon d={ICON_PATHS[icon]} />
+                      {t(label)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div data-open={panelOpen || undefined} className={`group/view hidden lg:flex card p-1 ${panelOpen ? 'mb-4' : 'mt-2 flex-col'}`}>
+                <button type="button" aria-pressed={listOpen} onClick={() => chooseList(!listOpen)}
+                        className="flex flex-1 flex-col items-center justify-center gap-1 py-3 px-1 rounded-md border-0 bg-transparent cursor-pointer text-center text-meta leading-tight text-secondary hover:bg-accent-muted hover:text-green-600 [&>svg]:size-5">
+                  <PanelIcon d="M4 5h16v14H4zM10 5v14" />
+                  {t(listOpen ? 'reader.hideSurahs' : 'reader.showSurahs')}
+                </button>
+                {/* Portal target for ViewControls: the canvas owns the zoom. */}
+                <div id="view-controls-portal" className="contents" />
+              </div>
+              <div className={panelOpen ? 'contents' : 'contents lg:hidden'}>
               {/* Sets card portal target — AnnotationCanvas renders the SetsCard here (top of the
                   right panel) so the set selector + "New set" share the canvas state. */}
               {/* Opened from a homework/exam card → what the page is for, plus marking.
@@ -434,6 +494,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               {banner}
               <div id="sets-card-portal" className="lg:mb-4 lg:empty:mb-0" />
               {children}
+              </div>
             </div>
           </>
         )}
@@ -441,6 +502,8 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
       <BookmarkSync />
       <MobileTabBar />
+      {/* The bars are out of the accessibility tree in full screen, so a screen reader needs its own way back. */}
+      {fullScreen && <button type="button" className="sr-only lg:hidden" onClick={() => setFullScreen(false)}>{t('reader.exitFullScreen')}</button>}
     </div>
   );
 }

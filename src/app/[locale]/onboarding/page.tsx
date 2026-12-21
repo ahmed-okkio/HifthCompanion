@@ -27,7 +27,7 @@ export default function OnboardingPage() {
         {/* Brand */}
         <AuthBrand />
         <div className="text-center mb-5 lg:mb-8">
-          <h1 className="text-xl font-bold text-primary">
+          <h1 className="sr-only">
             {t('onboarding.title')}
           </h1>
         </div>

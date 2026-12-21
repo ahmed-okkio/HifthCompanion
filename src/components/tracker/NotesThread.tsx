@@ -3,7 +3,7 @@
 import { postNote } from '@/lib/tracker/actions';
 import { useState } from 'react';
 import { useI18n } from '@/components/I18nProvider';
-import { fmtDate } from '@/lib/i18n/dates';
+import { fmtRecent } from '@/lib/i18n/dates';
 import { type NoteWithAuthor } from '@/lib/services/membershipNotes';
 import { useSynced, ActionButton, SectionTitle, EmptyState, Avatar, PagedList, vt, vtName } from './ui';
 
@@ -66,7 +66,7 @@ export function NoteCard({ note: n }: { note: NoteWithAuthor }) {
             {name}
           </span>
           <span className="text-xs shrink-0 text-muted">
-            {fmtDate(n.created_at, locale)}
+            {fmtRecent(n.created_at, locale)}
           </span>
         </div>
         <span dir="auto" className="text-sm text-secondary">{n.body}</span>

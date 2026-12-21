@@ -53,7 +53,6 @@ export default function ResetPasswordPage() {
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSave()}
-                  placeholder="••••••••"
                   className="input"
                   autoFocus
                 />

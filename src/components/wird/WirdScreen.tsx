@@ -7,7 +7,6 @@ import { qk } from '@/lib/query/keys';
 import { useI18n } from '@/components/I18nProvider';
 import { Sk } from '@/components/Skeleton';
 import QueryFallback from '@/components/QueryFallback';
-import { getSurahName } from '@/lib/quran';
 import { openingRef, closingRef } from './ref';
 import WirdPager, { type WirdCardData } from './WirdPager';
 import { portionEdit } from './PortionSheet';
@@ -28,31 +27,15 @@ export default function WirdScreen() {
   const { wirds } = q.data;
 
   const cards: WirdCardData[] = wirds.map((w) => {
-    // Progress is over the pass length (gap-skipping for memorized scope), not
-    // the raw page span — a gappy memorized pass has fewer pages than its
-    // envelope. read = length − remaining.
-    const total = w.pass_length;
-    const read = Math.max(0, total - w.pages_remaining);
     const pagesToGo = w.pages_remaining;
     const singlePage = w.portion_start === w.portion_end;
     return {
       id: w.id,
       name: w.name,
-      scope:
-        w.scope_source === 'memorized'
-          ? { memorized: true as const }
-          : {
-              memorized: false as const,
-              range: `${w.page_start}–${w.page_end}`,
-              surahs: w.scope_source === 'surahs'
-                ? (w.surahs ?? []).map((s) => getSurahName(s, locale)).join(' · ')
-                : undefined,
-            },
       opening: openingRef(w.portion_start, locale).label,
       closing: closingRef(w.portion_end, locale).label,
       portionRange: singlePage ? `${w.portion_start}` : `${w.portion_start}–${w.portion_end}`,
       portionSinglePage: singlePage,
-      pct: total > 0 ? Math.round((read / total) * 100) : 0,
       pagesToGo,
       doneToday: w.done_today,
       daysSinceLastDone: w.days_since_last_done,

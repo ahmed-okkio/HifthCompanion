@@ -26,7 +26,6 @@ exists.
 | `--green-600` | `#0B7556` | primary brand green, 5.7:1 on white so it can carry text (`--accent`, `--accent-solid`, `--text-accent`) |
 | `--green-700` | `#0A6549` | hover (`--accent-hover`) |
 | `--green-800` | `#08523B` | pressed |
-| `--teal-600` | `#0B7A6E` | `.btn-primary` gradient second stop |
 | `--green-soft` | `#ECFDF5` | soft green background (active states) |
 
 **Status**
@@ -213,7 +212,7 @@ From the audit (PRD 0012); see the PRD for full context.
 
 | Contradiction found | Decision |
 |---------------------|----------|
-| `.btn-primary` gradient used a bare off-scale `#0d9488` | Tokenized as `--teal-600`; gradient reads `var(--green-600)` → `var(--teal-600)` |
+| `.btn-primary` gradient used a bare off-scale `#0d9488` | Flat `var(--accent-solid)`, hover `var(--green-800)` (2026-12-21; replaces PRD 0012 D2's green→teal gradient, `--teal-600` removed) |
 | No "on-accent" token — ~8 files invented a `#fff` fallback | Defined `--accent-contrast: #FFFFFF` |
 | Radius sprawl (7 tokens + stray arbitrary values) | Collapsed to 4 (`sm/md/lg/xl`) + 2 named exceptions (`page 6`, `canvas 24`) |
 | Three styling mechanisms with no stated boundary | Component boundary rule (§2) with usage table + promotion rule |

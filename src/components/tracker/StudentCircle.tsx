@@ -4,7 +4,7 @@ import { createLog, deleteLog, leaveCircle, postNote } from '@/lib/tracker/actio
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { RowMenu } from '@/components/wird/ManageList';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { fmtDate, fmtDay, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
+import { fmtDay, fmtRecent, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import { useI18n } from '@/components/I18nProvider';
 import type {
   Circle, Homework, LogType, Membership, ProgressLog, Recurrence, Session, StatusConfig, Exam, AgendaTask
@@ -18,8 +18,8 @@ import { recurringSlots, sectionSessions } from '@/lib/recurrence';
 import { getSurahForPage, getAyahsOnPage, getPageForAyah, juzPageBounds } from '@/lib/quran';
 import MarkedPagesList from '@/components/MarkedPagesList';
 import { wholeSurahPages } from '@/lib/homework';
-import { useSynced, ActionButton, SectionTitle, EmptyState, DateChip, NumberStepper, TabBar, PagedList, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, FormSheet, pageRange, Icon, Avatar, DateField, GradeMark, Chevron, vt, vtName } from './ui';
-import { SurahPicker, ExamCard, LogTitle, StudentProfileCard, type Entry } from './TeacherStudent';
+import { CircleHeader, useSynced, ActionButton, SectionTitle, EmptyState, DateChip, NumberStepper, TabBar, PagedList, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, FormSheet, pageRange, Icon, Avatar, DateField, GradeMark, Chevron, vt, vtName } from './ui';
+import { SurahPicker, type Portion, ExamCard, LogTitle, StudentProfileCard, type Entry } from './TeacherStudent';
 import type { RosterMember } from '@/lib/services/membership';
 import type { MarkedPage } from '@/lib/markedPages';
 import { displayName } from '@/lib/displayName';
@@ -82,10 +82,10 @@ export default function StudentCircle({
   /** Teacher's open agenda items for this student, read-only. */
   agenda?: AgendaTask[];
 }) {
-  const { t, locale, fmtNum } = useI18n();
+  const { t } = useI18n();
   const [logs, setLogs] = useSynced(initialLogs);
-  // Members live in the desktop sidebar; below lg they become a tab instead.
   const isMobile = useIsMobile();
+  const teacher = roster.find((m) => m.role === 'teacher');
   const [tab, setTab] = useState('todo');
   // Notes are a text-only log type: they share the Log tab + feed with progress logs.
   const [notes, setNotes] = useSynced(initialNotes);
@@ -119,6 +119,11 @@ export default function StudentCircle({
     ...notes.map((note) => ({ kind: 'note' as const, ts: note.created_at, note })),
   ].sort((a, b) => b.ts.localeCompare(a.ts)), [logs, notes]);
 
+  // A new log starts on the homework due next, else on what was logged last.
+  const day = today();
+  const nextPortion = initialHomework.filter((h) => h.surah && (h.deadline ?? day) >= day)
+    .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))[0] ?? logs.find((l) => l.surah);
+
   function addLog(log: ProgressLog) {
     vt(() => setLogs((prev) => [log, ...prev]));
   }
@@ -134,27 +139,32 @@ export default function StudentCircle({
     }
   }
 
+  const profile = (
+    <StudentProfileCard self
+      name={displayName(roster.find((m) => m.user_id === selfUserId) ?? { user_id: selfUserId })}
+      circleName={circle.name} defaultSetId={defaultSetId}
+      memorized={memorized} attendance={attendance}
+    >
+      {!isMobile && <UpcomingSessions sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy} agenda={agenda} />}
+    </StudentProfileCard>
+  );
+
   return (
     <div className="flex flex-col gap-6">
+      {!isMobile && (
+        <div className="w-full max-w-265 mx-auto"><CircleHeader name={circle.name} teacher={teacher && displayName(teacher)} /></div>
+      )}
       {/* Profile/stats col (mirrors teacher view) + feed (tabs) + schedule sidebar. */}
-      <div className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[280px_minmax(0,1fr)_320px] items-start">
-        <StudentProfileCard
-          name={displayName(roster.find((m) => m.user_id === selfUserId) ?? { user_id: selfUserId })}
-          circleName={circle.name} defaultSetId={defaultSetId}
-          memorized={memorized} attendance={attendance}
-          markedPages={markedPages} markedDesktopOnly
-        >
-          {!isMobile && <UpcomingSessions sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy} agenda={agenda} />}
-        </StudentProfileCard>
+      <div className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[280px_minmax(0,1fr)] items-start lg:w-full lg:max-w-265 lg:mx-auto">
+        {!isMobile && profile}
 
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
           <TabBar
             tabs={[
-              // Mobile only: the desktop profile annotations + members sidebar become tabs.
               { key: 'todo', label: t('todo.title') },
-              ...(isMobile ? [{ key: 'annotations', label: t('reader.marked') }] : []),
+              { key: 'annotations', label: t('reader.marked') },
               { key: 'log', label: t('log.tab') },
-              ...(isMobile ? [{ key: 'members', label: t('circle.membersTitle') }] : []),
+              { key: 'members', label: t('circle.membersTitle') },
             ]}
             active={tab}
             onSelect={selectTab}
@@ -172,17 +182,15 @@ export default function StudentCircle({
           </>)}
 
           {tab === 'log' && (<>
+            {isMobile && profile}
             {/* Open self-submission (F1/F2/F3) — same collapse-behind-a-button +
                 surah picker pattern as the teacher's prescribe form, but it
                 creates a log entry instead of homework. */}
-            <LogEntryForm membershipId={membership.id} statuses={statuses} onCreated={addLog}
+            <LogEntryForm membershipId={membership.id} statuses={statuses} onCreated={addLog} initial={nextPortion}
               onNote={(n) => vt(() => setNotes((p) => [n, ...p]))} />
 
             {/* My logs */}
             <div className="flex flex-col gap-2">
-              <SectionTitle trailing={<span className="badge badge-muted">{fmtNum(feed.length)}</span>}>
-                {t('log.mine')}
-              </SectionTitle>
               {feed.length === 0 && <EmptyState>{t('log.empty')}</EmptyState>}
               <PagedList items={feed} loadMoreLabel={t('grade.loadMore')}
                 render={(e) => e.kind === 'note'
@@ -191,7 +199,7 @@ export default function StudentCircle({
             </div>
           </>)}
 
-          {isMobile && tab === 'annotations' && (
+          {tab === 'annotations' && (
             <div className="card flex flex-col gap-2 pt-4 px-0 pb-2">
               <div className="px-4"><SectionTitle>{t('reader.marked')}</SectionTitle></div>
               <div className="overflow-y-auto thin-scroll max-h-100">
@@ -205,13 +213,8 @@ export default function StudentCircle({
             </div>
           )}
 
-          {isMobile && tab === 'members' && <CircleMembers roster={roster} selfUserId={selfUserId} membershipId={membership.id} />}
+          {tab === 'members' && <CircleMembers roster={roster} selfUserId={selfUserId} membershipId={membership.id} />}
         </div>
-
-        {/* Desktop sidebar (hidden on mobile — members is a tab there). */}
-        <aside className="hidden lg:flex lg:sticky lg:top-6 self-start min-w-0 flex-col gap-6">
-          <CircleMembers roster={roster} selfUserId={selfUserId} membershipId={membership.id} />
-        </aside>
       </div>
     </div>
   );
@@ -264,7 +267,7 @@ function NextSession({ sessions, schedule, coveredBy, agenda }: {
 // --- Upcoming sessions (read-only, D3) ---------------------------------------
 
 function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions: Session[]; schedule: Recurrence | null; coveredBy?: Record<string, string>; agenda: AgendaTask[] }) {
-  const { t, locale, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   const [now] = useState(() => Date.now());
   const subFor = (iso: string) => coveredBy?.[String(new Date(iso).getTime())];
 
@@ -275,14 +278,7 @@ function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions:
     const ruleCount = schedule.weekdays.length;
     // Get slots for the next 14 days to ensure we always catch the next occurrence
     // even if today's slot has passed. Then slice exactly the rule count.
-    const slots = recurringSlots(schedule, new Date(), 14).slice(0, ruleCount);
-    // Sort chronologically by day of week (Monday first) to maintain visual order
-    // In JS, Sunday=0. We'll map it so Monday=1, Sunday=7 for sorting.
-    return slots.sort((a, b) => {
-      const da = new Date(a).getDay() || 7;
-      const db = new Date(b).getDay() || 7;
-      return da - db;
-    });
+    return recurringSlots(schedule, new Date(), 14).slice(0, ruleCount);
   }, [schedule]);
 
   // Only surface the NEXT ad-hoc (soonest upcoming) — the recurring rule covers
@@ -295,27 +291,16 @@ function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions:
     <div className="flex flex-col gap-3">
       {/* Recurring schedule — one card per weekday, reusing the session look */}
       <div className="flex flex-col gap-2">
-        <SectionTitle>{t('sessions.nextSession') ?? t('sessions.tabSessions')}</SectionTitle>
+        <SectionTitle>{t('sessions.upcomingSessions')}</SectionTitle>
         {weekSlots && weekSlots.length > 0 ? weekSlots.map((iso) => {
-          const d = new Date(iso);
+          // "Tomorrow" when it is that near, else the weekday; the date is on the tile.
+          const near = new Date(iso).getTime() - now < 2 * 86_400_000 && fmtRelativeDay(iso, locale, new Date(now));
           return (
             <div key={iso} className="card flex items-center gap-3 py-3 px-4">
-              <span aria-hidden className="flex flex-col items-center justify-center shrink-0 w-11.5 h-11.5 rounded-md bg-accent-muted text-green-600">
-                <span className="text-micro font-semibold uppercase leading-snug">
-                  {fmtWeekday(iso, locale, 'short')}
-                </span>
-                <span className="text-small font-bold leading-none">
-                  {fmtNum(d.getDate())}
-                </span>
+              <DateChip iso={iso} locale={locale} />
+              <span className="inline-block min-w-0 flex-1 text-small font-semibold text-primary first-letter:uppercase">
+                {t('sessions.whenAt', { day: near || fmtWeekday(iso, locale), time: fmtTime(iso, locale) })}
               </span>
-              <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                <span className="text-sm font-semibold text-primary">
-                  {fmtWeekday(iso, locale)}
-                </span>
-                <span className="text-xs text-muted">
-                  {fmtTime(iso, locale)}
-                </span>
-              </div>
               {subFor(iso) && <CoveredBy name={subFor(iso)!} />}
             </div>
           );
@@ -400,7 +385,7 @@ function CircleMembers({ roster, selfUserId, membershipId }: {
           );
         })}
       </div>
-      <ActionButton onClick={handleLeave} className="btn btn-outline btn-sm text-muted">
+      <ActionButton onClick={handleLeave} className="btn btn-outline btn-sm text-muted lg:self-start">
         {t('tracker.leave')}
       </ActionButton>
     </div>
@@ -469,16 +454,15 @@ function TodoList({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="hidden lg:block"><SectionTitle>{t('todo.title')}</SectionTitle></div>
       {items.length === 0 && <EmptyState>{t('todo.empty')}</EmptyState>}
       <PagedList items={items} loadMoreLabel={t('grade.loadMore')}
         render={(item) => {
           switch (item.kind) {
             case 'homework':
-              return <HomeworkCard key={item.key} items={item.items} linked={linked}
+              return <HomeworkCard key={item.key} items={item.items} linked={linked} lead={item === items.find((i) => i.kind === 'homework')}
                 statuses={statuses} teacherStatuses={teacherStatuses} membershipId={membershipId} onCreated={onCreated} />;
             case 'exam':
-              return <ExamCard key={item.key} exam={item.exam} locale={locale} defaultOpen={item.exam.id === focusId} />;
+              return <ExamCard key={item.key} named exam={item.exam} locale={locale} defaultOpen={item.exam.id === focusId} />;
             case 'session': {
               const sub = coveredBy?.[String(new Date(item.at).getTime())];
               return (
@@ -510,9 +494,11 @@ function TodoList({
 }
 
 function HomeworkCard({
-  items, linked, statuses, teacherStatuses, membershipId, onCreated,
+  items, lead, linked, statuses, teacherStatuses, membershipId, onCreated,
 }: {
   items: Homework[];
+  /** The first task due: its Hand in is the one solid button. */
+  lead: boolean;
   linked: Map<string, ProgressLog[]>;
   statuses: StatusConfig[];
   teacherStatuses: StatusConfig[];
@@ -541,7 +527,7 @@ function HomeworkCard({
             : t(STATUS_KEY[groupStatus])}
         </span>
       </div>
-      {first.instructions && <span dir="auto" className="text-small text-secondary">{first.instructions}</span>}
+      {first.instructions && <span className="text-small text-secondary"><bdi>{first.instructions}</bdi></span>}
 
       {/* One entry (surah row) per line; linking + status stay per row (H4) */}
       {items.map((h) => {
@@ -561,14 +547,14 @@ function HomeworkCard({
                 {l.student_status ? ` · ${l.student_status}` : ''}
               </div>
             ))}
-            <div className="flex flex-wrap items-center gap-2 max-lg:[&>.btn]:flex-1">
-              <MushafLink
+            <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:flex-1">
+              <MushafLink quiet
                 page={h.page_start}
                 /* Row id, not the group's — the student marks THIS entry done. */
                 task={{ kind: 'homework', id: h.id, label: fmtNum(entryName(h)) }}
               />
               {open ? (
-                <button onClick={() => setAttaching(h.id)} className="btn btn-primary btn-sm">
+                <button onClick={() => setAttaching(h.id)} className={`btn btn-sm ${lead ? 'btn-primary' : 'btn-outline'}`}>
                   {t('homework.linkSubmission')}
                 </button>
               ) : (
@@ -611,8 +597,9 @@ function entryToLog(e: Entry): Pick<NewProgressLog, 'page_start' | 'page_end' | 
 }
 
 function LogEntryForm({
-  membershipId, statuses, onCreated, onNote,
+  membershipId, statuses, onCreated, onNote, initial,
 }: {
+  initial?: Portion;
   membershipId: string;
   statuses: StatusConfig[];
   onCreated: (log: ProgressLog) => void;
@@ -675,7 +662,7 @@ function LogEntryForm({
 
   if (!logging) {
     return (
-      <button onClick={() => setLogging(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
+      <button onClick={() => setLogging(true)} className="btn btn-primary btn-lg self-start max-lg:w-full">
         {t('log.new')}
       </button>
     );
@@ -692,7 +679,7 @@ function LogEntryForm({
             {t('common.cancel')}
           </button>
           <ActionButton onClick={submit} disabled={busy || (isNote && !note.trim())} className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13">
-            {t('log.submit')}
+            {t('common.save')}
           </ActionButton>
         </div>
       </div>
@@ -718,7 +705,7 @@ function LogEntryForm({
       </div>
 
       {!isNote && <>
-        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} />
+        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} initial={initial} />
         <ChipRow label={t('log.selfStatus')} options={statuses.map((s) => s.label)} value={status} onChange={setStatus} />
       </>}
 
@@ -892,22 +879,24 @@ function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teach
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold text-primary">
           <LogTitle log={l} />
-          {l.homework_id && <span className="badge badge-muted text-micro ms-2">{t('homework.title')}</span>}
         </span>
         <span className="flex items-start gap-1 shrink-0">
-          <span className="text-xs text-muted">{fmtDate(l.log_date, locale)}</span>
+          <span className="text-xs text-muted">{fmtRecent(l.log_date, locale)}</span>
           {!l.reviewed_at && (
+            /* The 44px target overlaps the line below instead of pushing it down. */
+            <div className="-mb-6 relative">
             <RowMenu label={t('common.moreActions')}>
               <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={() => onDelete(l.id)}>{t('common.delete')}</button>
             </RowMenu>
+            </div>
           )}
         </span>
       </div>
-      <div className="text-xs mt-0.5 text-muted">{pageRange(t, l.page_start, l.page_end)}{l.student_status && <> · <bdi>{l.student_status}</bdi></>}</div>
+      <div className="text-xs mt-0.5 text-muted">{l.homework_id && `${t('homework.title')} · `}{pageRange(t, l.page_start, l.page_end)}{l.student_status && !l.teacher_status && <> · {t('log.byYou')} <bdi>{l.student_status}</bdi></>}</div>
       {l.reviewed_at ? (
         <div className="text-xs mt-1 text-green-600">
-          {l.teacher_status ? <GradeMark label={l.teacher_status} statuses={teacherStatuses} /> : t('grade.reviewed')}
-          {l.teacher_comment && <div dir="auto" className="mt-1 text-small text-secondary">{l.teacher_comment}</div>}
+          {l.teacher_status ? <><span className="text-muted">{t('log.byTeacher')}</span> <GradeMark label={l.teacher_status} statuses={teacherStatuses} /></> : t('grade.reviewed')}
+          {l.teacher_comment && <div className="mt-1 text-small text-secondary"><bdi>{l.teacher_comment}</bdi></div>}
         </div>
       ) : null}
     </div>

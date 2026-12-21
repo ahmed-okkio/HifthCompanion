@@ -5,7 +5,8 @@ import { setMembershipStatus, createAdhocSession, materializeSession, reschedule
 import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '@/hooks/useNow';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { fmtDate, fmtDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
+import { fmtDate, fmtDay, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import type {
@@ -139,15 +140,17 @@ export default function TeacherStudent({
     [sessionsState.sessions],
   );
 
-  const openHomework = homeworkState.openCount;
 
   return (
     <AttributionProvider teacherId={circle.teacher_id} names={actorNames ?? {}}>
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_280px] gap-3 lg:gap-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-3 lg:gap-5 lg:w-full lg:max-w-265 lg:mx-auto">
+      <Link href={`/tracker/${circle.id}`} className="hidden lg:inline-flex lg:col-span-2 justify-self-start btn btn-ghost btn-sm -ms-3 -mb-2 no-underline">
+        <span className="inline-flex rtl:-scale-x-100"><Icon name="back" size={16} /></span><bdi>{circle.name}</bdi>
+      </Link>
       {/* Left sidebar — profile identity + KPIs + Mushaf (Pr1); stacks on top on mobile (Pr2) */}
       <StudentProfileCard
         name={displayName(member)} circleName={circle.name} defaultSetId={defaultSetId}
-        memorized={memorized} attendance={attendance} openHomework={openHomework}
+        memorized={memorized} attendance={attendance}
         markedPages={markedPages} markedDesktopOnly wirdSummary={wirdSummary}
         menu={member.status === 'active' && (
           <RowMenu label={t('annot.moreActions')}>
@@ -243,9 +246,6 @@ export default function TeacherStudent({
           </div>
         )}
       </div>
-
-      {/* Empty right spacer mirrors the sidebar width so the feed sits centered in the page. */}
-      <div className="hidden lg:block" aria-hidden />
     </div>
     </AttributionProvider>
   );
@@ -258,10 +258,12 @@ export default function TeacherStudent({
  * detail view and the student's own self-service view (same three cards).
  */
 export function StudentProfileCard({
-  name, circleName, defaultSetId, memorized, attendance, openHomework, markedPages, markedDesktopOnly, wirdSummary, menu, children,
+  name, circleName, defaultSetId, memorized, attendance, openHomework, markedPages, markedDesktopOnly, wirdSummary, menu, self, children,
 }: {
   /** Phone header ⋯ menu (teacher: Deactivate). */
   menu?: ReactNode;
+  /** The student's own view: a phone drops the name row (their circle is already picked above). */
+  self?: boolean;
   name: string;
   circleName: string;
   defaultSetId: string | null;
@@ -297,17 +299,20 @@ export function StudentProfileCard({
     if (wirdSummary) stats.push([t('stats.lastWird'), since == null ? t('wird.summaryNever')
       : since === 0 ? t('wird.summaryToday') : since === 1 ? t('wird.summaryYesterday') : t('wird.summaryDaysAgo', { n: since })]);
     return (
-      <aside className="order-first card flex flex-col p-0">
+      <aside className={`card flex p-0 ${self ? '' : 'order-first flex-col'}`}>
+        {self ? <h1 className="sr-only">{name}</h1> : (
         <div className="flex items-center gap-3 py-3 px-4">
           <Avatar seed={name} size={44} />
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="m-0 font-bold text-primary text-heading-m truncate"><bdi>{name}</bdi></h1>
-            <span className="text-xs text-secondary truncate"><bdi>{circleName}</bdi></span>
+            {/* The app bar already shows the name. */}
+            <h1 className="sr-only">{name}</h1>
+            <span className="text-small font-medium text-secondary truncate"><bdi>{circleName}</bdi></span>
           </div>
           <MushafButton setId={defaultSetId} />
           {menu}
         </div>
-        <dl className="m-0 flex border-t border-subtle">
+        )}
+        <dl className={`m-0 flex flex-1 ${self ? '' : 'border-t border-subtle'}`}>
           {stats.map(([label, value], i) => (
             <div key={label} className={`flex flex-1 flex-col-reverse items-center justify-end min-w-0 py-2 px-1 text-center ${i > 0 ? 'border-s border-subtle' : ''}`}>
               <dt className="text-meta text-secondary">{label}</dt>
@@ -321,6 +326,8 @@ export function StudentProfileCard({
 
   return (
     <aside className="order-first lg:order-none flex flex-col gap-3 self-start">
+      {/* Your own page: what is coming up leads, not your own name; the circle's header is above. */}
+      {self ? children : (
       <div className="card flex flex-col items-center text-center gap-2 p-6">
         <Avatar seed={name} size={64} />
         <h1 className="font-bold tracking-tight truncate max-w-full text-primary text-heading-m">
@@ -329,6 +336,7 @@ export function StudentProfileCard({
         <span className="text-xs truncate max-w-full text-muted">{circleName}</span>
         <div className="mt-1"><MushafButton setId={defaultSetId} /></div>
       </div>
+      )}
 
       <div className="card flex flex-col gap-3 p-4">
         {memorized && (<>
@@ -343,7 +351,7 @@ export function StudentProfileCard({
       {openHomework !== undefined && (
         <StatCard icon={<Icon name="hourglass" />} value={fmtNum(openHomework)} label={t('homework.openHomework')} />
       )}
-      {children}
+      {!self && children}
 
       {/* 0015 L1–L4: read-only merged wird summary, only present for a teacher of an
           active membership (page passes it on that branch alone). Null → no card (L4). */}
@@ -376,8 +384,8 @@ export function StudentProfileCard({
         </div>
       )}
 
-      {/* PRD 0009 C1/C3: default-set marked pages, read-only. Empty set → in-card empty state. */}
-      {markedPages && (
+      {/* PRD 0009 C1/C3: default-set marked pages, read-only. Empty set → no card. */}
+      {markedPages && markedPages.length > 0 && (
         <div className={`card flex-col gap-2 ${markedDesktopOnly ? 'hidden lg:flex' : 'flex'} pt-4 px-0 pb-2`}>
           <div className="px-4"><SectionTitle>{t('reader.marked')}</SectionTitle></div>
           <div className="overflow-y-auto thin-scroll max-h-80">
@@ -448,14 +456,14 @@ export function MushafButton({ setId }: { setId: string | null }) {
     );
   }
   return (
-    <a href={`/share/${setId}`} title={t('tracker.mushaf')} className="btn btn-outline btn-sm max-lg:btn-icon">
+    <a href={`/share/${setId}`} title={t('tracker.mushaf')} className="btn btn-outline btn-sm max-lg:flex-col max-lg:gap-0.5 max-lg:px-2">
       {/* Open-book glyph reused from NavRail's IconSurahs (M1). */}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
         <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
       </svg>
-      {/* Phone: the book icon alone, so the name keeps its room beside the ⋯. */}
-      <span className="max-lg:sr-only">{t('tracker.mushaf')}</span>
+      {/* Phone: label under the icon, so the name keeps its room beside the ⋯. */}
+      <span className="max-lg:text-micro max-lg:leading-none">{t('tracker.mushaf')}</span>
     </a>
   );
 }
@@ -701,7 +709,7 @@ function StudentSessions({
           <DateChip iso={slot.scheduled_at} locale={locale} />
           <div className="flex flex-col gap-0.5 flex-1 min-w-35">
             <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-primary">
-              {fmtWeekday(slot.scheduled_at, locale)}
+              {now && part === 'next' ? <span className="inline-block first-letter:uppercase">{t('sessions.whenAt', { day: fmtRelativeDay(slot.scheduled_at, locale, now), time: fmtTime(slot.scheduled_at, locale) })}</span> : fmtWeekday(slot.scheduled_at, locale)}
               {s?.is_adhoc && <span className="badge text-micro">{t('sessions.adhoc')}</span>}
               {moved && <span className="badge badge-muted text-micro">{t('sessions.rescheduled')}</span>}
               {canceled && <span className="badge badge-muted text-micro">{t('sessions.canceled')}</span>}
@@ -712,21 +720,22 @@ function StudentSessions({
               {canceled && subForSlot(slot.scheduled_at) && <CoveredBy name={subForSlot(slot.scheduled_at)!} />}
             </span>
             <span className="flex items-center gap-2 text-xs text-muted">
-              {fmtDay(slot.scheduled_at, locale)} · {fmtTime(slot.scheduled_at, locale)}
+              {now && part === 'next' ? `${fmtWeekday(slot.scheduled_at, locale)} ${fmtDay(slot.scheduled_at, locale)}` : `${fmtDay(slot.scheduled_at, locale)} · ${fmtTime(slot.scheduled_at, locale)}`}
               {/* E4/E5: who marked attendance (student self-write → null → nothing). */}
               {s?.attendance_status && <Attribution actorId={s.marked_by} />}
             </span>
           </div>
-          <RowActions>
-          {/* One sub per instant: chip + ✕ to clear, assign when empty. */}
-          {!canceled && (subForSlot(slot.scheduled_at) ? (
+          {/* One sub per instant: chip + ✕ to clear, assign (in the menu) when empty. */}
+          {!canceled && subForSlot(slot.scheduled_at) && (
             <CoveredBy name={subForSlot(slot.scheduled_at)!} onRemove={() => reclaimSub(slot.scheduled_at)} />
-          ) : (
+          )}
+          <RowActions>
+          {!canceled && !subForSlot(slot.scheduled_at) && (
             <button onClick={() => setAssignKey(assignKey === slot.scheduled_at ? null : slot.scheduled_at)} className="btn btn-ghost btn-xs shrink-0">
               {t('subs.assign')}
               <Chevron open={assignKey === slot.scheduled_at} />
             </button>
-          ))}
+          )}
           {reschedulable && !canceled && (
             <button onClick={() => (editing ? setReschedKey(null) : openReschedule(slot))} className="btn btn-ghost btn-xs shrink-0">
               {t('sessions.reschedule')}
@@ -734,7 +743,7 @@ function StudentSessions({
             </button>
           )}
           {cancelable && (
-            <ActionButton onClick={() => handleCancel(slot)} className="btn btn-ghost btn-xs shrink-0">
+            <ActionButton onClick={() => handleCancel(slot)} className={`btn btn-ghost btn-xs shrink-0 ${canceled ? '' : 'text-danger'}`}>
               {canceled ? t('sessions.reinstate') : t('sessions.cancelSession')}
             </ActionButton>
           )}
@@ -1044,6 +1053,8 @@ export function HomeworkPanel({
     return m;
   }, [logRows]);
   const selfSubmissions = useMemo(() => logRows.filter((l) => !l.homework_id), [logRows]);
+  // A new assignment starts where the student's latest one is.
+  const lastPortion = items.filter((h) => h.surah).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const [type, setType] = useState<LogType>('memorization');
   const [entries, setEntries] = useState<Entry[]>([]);
   const draft = useRef<(() => Entry[]) | null>(null);
@@ -1143,15 +1154,17 @@ export function HomeworkPanel({
       group,
     }));
     const subs = selfSubmissions.map((l) => ({ kind: 'sub' as const, section: (l.reviewed_at ? 'past' : 'review') as FeedSection, key: `sub-${l.id}`, ts: l.created_at, log: l }));
+    // Open work: soonest due first (so overdue leads), undated last.
+    const dueOf = (e: (typeof groups)[number] | (typeof subs)[number]) => (e.kind === 'rx' && e.section === 'open' ? e.group.items[0].deadline ?? '9999' : '');
     const rank = (s: FeedSection) => FEED_SECTIONS.findIndex(([k]) => k === s);
-    return [...groups, ...subs].sort((a, b) => rank(a.section) - rank(b.section) || b.ts.localeCompare(a.ts));
+    return [...groups, ...subs].sort((a, b) => rank(a.section) - rank(b.section) || dueOf(a).localeCompare(dueOf(b)) || b.ts.localeCompare(a.ts));
   }, [items, selfSubmissions, logsByHomework, linkedCount]);
 
   return (
     <div className="flex flex-col gap-2">
       {/* Prescribe form collapsed behind a button; review is the default surface (P6/P7). */}
       {canPrescribe && !prescribing && (
-        <button onClick={() => setPrescribing(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
+        <button onClick={() => setPrescribing(true)} className="btn btn-primary btn-lg self-start max-lg:w-full">
           {t('homework.prescribe')}
         </button>
       )}
@@ -1182,7 +1195,7 @@ export function HomeworkPanel({
         </div>
 
         {/* Surah picker — one or more surahs, each whole or narrowed to an ayah range (H1) */}
-        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} />
+        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} initial={lastPortion} />
 
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-secondary">{t('homework.instructionsOptional')}</span>
@@ -1211,7 +1224,7 @@ export function HomeworkPanel({
                 />
               ) : (
                 <div key={entry.key} className="card py-3 px-4">
-                  <GradeableLog log={entry.log} statuses={teacherStatuses} onGraded={onGraded} />
+                  <GradeableLog log={entry.log} statuses={teacherStatuses} onGraded={onGraded} inReview />
                 </div>
               ),
             )}
@@ -1257,7 +1270,7 @@ function PrescriptionCard({
         <div className="card flex flex-col gap-2 py-3 px-4"
       // eslint-disable-next-line shadcn/no-inline-styles -- per-group view-transition name
       style={{ viewTransitionName: vtName('hw', group.key) }}>
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 max-lg:min-h-11">
         <span className="text-sm font-medium text-primary">
           {`${t(group.items[0].type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${fmtNum(homeworkTarget(group.items, locale, t('homework.juz')))}`}
         </span>
@@ -1372,9 +1385,14 @@ function TeacherMark({ statuses, onMark }: {
 
 // --- Surah picker: build the list of surah entries for a prescription (H1) ----
 
+/** A surah, whole or an ayah range: what a homework or a log covers. */
+export type Portion = Pick<Homework, 'surah' | 'ayah_start' | 'ayah_end'>;
+
 export function SurahPicker({
-  entries, onChange, locale, draft,
+  entries, onChange, locale, draft, initial,
 }: {
+  /** The portion the form opens on, instead of Al-Faatiha. */
+  initial?: Portion;
   entries: Entry[];
   onChange: (e: Entry[]) => void;
   locale: 'en' | 'ar';
@@ -1387,15 +1405,15 @@ export function SurahPicker({
   const isRange = false;
   const [juz, setJuz] = useState(1);
   const [juzEnd, setJuzEnd] = useState(2);
-  const [surah, setSurah] = useState(1);
+  const [surah, setSurah] = useState(initial?.surah ?? 1);
   const [surahStart, setSurahStart] = useState(1);
   const [surahEnd, setSurahEnd] = useState(1);
   const max = AYAH_COUNTS[surah] ?? 1;
   const clamp = (n: number) => Math.max(1, Math.min(max, n));
   // Ayah fields held as raw text so they can be cleared / mid-edited; coerced
   // and clamped only on blur and on Add (P1/P2). Default is the full 1..max.
-  const [startText, setStartText] = useState('1');
-  const [endText, setEndText] = useState(String(max));
+  const [startText, setStartText] = useState(String(initial?.ayah_start ?? 1));
+  const [endText, setEndText] = useState(String(initial?.ayah_end ?? max));
 
   // coerce a draft field to a valid ayah; empty/NaN falls back to its bound.
   const coerce = (text: string, fallback: number) => {
@@ -1619,11 +1637,6 @@ function ExamsPanel({
 
   return (
     <div className="flex flex-col gap-2">
-      {!scheduling && (
-        <button onClick={() => setScheduling(true)} className="btn btn-outline btn-lg self-center max-lg:w-full">
-          {t('exam.schedule')}
-        </button>
-      )}
       {scheduling && (
         <FormSheet title={t('exam.schedule')} onClose={() => setScheduling(false)} footer={
           <div className="flex gap-2">
@@ -1643,7 +1656,12 @@ function ExamsPanel({
         </FormSheet>
       )}
 
-      <SectionTitle>{t('exam.title')}</SectionTitle>
+      <SectionTitle trailing={!scheduling && (
+        <button onClick={() => setScheduling(true)} className="btn btn-outline btn-sm ms-auto">
+          <Icon name="plus" size={16} />
+          {t('exam.schedule')}
+        </button>
+      )}>{t('exam.title')}</SectionTitle>
       {items.length === 0 && <EmptyState>{t('exam.noExams')}</EmptyState>}
       {items.map((exam) => (
         <ExamCard key={exam.id} exam={exam} locale={locale} setId={setId} onGrade={handleGrade} onDelete={handleDelete}
@@ -1824,8 +1842,10 @@ function examTarget(exam: Exam, locale: 'en' | 'ar', juzWord: string, fmtNum: (v
  * controls); omit them for the student's read-only view (notes shown if present).
  */
 export function ExamCard({
-  exam, locale, setId, onGrade, onDelete, onReschedule, defaultOpen = false,
+  exam, locale, setId, onGrade, onDelete, onReschedule, defaultOpen = false, named = false,
 }: {
+  /** Say "Exam" in the title, where it sits among homework. */
+  named?: boolean;
   exam: Exam;
   locale: 'en' | 'ar';
   /** Student's default set — set on the teacher's surface so the Mushaf link opens
@@ -1849,7 +1869,7 @@ export function ExamCard({
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 text-start bg-transparent border-none cursor-pointer p-0">
         <DateChip iso={`${exam.scheduled_date}T00:00`} locale={locale} />
         <span className="flex flex-col gap-0.5 min-w-0 flex-1">
-          <span className="text-sm font-medium truncate text-primary">{target}</span>
+          <span className="text-sm font-medium truncate text-primary">{named ? `${t('exam.one')} · ${target}` : target}</span>
           <span className="text-xs text-muted">
             {fmtWeekday(exam.scheduled_date, locale)} {fmtDay(exam.scheduled_date, locale)}
           </span>
@@ -1920,11 +1940,13 @@ export function LogTitle({ log: l }: { log: ProgressLog }) {
 // prop, so the covering sub can render the identical control from the RPC's
 // teacher_statuses without ever reading `circle`.
 export function GradeableLog({
-  log: l, statuses, onGraded, divided = false,
+  log: l, statuses, onGraded, divided = false, inReview = false,
 }: {
   log: ProgressLog;
   statuses: StatusConfig[];
   onGraded: (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => void;
+  /** Already under a "To review" heading: no chip saying it again. */
+  inReview?: boolean;
   // Top divider only when stacked among sibling logs; standalone cards omit it.
   divided?: boolean;
 }) {
@@ -1949,13 +1971,13 @@ export function GradeableLog({
 
   return (
     <div className={`flex flex-col gap-1 ${divided ? 'border-t border-subtle pt-2' : ''}`}>
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 max-lg:min-h-11">
         <span className="text-sm font-medium text-primary">
           <LogTitle log={l} />
           <span className="block text-xs font-normal text-muted">{pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}</span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {!l.reviewed_at && <span className="badge text-micro bg-warning-muted text-warning-strong">{t('grade.needsReview')}</span>}
+          {!l.reviewed_at && !inReview && <span className="badge text-micro bg-warning-muted text-warning-strong">{t('grade.needsReview')}</span>}
           {l.reviewed_at && l.teacher_status && !open && <span className="text-xs"><GradeMark label={l.teacher_status} statuses={statuses} /></span>}
           <Chevron open={open} />
         </span>

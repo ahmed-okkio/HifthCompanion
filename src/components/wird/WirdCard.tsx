@@ -19,6 +19,7 @@
  * exit) is M6 — this milestone only changes state.
  */
 
+import type { MessageKey } from '@/lib/i18n/dictionaries';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/query/keys';
 import { useRef, useState } from 'react';
@@ -26,7 +27,6 @@ import Link from 'next/link';
 import { Icon } from '@/components/tracker/ui';
 import { useI18n } from '@/components/I18nProvider';
 import { completeWird } from '@/lib/services/wird';
-import Progress from './Progress';
 import { openingRef, closingRef } from './ref';
 import PortionSheet, { shiftDay, type PortionChoice } from './PortionSheet';
 import type { WirdCardData } from './WirdPager';
@@ -41,6 +41,11 @@ function CheckGlyph() {
     </svg>
   );
 }
+
+/** Arabic counts pages in four ways: one, two, 3–10, and the rest (the plain key). */
+const PAGES_TO_GO: Partial<Record<Intl.LDMLPluralRule, MessageKey>> = {
+  one: 'wird.pagesToGoOne', two: 'wird.pagesToGoTwo', few: 'wird.pagesToGoFew',
+};
 
 // onExit lets WirdPager orchestrate the M6 card exit (J2–J7): WirdCard owns the
 // server write and the disc bounce, then hands off so the pager can slide the
@@ -61,10 +66,6 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const write = (opts?: Parameters<typeof completeWird>[1]) =>
     (chain.current = chain.current.catch(() => {}).then(() => completeWird(card.id, opts)));
-
-  const scopeText = card.scope.memorized
-    ? t('wird.scopeMemorized')
-    : card.scope.surahs ?? t('wird.scopePages', { range: card.scope.range });
 
   const done = card.doneToday || justDone;
 
@@ -135,14 +136,11 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
         {/* Header: name + scope */}
         <div className="flex-none">
           <div className="wird-fit-name font-bold truncate max-w-full">{card.name}</div>
-          <div className="mt-1 text-small font-medium text-muted truncate max-w-full max-lg:hidden">
-            {scopeText}
-          </div>
           {/* Phone: the week sits with the name, so the card reads header · portion · button. */}
           <div className="mt-4"><Week edit={card.edit} doneNow={done} /></div>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col justify-evenly max-lg:justify-center">
+        <div className="flex-1 min-h-0 flex flex-col justify-evenly max-lg:justify-start max-lg:mt-6">
         {card.doneToday ? (
           /* I2: completed state. No next-portion task shown. */
           <div className="min-h-0 flex flex-col items-center justify-center gap-4">
@@ -153,20 +151,19 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
         ) : (
           // Re-keyed per caught-up day so the next portion slides in.
           <div key={pending} className={`min-h-0 flex flex-col items-center justify-center text-center${caught.length ? ' wird-alldone-enter' : ''}`}>
-            <span className="flex items-center gap-1 text-caption font-semibold uppercase tracking-label text-muted">
+            <button
+              type="button"
+              className="flex flex-col items-center max-w-full min-w-0 rounded-lg px-3 py-2 cursor-pointer bg-transparent border-0 text-inherit hover:bg-neutral-100 disabled:cursor-default disabled:hover:bg-transparent"
+              aria-label={`${t('wird.edit.open')}: ${fmtNum(view.opening)}`}
+              disabled={pending > 0}
+              onClick={() => setEditing(true)}
+            >
+            <span className="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-label text-muted">
               {t('wird.startAt')}
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon btn-sm text-accent"
-                aria-label={t('wird.edit.open')}
-                disabled={pending > 0}
-                onClick={() => setEditing(true)}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
-              </button>
+              <svg className="text-accent" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
             </span>
             {/* Opening reference — the largest element (H7). */}
             <span className="wird-fit-hero block font-extrabold mt-1 truncate max-w-full">
@@ -180,6 +177,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
                 ? t('wird.pageRangeOne', { range: view.portionRange })
                 : t('wird.pageRange', { range: view.portionRange })}
             </span>
+            </button>
             {view.startPage && (
               <Link href={`/reader/${view.startPage}`} className="wird-fit-open btn btn-outline mt-4 no-underline">
                 <Icon name="book" size={18} />
@@ -190,16 +188,13 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
         )}
         </div>
 
-        {/* Footer: progress + pages-to-go, then the disc in the thumb zone (H7/I8). */}
-        <div className="wird-fit-footer flex-none flex flex-col max-lg:mt-4">
+        {/* Footer: pages-to-go, then the button in the thumb zone (H7/I8). */}
+        <div className="wird-fit-footer flex-none flex flex-col">
           {/* Pass progress is Manage's job on a phone: the card keeps to today's portion. */}
           {!card.doneToday && (
-            <div className="contents max-lg:hidden">
-              <Progress pct={view.pct} label={t('wird.progressLabel')} />
-              <span className="text-small font-bold text-secondary text-center">
-                {view.pagesToGo === 1 ? t('wird.pagesToGoOne') : t('wird.pagesToGo', { n: view.pagesToGo })}
-              </span>
-            </div>
+            <span className="max-lg:hidden text-small font-medium text-muted text-center">
+              {t(PAGES_TO_GO[new Intl.PluralRules(locale).select(view.pagesToGo)] ?? 'wird.pagesToGo', { n: view.pagesToGo })}
+            </span>
           )}
 
           {logError && (
@@ -218,7 +213,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
           )}
 
           <div className="flex justify-center">
-            <div className="relative inline-flex max-lg:w-full">
+            <div className="relative inline-flex w-full">
             {/* Radial burst lines, mounted only during the tap bounce so the
                 animation replays on every completion. */}
             {bouncing && (
@@ -246,8 +241,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
               }}
             >
               <CheckGlyph />
-              {/* The disc is a full-width button on a phone, with room for its name. */}
-              <span className="lg:hidden">{t(done ? 'wird.marked' : 'wird.markRead')}</span>
+              <span>{t(done ? 'wird.marked' : 'wird.markRead')}</span>
             </button>
             </div>
           </div>
@@ -269,7 +263,6 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
   const s = Math.min(startIdx + n * planned, all.length - 1);
   const e = Math.min(s + planned - 1, all.length - 1);
   const inNext = s >= passPages.length;
-  const len = inNext ? nextPassPages.length : passPages.length;
   const pagesToGo = inNext ? all.length - s : passPages.length - s;
   return {
     startPage: all[s],
@@ -278,24 +271,26 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
     portionRange: s === e ? `${all[s]}` : `${all[s]}–${all[e]}`,
     portionSinglePage: s === e,
     pagesToGo,
-    pct: len > 0 ? Math.round(((len - pagesToGo) / len) * 100) : 0,
   };
 }
 
-/** The last seven days, read or not: a phone has room for it between the name and the portion. */
+/** The last seven days, read or not: between the name and the portion. */
 function Week({ edit, doneNow }: { edit: WirdCardData['edit']; doneNow: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(edit.today, i - 6));
+  const initial = new Intl.DateTimeFormat(locale, { weekday: locale === 'ar' ? 'narrow' : 'short', timeZone: 'UTC' });
   const read = (d: string) => edit.loggedDates.includes(d) || (doneNow && d === edit.today);
   return (
-    <div className="wird-week lg:hidden flex flex-col gap-1.5">
+    <div className="wird-week flex flex-col gap-1.5">
       <ol aria-label={t('wird.lastWeek', { n: days.filter(read).length })} className="m-0 p-0 list-none grid grid-cols-7 gap-1.5">
         {days.map((d) => (
           <li key={d} className="flex flex-col items-center gap-1">
-            <span aria-hidden className={`flex items-center justify-center w-full max-w-8 aspect-square rounded-full ${read(d) ? 'bg-green-600 text-accent-contrast' : 'bg-neutral-100 text-muted'}${d === edit.today && read(d) ? ' ring-2 ring-home-gold ring-offset-2' : ''}`}>
+            <span aria-hidden className={`flex items-center justify-center w-full max-w-8 aspect-square rounded-full ${read(d) ? 'bg-green-600 text-accent-contrast' : 'bg-neutral-100 text-secondary border border-strong'}${d === edit.today && !read(d) ? ' ring-2 ring-inset ring-green-600' : ''}${d === edit.today && read(d) ? ' ring-2 ring-home-gold ring-offset-2' : ''}`}>
               {read(d) && <Icon name="check" size={14} />}
             </span>
-            {d === edit.today && <span className="text-micro font-bold text-primary">{t('wird.entryToday')}</span>}
+            <span className={`text-meta ${d === edit.today ? 'font-bold text-primary' : 'font-medium text-secondary'}`} title={d === edit.today ? t('wird.entryToday') : undefined}>
+              {initial.format(new Date(`${d}T00:00:00Z`)).slice(0, 2)}
+            </span>
           </li>
         ))}
       </ol>

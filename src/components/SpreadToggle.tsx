@@ -12,7 +12,7 @@ export const prefersSpread = () =>
   localStorage.getItem(SPREAD_MODE_KEY) !== '0' && window.matchMedia('(min-width: 1024px)').matches;
 
 /**
- * M5 — desktop spread/single mode toggle (C1–C4, E2). Renders next to the zoom control.
+ * M5 — desktop spread/single mode toggle (C1–C4, E2). Renders with the zoom control (ViewControls).
  * Writes the preference to localStorage and client-navigates N↔N-M with the existing pairing
  * helpers. Desktop-only (`hidden lg:flex`) and /reader-only (share routes never go spread).
  */
@@ -35,9 +35,9 @@ export default function SpreadToggle({ page, active, basePath }: { page: number;
       data-testid="spread-toggle"
       aria-pressed={active}
       onClick={toggle}
-      className="hidden lg:flex items-center gap-2 bg-surface-main hover:bg-neutral-100 h-13 px-4 rounded-lg border border-neutral-950/5 shadow-e2 cursor-pointer text-small font-medium text-neutral-600 whitespace-nowrap select-none"
+      className="hidden lg:flex flex-1 flex-col items-center justify-center gap-1 py-3 px-1 rounded-md border-0 bg-transparent cursor-pointer select-none text-center text-meta leading-tight text-secondary hover:bg-accent-muted hover:text-green-600"
     >
-      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+      <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
         <rect x="3" y="4" width="8" height="16" rx="1" strokeWidth={2} />
         <rect x="13" y="4" width="8" height="16" rx="1" strokeWidth={2} />
       </svg>

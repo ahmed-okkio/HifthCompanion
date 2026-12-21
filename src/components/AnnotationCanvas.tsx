@@ -12,9 +12,7 @@ import AnnotationToolbar from '@/components/AnnotationToolbar';
 import MobileAnnotationBar from '@/components/MobileAnnotationBar';
 import ToolHoverPopover from '@/components/ToolHoverPopover';
 import SetsCard from '@/components/SetsCard';
-import ZoomControl from '@/components/ZoomControl';
-import { LegendButton } from '@/components/LegendModal';
-import SpreadToggle from '@/components/SpreadToggle';
+import ViewControls from '@/components/ViewControls';
 import { SETS_ENABLED } from '@/lib/features';
 import NoteBadgeLayer from '@/components/NoteBadgeLayer';
 import { useAnnotationCanvas, type ToolState } from '@/hooks/useAnnotationCanvas';
@@ -56,10 +54,12 @@ interface Props {
   onSaved?: (setId: string, page: number, count: number, colors: MarkColors) => void;
   /** Pass view from SpreadAnnotation for spread mode. Or use internal state. */
   view?: CanvasView;
+  /** Phone: a tap on the page (not a swipe, not while drawing) hides or brings back the bars. */
+  onToggleFullScreen?: () => void;
 }
 
 function AnnotationCanvasInner(
-  { pageNum, imageUrl, sets, user, lockedSet = false, showSetsCard = true, tools, onCommit, onMarksChange, view, flush, sharePageBasePath, onSaved }: Props,
+  { pageNum, imageUrl, sets, user, lockedSet = false, showSetsCard = true, tools, onCommit, onMarksChange, view, flush, sharePageBasePath, onSaved, onToggleFullScreen }: Props,
   ref: React.Ref<CanvasHandle>,
 ) {
   const {
@@ -152,6 +152,10 @@ function AnnotationCanvasInner(
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)) return; // too short / vertical scroll
       go(dx > 0 ? pageNum + 1 : pageNum - 1);
     },
+    // A click only follows a real tap, never a swipe, scroll or pinch. Note badges keep their own tap.
+    onClick: (e: React.MouseEvent) => {
+      if (!(e.target as HTMLElement).closest('button')) onToggleFullScreen?.();
+    },
   };
 
   // Re-rasterize the canvas backing at the new zoom once it settles (debounced so the smooth
@@ -210,6 +214,7 @@ function AnnotationCanvasInner(
           saving={saving}
           mode={interactionMode}
           onModeChange={setInteractionMode}
+          onFullScreen={onToggleFullScreen}
           onToolClick={handleToolClick}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
@@ -351,38 +356,35 @@ function AnnotationCanvasInner(
             {/* Mobile page nav: the big side arrows are off-canvas on a phone, so small
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && (
-              <div className="flex lg:hidden items-center justify-center gap-8 pt-2" dir="ltr">
+              <div className="page-arrows flex lg:hidden items-center justify-between w-full px-4 pt-2" dir="ltr">
                 <PageNavArrow
                   direction="left"
                   onClick={() => go(pageNum + 1)}
                   disabled={pageNum >= TOTAL_PAGES}
                   aria-label={t('reader.nextPage')}
-                  className="h-11 w-11 bg-surface-main! shadow-e1!"
+                  label={t('reader.next')}
+                  className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
                 <PageNavArrow
                   direction="right"
                   onClick={() => go(pageNum - 1)}
                   disabled={pageNum <= 1}
                   aria-label={t('reader.prevPage')}
-                  className="h-11 w-11 bg-surface-main! shadow-e1!"
+                  label={t('reader.previous')}
+                  className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
               </div>
             )}
 
-            {/* Zoom control — floats just below the page (desktop). In spread mode the shell
-                renders ONE zoom control that scales both pages, so each canvas hides its own. */}
+            {/* In spread mode the shell renders ONE set that scales both pages. */}
             {!controlled && (
-              <div className="flex items-center justify-center gap-3 lg:mt-12">
-                <LegendButton />
-                <ZoomControl
-                  zoom={eff.zoom}
-                  onZoomOut={() => eff.setZoom(z => eff.clampZoom(z - 10))}
-                  onZoomIn={() => eff.setZoom(z => eff.clampZoom(z + 10))}
-                  onReset={eff.resetView}
-                />
-                {/* M5 C1: spread toggle sits by the zoom control (single mode → turn spread ON). */}
-                <SpreadToggle page={pageNum} active={false} basePath={sharePageBasePath} />
-              </div>
+              <ViewControls
+                zoom={eff.zoom}
+                onZoomOut={() => eff.setZoom(z => eff.clampZoom(z - 10))}
+                onZoomIn={() => eff.setZoom(z => eff.clampZoom(z + 10))}
+                onReset={eff.resetView}
+                page={pageNum} spread={false} basePath={sharePageBasePath}
+              />
             )}
           </div>
         </div>

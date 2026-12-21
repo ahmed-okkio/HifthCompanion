@@ -45,15 +45,13 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
   const [creating, setCreating] = useState(false);
 
   return (
-    <main className="w-full max-w-140 mx-auto pt-5 px-4 pb-8">
+    <main className="w-full max-w-140 lg:max-w-265 mx-auto pt-5 px-4 pb-8">
       <div className="flex items-center justify-between gap-2 mb-5 max-lg:mb-4">
-        <h1 className="m-0 text-heading-m font-bold text-primary hidden lg:block">
-          {t('wird.manageTitle')}
-        </h1>
+        <div className="hidden lg:flex items-center gap-1">
+          <Link href="/wird" aria-label={t('wird.back')} className="btn btn-ghost btn-icon -ms-3"><span className="inline-flex rtl:-scale-x-100"><Icon name="back" size={22} /></span></Link>
+          <h1 className="m-0 text-heading-m font-bold text-primary">{t('wird.manageTitle')}</h1>
+        </div>
         <div className="flex gap-2 max-lg:w-full">
-          <Link href="/wird" className="btn btn-ghost hidden lg:inline-flex">
-            {t('wird.back')}
-          </Link>
           <button type="button" onClick={() => setCreating(true)} className="btn btn-primary btn-lg max-lg:w-full">
             <Icon name="plus" size={18} />{t('wird.newWird')}
           </button>
@@ -63,7 +61,7 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
       {rows.length === 0 ? (
         <p className="text-muted text-small">{t('wird.manageEmpty')}</p>
       ) : (
-        <ul className="list-none m-0 p-0 flex flex-col gap-3">
+        <ul className="list-none m-0 p-0 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
           {rows.map((r) => (
             <Row key={r.id} row={r} onEdit={() => setEditing(r)} onChanged={() => void qc.invalidateQueries({ queryKey: qk.wird })} />
           ))}
@@ -95,7 +93,7 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
 }
 
 /** Edit and delete behind a "…" button, so a stray tap can't reach Delete. */
-export function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+export function RowMenu({ label, icon = 'more', children }: { label: string; icon?: 'more' | 'gear'; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -110,7 +108,7 @@ export function RowMenu({ label, children }: { label: string; children: React.Re
     <div ref={ref} className="relative -me-2 -mt-2">
       <button type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
               onClick={() => setOpen((o) => !o)} className="btn btn-ghost btn-icon">
-        <Icon name="more" size={20} />
+        <Icon name={icon} size={20} />
       </button>
       {open && (
         <div role="menu" onClick={() => setOpen(false)}
@@ -197,8 +195,7 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
           <div dir="auto" className="text-body font-bold text-primary truncate">
             {row.name}
           </div>
-          <div className="mt-1 text-small text-secondary">{scopeText}</div>
-          <div className="text-small text-secondary">{rateText}</div>
+          <div className="mt-1 text-small text-secondary">{scopeText} · {rateText}</div>
         </div>
         <RowMenu label={`${t('common.moreActions')}: ${row.name}`}>
           <button type="button" role="menuitem" className="menu-item" disabled={added !== null} onClick={() => setAdding(true)}>{t('wird.addDay')}</button>

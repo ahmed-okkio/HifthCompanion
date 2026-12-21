@@ -1,9 +1,8 @@
 'use client';
 
-import { RowMenu } from '@/components/wird/ManageList';
 import { rotateInviteCode, deleteCircle, inviteByEmail, setMembershipStatus, materializeSession, setSessionCanceled, rescheduleSession, assignSubstitutes, removeSubstitution } from '@/lib/tracker/actions';
 import { useState, useMemo } from 'react';
-import { RowActions } from './ui';
+import { CircleHeader, RowActions } from './ui';
 import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
@@ -17,10 +16,10 @@ import { useRouter } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import type { Circle, Membership, MemberWithProfile, Session } from '@/types';
 import { displayName } from '@/lib/displayName';
-import { getManageSlots } from '@/lib/tracker/reads';
-import { useSynced, ActionButton, SectionTitle, EmptyState, Avatar, Icon, Chevron, DateChip, StatusDot, TabBar, TimeSelect, vt, vtName } from './ui';
+import { getManageSlots, type RosterSignals } from '@/lib/tracker/reads';
+import { StudentSummary, needsAttention } from './StudentSummary';
+import { useSynced, ActionButton, EmptyState, Avatar, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
 import { SubAssignForm, CoveredBy } from './subs';
-import { sessionCue } from '@/lib/agenda';
 
 interface AgendaItem {
   key: string;
@@ -45,18 +44,14 @@ export default function TeacherCircle({
   circle,
   teacher,
   initialStudents,
-  nextSlots,
-  toReview,
+  signals,
 }: {
   circle: Circle;
   teacher?: MemberWithProfile;
   initialStudents: MemberWithProfile[];
-  /** 0014 G1: each active student's next instant, computed server-side in one query (G3). */
-  /** Logs waiting for the teacher's review, by membership id. */
-  toReview?: Record<string, number>;
-  nextSlots?: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }>;
+  signals: RosterSignals;
 }) {
-  const { t, locale, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [code, setCode] = useState(circle.invite_code);
   const [copied, setCopied] = useState(false);
@@ -93,7 +88,10 @@ export default function TeacherCircle({
   // one so the → arrow knows whether anything follows.
   const DAY_MS = 86400000;
   // Fixed at mount so week boundaries (and the label) don't drift between renders.
-  const [weekAnchor] = useState(() => Date.now());
+  // Midnight, so a week is seven whole days (one column each on desktop); past slots are never returned.
+  const [weekAnchor] = useState(() => new Date().setHours(0, 0, 0, 0));
+  // Desktop week grid: the session whose row, with its actions, is open below it.
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [manageWeek, setManageWeek] = useState(0);
   // PRD 0016 E1: browser read under qk.tracker, so every tracker write (tracked()) invalidates it.
   const horizon = (manageWeek + 2) * 7;
@@ -269,13 +267,12 @@ export default function TeacherCircle({
 
   // Invite panel: the left column on desktop, under the roster on a phone.
   const invitePanel = (
-    <div className={`card flex flex-col p-4 ${inviteOpen ? 'gap-4' : ''}`}>
+    <div className={`flex flex-col ${inviteOpen ? 'card p-4 gap-4' : ''}`}>
       {/* One green CTA for the whole invite component — expands link + email. */}
       <button onClick={() => setInviteOpen((o) => !o)}
               className="btn btn-primary btn-lg flex items-center justify-center gap-2"
               aria-expanded={inviteOpen}>
         {t('tracker.invite')}
-        <Chevron open={inviteOpen} color="currentColor" />
       </button>
       {/* CSS-only expand: grid-rows 0fr→1fr animates height with no JS measuring. */}
       <div className={`grid transition-all duration-250 ease-in-out ${inviteOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
@@ -313,8 +310,8 @@ export default function TeacherCircle({
     </div>
   );
 
-  // Students with work to review come first; the rest keep the order they joined in.
-  const roster = [...students].sort((a, b) => Math.sign(toReview?.[b.id] ?? 0) - Math.sign(toReview?.[a.id] ?? 0));
+  // Students who need the teacher come first; the rest keep the order they joined in.
+  const roster = [...students].sort((a, b) => Number(needsAttention(signals, b.id)) - Number(needsAttention(signals, a.id)));
 
   return (
     <div className="flex flex-col gap-6">
@@ -324,29 +321,15 @@ export default function TeacherCircle({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 lg:gap-5 lg:grid-cols-[280px_minmax(0,1fr)_280px] items-start">
-        {/* Left: circle identity + KPIs (mirrors the student profile column) */}
-        <aside className="hidden lg:flex flex-col gap-3 self-start">
-          <div className="card hidden lg:flex flex-col items-center text-center gap-2 p-4">
-            <Avatar seed={circle.name} size={64} />
-            <h1 className="font-bold tracking-tight truncate max-w-full text-primary text-heading-m">
-              {circle.name}
-            </h1>
-            {teacher && (
-              <span className="text-xs truncate max-w-full text-muted">
-                {t('tracker.roleTeacher')}: <bdi>{displayName(teacher)}</bdi>
-              </span>
-            )}
-          </div>
-
-          {/* On a phone the app bar and switcher already name the circle, and the invite follows the roster. */}
-          {!isMobile && invitePanel}
-        </aside>
+      <div className="flex flex-col gap-3 lg:gap-5 lg:w-full lg:max-w-265 lg:mx-auto">
+        {/* On a phone the app bar and switcher already name the circle, and the invite follows the roster. */}
+        {!isMobile && (
+          <CircleHeader name={circle.name} teacher={teacher && displayName(teacher)}
+            action={tab === 'roster' && <div className={inviteOpen ? 'w-90' : 'w-45'}>{invitePanel}</div>} />
+        )}
 
         {/* Main column */}
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
-          <div className="flex items-start gap-2">
-          <div className="flex-1 min-w-0">
           <TabBar
             tabs={[
               { key: 'roster', label: t('tracker.roster') },
@@ -356,65 +339,17 @@ export default function TeacherCircle({
             active={tab}
             onSelect={(k) => { if (k !== 'manage') exitSelectMode(); setTab(k); }}
           />
-          </div>
-          {isMobile && (
-            <div className="mt-2"><RowMenu label={t('annot.moreActions')}>
-              <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={handleDelete}>{t('tracker.deleteCircle')}</button>
-            </RowMenu></div>
-          )}
-          </div>
 
           {/* Roster + agenda share the main tab (sessions stay inline, not their own tab) */}
           {tab === 'roster' && (<>
           <div className="flex flex-col gap-2">
-            <div className="hidden lg:block">
-              <SectionTitle trailing={<span className="badge badge-muted">{fmtNum(students.length)}</span>}>
-                {t('tracker.roster')}
-              </SectionTitle>
-            </div>
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
-            <div className="grid gap-2 lg:gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {roster.map((m) => {
                 const active = m.status === 'active';
-                // Active students only: "in N min" the hour before, "Now" during the
-                // block, then it moves on to their next slot.
-                const next = nextSlots?.[m.id];
-                const cue = active && next && now ? sessionCue(next.slots, next.minutes, now) : null;
-                const upcoming = !cue && active && next?.slots.find((s) => !s.canceled && (!now || new Date(s.scheduled_at) > now))?.scheduled_at;
-                const review = toReview?.[m.id] ?? 0;
-                const header = (
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <Avatar seed={displayName(m)} size={40} />
-                    <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                      <span className="text-sm font-semibold truncate text-primary">
-                        <bdi>{displayName(m)}</bdi>
-                      </span>
-                      {upcoming && (
-                        <span className="text-xs text-secondary">
-                          {t('tracker.nextAt', { when: `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` })}
-                        </span>
-                      )}
-                      {/* Active is the default/expected state — no dot needed. Only flag
-                          pending/blocked, which need teacher attention. */}
-                      {cue && (
-                        <span className="flex items-center gap-1.5 text-xs text-green-600">
-                          <StatusDot color="var(--accent)" />
-                          {cue.kind === 'now' ? t('agenda.now') : t('agenda.inMinutes', { n: fmtNum(cue.minutes) })}
-                        </span>
-                      )}
-                      {m.status !== 'active' && (
-                        <span className="text-xs text-secondary">
-                          {t(m.status === 'pending' ? 'tracker.invitePending' : `tracker.${m.status}`)}
-                        </span>
-                      )}
-                    </div>
-                    {review > 0 && (
-                      <span className="badge shrink-0 text-micro bg-warning-muted text-warning-strong">{t('tracker.toReview', { n: review })}</span>
-                    )}
-                  </div>
-                );
+                const header = <StudentSummary member={m} signals={signals} now={now} />;
                 return (
-                  <div key={m.id} className={`card flex flex-col gap-3 p-4 max-lg:py-3${m.status === 'blocked' ? ' opacity-75' : ''}`}
+                  <div key={m.id} className={`card flex flex-col gap-3 px-4 py-3 lg:py-2.5${m.status === 'blocked' ? ' opacity-75' : ''}`}
                        // eslint-disable-next-line shadcn/no-inline-styles -- per-member view-transition name
                        style={{ viewTransitionName: vtName('member', m.id) }}>
                     {active ? (
@@ -424,7 +359,8 @@ export default function TeacherCircle({
                       </Link>
                     ) : (
                       // Pending: not clickable into data — teacher sees nothing until active (C1/S1).
-                      header
+                      // The hidden chevron keeps its columns in line with the rows above.
+                      <div className="flex items-center gap-2 min-w-0">{header}<span className="invisible"><Chevron /></span></div>
                     )}
                     {/* Deactivate lives on the student's profile page (grey, confirm-gated)
                         to avoid accidental clicks. Roster only offers reactivate for blocked. */}
@@ -453,11 +389,11 @@ export default function TeacherCircle({
           {/* Manage sessions (F1) — bulk substitute assignment, gated behind the
               "Substitute teacher" button. Default: plain paginated list. */}
           {tab === 'manage' && (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 lg:gap-4">
+              <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-center lg:justify-between">
               {/* The button lives on the title row and morphs in place: its slot
                   animates wide and the email picker cross-fades in where it was. */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="hidden lg:block"><SectionTitle>{t('subs.manageTitle')}</SectionTitle></div>
+              <div className="flex flex-wrap items-center gap-2 lg:flex-1">
                 <div className={`flex justify-end min-w-0 ms-auto max-lg:w-full max-lg:max-w-none transition-all duration-480 ease-out ${pickerOpen ? 'flex-auto max-w-105' : 'flex-none max-w-50'}`}>
                   {!pickerOpen ? (
                     <button onClick={() => setPickerOpen(true)} className="btn btn-outline btn-sm shrink-0 max-lg:w-full animate-fade-in-scale">
@@ -500,12 +436,18 @@ export default function TeacherCircle({
                   <Chevron />
                 </button>
               </div>
+              </div>
               {!manageQ.data ? (
                 <QueryFallback q={manageQ} skeleton={<div aria-busy className="flex flex-col gap-2">{[0, 1, 2].map((i) => <div key={i} className="h-18 rounded-lg bg-neutral-100 animate-pulse" />)}</div>} />
               ) : manageRows.length === 0 ? (
                 <EmptyState>{t('sessions.none')}</EmptyState>
               ) : (<>
-                {manageRows.map((item) => {
+                {!isMobile && (
+                  <WeekGrid start={weekAnchor + manageWeek * 7 * DAY_MS} rows={manageRows} subName={subName}
+                    isOn={(key) => (selectMode ? selected.has(key) : pickedKey === key)} selecting={selectMode}
+                    onPick={(key) => (selectMode ? toggleSelected(key) : setPickedKey((k) => (k === key ? null : key)))} />
+                )}
+                {(isMobile ? manageRows : manageRows.filter((r) => !selectMode && r.key === pickedKey)).map((item) => {
                   const editing = reschedKey === item.key;
                   return (
                   <div key={item.key} className={`card flex flex-col gap-2 px-4 py-3${item.canceled ? ' opacity-50' : ''}`}>
@@ -525,25 +467,26 @@ export default function TeacherCircle({
                         </span>
                         <span className="text-xs text-secondary first-letter:uppercase">{fmtRelativeDay(item.scheduled_at, locale, now ?? new Date(item.scheduled_at))} · {fmtTime(item.scheduled_at, locale)}</span>
                       </div>
-                      <RowActions>
                       {item.isAdhoc && <span className="badge shrink-0 text-micro">{t('sessions.adhoc')}</span>}
                       {/* One sub per instant: the chip IS the control — ✕ clears
-                          it (the reclaim), and an empty row offers assign. */}
-                      {!item.canceled && (subName(item) ? (
+                          it (the reclaim), and an empty row offers assign in the menu. */}
+                      {!item.canceled && subName(item) && (
                         <CoveredBy name={subName(item)!} onRemove={() => handleReclaim(item)} />
-                      ) : (
+                      )}
+                      <RowActions always={!isMobile}>
+                      {!item.canceled && !subName(item) && (
                         <button onClick={() => setManageKey(manageKey === item.key ? null : item.key)} className="btn btn-ghost btn-xs shrink-0">
                           {t('subs.assign')}
                           <Chevron open={manageKey === item.key} />
                         </button>
-                      ))}
+                      )}
                       {!item.canceled && (
                         <button onClick={() => (editing ? setReschedKey(null) : openReschedule(item))} className="btn btn-ghost btn-xs shrink-0">
                           {t('sessions.reschedule')}
                           <Chevron open={editing} />
                         </button>
                       )}
-                      <ActionButton onClick={() => handleCancelAgenda(item)} className="btn btn-ghost btn-xs shrink-0">
+                      <ActionButton onClick={() => handleCancelAgenda(item)} className={`btn btn-ghost btn-xs shrink-0 ${item.canceled ? '' : 'text-danger'}`}>
                         {item.canceled ? t('sessions.reinstate') : t('sessions.cancelSession')}
                       </ActionButton>
                       </RowActions>
@@ -592,11 +535,43 @@ export default function TeacherCircle({
           </>)}
         </div>
 
-        {/* Empty right spacer mirrors the student-detail layout so the middle
-            column has the same width across both teacher screens. */}
-        <div className="hidden lg:block" aria-hidden />
       </div>
 
+    </div>
+  );
+}
+
+/** Desktop: the week as seven days, so its shape shows at a glance. A session opens its row below. */
+function WeekGrid({ start, rows, subName, isOn, selecting, onPick }: {
+  start: number;
+  rows: AgendaItem[];
+  subName: (item: AgendaItem) => string | null;
+  isOn: (key: string) => boolean;
+  /** Picking sessions for a substitute: a cancelled one can't be covered. */
+  selecting: boolean;
+  onPick: (key: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const first = new Date(start);
+  const days = Array.from({ length: 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
+  return (
+    <div className="card grid grid-cols-7 divide-x rtl:divide-x-reverse divide-subtle overflow-hidden min-h-55">
+      {days.map((d) => (
+        <div key={d.getTime()} className="flex flex-col gap-2 min-w-0 p-2">
+          <span className="flex flex-col items-center py-1 text-meta text-secondary">
+            {fmtWeekday(d.toISOString(), locale, 'short')}
+            <span className={`text-body font-semibold ${d.toDateString() === new Date().toDateString() ? 'rounded-full px-2.5 bg-accent text-accent-contrast' : 'text-primary'}`}>{fmtDay(d.toISOString(), locale)}</span>
+          </span>
+          {rows.filter((r) => new Date(r.scheduled_at).toDateString() === d.toDateString()).map((r) => (
+            <button key={r.key} type="button" aria-pressed={isOn(r.key)} disabled={selecting && r.canceled} onClick={() => onPick(r.key)}
+                    className={`flex flex-col gap-0.5 w-full p-2 rounded-md border text-start cursor-pointer transition-colors duration-150 ${isOn(r.key) ? 'border-green-600 bg-accent-muted' : 'border-transparent bg-green-soft hover:border-green-600'} ${r.canceled ? 'opacity-50' : ''}`}>
+              <span className="text-meta text-secondary">{fmtTime(r.scheduled_at, locale)}</span>
+              <span className={`text-small font-semibold text-primary break-words ${r.canceled ? 'line-through' : ''}`}><bdi>{r.student}</bdi></span>
+              {subName(r) && <span className="text-meta text-secondary break-words">{t('subs.coveredBy', { name: subName(r)! })}</span>}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

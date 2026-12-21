@@ -1,14 +1,10 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 const OPEN = 'mobile-sheet:open';
 /** Sheets mounted on this page: the reader toolbar offers only the ones that exist. */
 export const mountedSheets = new Set<string>();
 export const openSheet = (testid: string) => window.dispatchEvent(new CustomEvent(OPEN, { detail: testid }));
-const CHANGED = 'mobile-sheet:changed';
-const onSheetsChanged = (cb: () => void) => { window.addEventListener(CHANGED, cb); return () => window.removeEventListener(CHANGED, cb); };
-/** Re-renders when a sheet mounts or unmounts (the toolbar may render before the sheet does). */
-export const useHasSheet = (testid: string) => useSyncExternalStore(onSheetsChanged, () => mountedSheets.has(testid), () => false);
 
 /**
  * Mobile: `children` in a bottom sheet, opened with openSheet(testid) from the reader
@@ -24,10 +20,9 @@ export default function MobileSheet({ testid, children }: {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     mountedSheets.add(testid);
-    window.dispatchEvent(new Event(CHANGED));
     const onOpen = (e: Event) => { if ((e as CustomEvent<string>).detail === testid) setOpen(true); };
     window.addEventListener(OPEN, onOpen);
-    return () => { mountedSheets.delete(testid); window.removeEventListener(OPEN, onOpen); window.dispatchEvent(new Event(CHANGED)); };
+    return () => { mountedSheets.delete(testid); window.removeEventListener(OPEN, onOpen); };
   }, [testid]);
 
   useEffect(() => {

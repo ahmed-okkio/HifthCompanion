@@ -55,10 +55,11 @@ function strokeColor(active: boolean) {
 }
 
 function IconWird({ active }: { active: boolean }) {
-  // Bookmark glyph — the place you've reached in your wird.
+  // A day ticked off: the bookmark glyph belongs to saved pages.
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor(active)} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+      <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+      <path d="m9 16 2 2 4-4" />
     </svg>
   );
 }
@@ -216,7 +217,7 @@ export default function NavRail({ activeView }: NavRailProps) {
         <ul role="list" className="m-0 flex w-full list-none flex-col items-center gap-1 p-0">
           {RAIL_ITEMS.map((item) => (
             <li key={item.id} className="flex w-full justify-center">
-              <RailButton item={item} href={hrefFor(item)} isActive={resolveActive(item)} label={LABEL_KEYS[item.id] ? t(LABEL_KEYS[item.id]) : item.label} onNavigate={() => setPending(item.id)} />
+              <RailButton item={item} href={hrefFor(item)} isActive={resolveActive(item)} label={LABEL_KEYS[item.id] ? t(SHORT_LABELS[item.id as keyof typeof SHORT_LABELS] ?? LABEL_KEYS[item.id]) : item.label} onNavigate={() => setPending(item.id)} />
             </li>
           ))}
         </ul>
@@ -242,7 +243,7 @@ function RailButton({ item, href, isActive, label, onNavigate }: { item: RailIte
       {isActive && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 -left-2 h-7 w-0.75 -translate-y-1/2 rounded-r-xs bg-green-600"
+          className="pointer-events-none absolute top-1/2 -start-2 h-7 w-0.75 -translate-y-1/2 rounded-e-xs bg-green-600"
         />
       )}
       <span className="flex shrink-0 items-center justify-center">{item.icon(isActive)}</span>

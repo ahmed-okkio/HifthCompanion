@@ -13,6 +13,10 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { qk } from '@/lib/query/keys';
+import { displayName } from '@/lib/displayName';
+import type { StudentView } from '@/lib/tracker/reads';
 import Brand from './Brand';
 import { useI18n } from './I18nProvider';
 import { usePathname } from '@/lib/i18n/usePathname';
@@ -33,6 +37,14 @@ function screenOf(path: string): { title: MessageKey; back?: string } | null {
   return null;
 }
 
+/** The open student's name, from the page's own cached query (never fetched here). */
+function useStudentName(path: string) {
+  const [, circleId, id] = path.match(/^\/tracker\/([^/]+)\/student\/([^/]+)/) ?? [];
+  const { data } = useQuery<StudentView>({ queryKey: qk.trackerStudent(circleId ?? '', id ?? ''), queryFn: skipToken });
+  if (!data || data.kind === 'notFound') return null;
+  return data.kind === 'sub' ? data.rows[0].student_name : displayName(data.member);
+}
+
 export default function AppHeader({
   breadcrumb,
   right,
@@ -44,7 +56,9 @@ export default function AppHeader({
   right?: ReactNode;
 }) {
   const { t } = useI18n();
-  const screen = screenOf(usePathname());
+  const path = usePathname();
+  const screen = screenOf(path);
+  const studentName = useStudentName(path);
   return (
     <header
       className="relative lg:sticky lg:top-0 z-50 w-full border-b bg-surface-main border-subtle lg:shadow-e1"
@@ -62,7 +76,7 @@ export default function AppHeader({
                   </svg>
                 </Link>
               )}
-              <span data-testid="app-bar-title" className="text-heading-m font-bold text-primary truncate">{t(screen.title)}</span>
+              <span data-testid="app-bar-title" className="text-heading-m font-bold text-primary truncate">{studentName ? <bdi>{studentName}</bdi> : t(screen.title)}</span>
             </span>
           )}
           {/* Below lg the page title takes the brand's place. */}

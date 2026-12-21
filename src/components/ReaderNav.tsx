@@ -45,6 +45,7 @@ export default function ReaderNav({
 
   return (
     <nav
+      data-chrome="top"
       className={`${styles.navbar}${hidden ? ` ${styles.navbarHidden}` : ''}`}
     >
       <div className={styles.inner}>
@@ -90,6 +91,7 @@ export default function ReaderNav({
             </button>
           )}
           <span className="hidden lg:contents">
+            <span data-testid="reader-surah" className="text-body font-semibold text-primary whitespace-nowrap me-3">{[...new Set((isSpread ? spreadOf(currentPage) : [currentPage]).map((p) => getSurahName(getSurahForPage(p), locale)))].join(' – ')}</span>
             <PageJump
               currentPage={currentPage}
               label={isSpread ? spreadLabel(currentPage) : fmtNum(currentPage)}

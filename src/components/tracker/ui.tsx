@@ -36,7 +36,9 @@ export { NumberStepper, SegmentedControl } from '@/components/ui';
  * where there is no mushaf to open and the link hides rather than falling back to the
  * viewer's own book.
  */
-export function MushafLink({ page, setId, task }: {
+export function MushafLink({ page, setId, task, quiet }: {
+  /** A text link, where the button beside it is the one that matters. */
+  quiet?: boolean;
   page: number;
   setId?: string | null;
   task?: { kind: 'homework' | 'exam'; id: string; label: string; gradeable?: boolean };
@@ -49,7 +51,7 @@ export function MushafLink({ page, setId, task }: {
   return (
     <Link
       href={`${setId ? `/share/${setId}` : '/reader'}/${page}${query}`}
-      className="btn btn-outline btn-sm self-start no-underline"
+      className={`btn btn-sm self-start no-underline ${quiet ? 'btn-ghost -ms-3 text-green-600' : 'btn-outline'}`}
     >
       <Icon name="book" size={16} />
       {t('homework.openInMushaf')}
@@ -160,6 +162,21 @@ export function PageHeader({
   );
 }
 
+/** Desktop: which circle this is and who teaches it. */
+export function CircleHeader({ name, teacher, action }: { name: string; teacher?: string; action?: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-start gap-4">
+      <Avatar seed={name} size={48} />
+      <div className="flex flex-col min-w-0 flex-1">
+        <h1 className="font-bold tracking-tight truncate text-primary text-heading-m">{name}</h1>
+        {teacher && <span className="text-small truncate text-secondary">{t('tracker.roleTeacher')}: <bdi>{teacher}</bdi></span>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
 /** Uppercase section label, optionally trailed by a count pill or other node. */
 export function SectionTitle({
   children,
@@ -171,7 +188,7 @@ export function SectionTitle({
   return (
     <div className="flex items-center gap-2">
       <h2
-        className="text-xs font-semibold uppercase tracking-wider text-muted max-lg:text-body max-lg:normal-case max-lg:tracking-normal max-lg:text-primary"
+        className="text-body font-semibold text-primary"
       >
         {children}
       </h2>
@@ -284,7 +301,7 @@ export function DateChip({ iso, locale }: { iso: string; locale: string }) {
   return (
     <span
       aria-hidden
-      className="flex flex-col items-center justify-center shrink-0 min-w-11.5 px-1 h-11.5 max-lg:h-13 rounded-md bg-accent-muted text-green-600"
+      className="flex flex-col items-center justify-center shrink-0 min-w-14 px-1.5 h-13 rounded-md bg-accent-muted text-green-600"
     >
       <span className="text-micro font-semibold uppercase leading-snug">
         {fmtWeekday(iso, locale, 'short')}
@@ -665,7 +682,14 @@ const ICON_PATHS: Record<string, ReactNode> = {
   ),
   folder: <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  back: <path d="m15 18-6-6 6-6" />,
   more: <path strokeWidth="3" d="M5 12h.01M12 12h.01M19 12h.01" />,
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </>
+  ),
   cap: (
     <>
       <path d="M21.42 10.42 12 15 2.58 10.42 12 5.83z" />
@@ -749,7 +773,7 @@ export function TabBar({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelect(t.key)}
-              className={`btn btn-ghost shrink-0 min-h-10.5 max-lg:min-h-12 max-lg:grow text-body border-b-2 rounded-none py-2 px-5 max-lg:px-2.5 whitespace-nowrap ${isActive ? 'font-semibold text-green-600 border-b-accent' : 'font-normal text-secondary border-b-transparent'}`}
+              className={`btn btn-ghost shrink-0 min-h-10.5 max-lg:min-h-12 max-lg:grow max-lg:hover:bg-transparent text-body border-b-2 rounded-none py-2 px-5 max-lg:px-2.5 whitespace-nowrap ${isActive ? 'font-semibold text-green-600 border-b-accent' : 'font-normal text-secondary border-b-transparent'}`}
             >
               {t.label}
             </button>
@@ -979,16 +1003,19 @@ export function GradeButtons({ statuses, value, onPick, disabled }: {
   );
 }
 
-/** Row actions: inline on desktop, behind a "…" button on a phone. */
-export function RowActions({ children }: { children: React.ReactNode }) {
+/** Row actions, behind a "…" button. */
+export function RowActions({ children, always = false }: { children: React.ReactNode; /** No ⋯: the actions simply show. */ always?: boolean }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [toggled, setOpen] = useState(false);
+  const open = always || toggled;
   return (<>
-    <button type="button" aria-label={t('subs.rowActions')} aria-expanded={open} onClick={() => setOpen((o) => !o)}
-            className="lg:hidden btn btn-ghost btn-icon -me-2">
-      <Icon name="more" size={20} />
-    </button>
-    <div className={`${open ? 'flex' : 'hidden lg:flex'} flex-wrap items-center gap-2 ms-auto max-lg:w-full max-lg:border-t max-lg:border-subtle max-lg:pt-2`}>
+    {!always && (
+      <button type="button" aria-label={t('subs.rowActions')} aria-expanded={open} onClick={() => setOpen((o) => !o)}
+              className="btn btn-ghost btn-icon -me-2">
+        <Icon name="more" size={20} />
+      </button>
+    )}
+    <div className={`${open ? 'flex' : 'hidden'} flex-wrap items-center gap-2 w-full border-t border-subtle pt-2`}>
       {children}
     </div>
   </>);

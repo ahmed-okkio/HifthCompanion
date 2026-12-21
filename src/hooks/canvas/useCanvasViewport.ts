@@ -4,7 +4,7 @@ import { calculatePageCanvasSize, type PageCanvasSize } from '@/lib/pageCanvas';
 
 const SHARPNESS = 1.5;
 const MAX_PIXEL_RATIO = 3;
-const PAGE_BOTTOM_GAP = 120; // zoom row (76) + the bookmark ribbon hanging above it (44)
+const PAGE_BOTTOM_GAP = 72; // the bookmark ribbon hanging below the page (44) + air
 const FALLBACK_PAGE_OFFSET = 200;
 
 function applyHiQ(canvas: fabric.Canvas): void {

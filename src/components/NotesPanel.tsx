@@ -67,7 +67,7 @@ export default function NotesPanel({ setId, pageNum, initialNotes, readOnly = fa
     setNewBody, setEditBody, setCollapsed,
     handleCreate, handleUpdate, handleDelete, handleLink, startEdit, cancelEdit,
   } = useNotes(setId, pageNum, initialNotes);
-  const { t } = useI18n();
+  const { t, fmtNum } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // A pending link: 'draft' = the composer's text waits for an annotation; a string = an
   // existing note's id waits. null = not linking.
@@ -107,7 +107,7 @@ export default function NotesPanel({ setId, pageNum, initialNotes, readOnly = fa
       title={t('notes.title')}
       trailing={
         <>
-          <span className="badge">{notes.length}</span>
+          <span className="badge">{fmtNum(notes.length)}</span>
           {readOnly && <span className="badge badge-muted">{t('notes.readOnly')}</span>}
           <button
             onClick={() => setCollapsed(c => !c)}

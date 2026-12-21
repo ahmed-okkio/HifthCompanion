@@ -27,6 +27,7 @@ import { useI18n } from '@/components/I18nProvider';
 import { Sk } from '@/components/Skeleton';
 import { undoWirdToday } from '@/lib/services/wird';
 import WirdCard from './WirdCard';
+import { RAIL_ITEMS, useRailHref } from '@/components/NavRail';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 import type { PortionEdit } from './PortionSheet';
 import WirdForm from './WirdForm';
@@ -35,12 +36,10 @@ import ReminderSheet, { reminderSheetStart, type ReminderSheetStart } from './Re
 export interface WirdCardData {
   id: string;
   name: string;
-  scope: { memorized: true } | { memorized: false; range: string; surahs?: string };
   opening: string;
   closing: string;
   portionRange: string;
   portionSinglePage: boolean;
-  pct: number;
   pagesToGo: number;
   doneToday: boolean;
   daysSinceLastDone: number | null;
@@ -81,13 +80,18 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
   // The card as it was when Done was tapped. Shown while it slides away (a fast refetch would
   // drop it mid-animation) and again if the Done is taken back, until the refetch carries that.
-  const [held, setHeld] = useState<Record<string, WirdCardData>>({});
-  const hold = (card: WirdCardData) => setHeld((m) => ({ ...m, [card.id]: card }));
+  // `at` keeps its place: the refetch sorts done wirds last, and the strip would follow it there.
+  const [held, setHeld] = useState<Record<string, { card: WirdCardData; at: number }>>({});
   const [last, setLast] = useState<{ card: WirdCardData; saved: Promise<unknown> } | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const outstanding = cards
-    .map((c) => (c.doneToday && held[c.id]) || c)
-    .filter((c) => !c.doneToday && !doneIds.has(c.id));
+  const outstanding = cards.filter((c) => !c.doneToday && !doneIds.has(c.id));
+  for (const c of cards) {
+    if (c.doneToday && held[c.id] && !doneIds.has(c.id)) outstanding.splice(held[c.id].at, 0, held[c.id].card);
+  }
+  const hold = (card: WirdCardData) => {
+    const at = outstanding.findIndex((c) => c.id === card.id);
+    setHeld((m) => ({ ...m, [card.id]: { card, at: at >= 0 ? at : m[card.id]?.at ?? 0 } }));
+  };
   function undo() {
     if (!last) return;
     const { card, saved } = last;
@@ -114,6 +118,7 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
   // A pen-edited Done moves the next portion; show that before the refresh lands.
   const [nextRefs, setNextRefs] = useState<Record<string, string>>({});
 
+  const mushafHref = useRailHref()(RAIL_ITEMS.find((i) => i.id === 'surahs')!) ?? '/reader';
   let content: React.ReactNode;
   if (cards.length === 0) {
     content = <StatePanel title={t('wird.emptyTitle')} hint={t('wird.emptyHint')} showCreate onNew={openNew} />;
@@ -132,6 +137,7 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
             </li>
           ))}
         </ul>
+        <Link href={mushafHref} className="btn btn-outline btn-tall w-full mt-2">{t('wird.openMushaf')}</Link>
       </StatePanel>
     );
   } else {
@@ -274,22 +280,27 @@ function Strip({
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    goTo(active + (e.key === forward ? 1 : -1));
   }
 
   const useCount = cards.length > DOTS_MAX;
+  // Desktop shows up to three cards side by side; more than that stays a carousel.
+  const row = cards.length <= 3;
+  const rowWidth = ['', 'lg:max-w-130', 'lg:max-w-204', 'lg:max-w-308'][row ? cards.length : 1];
 
   return (
     <main
-      className="fit-screen w-full flex-1 min-h-0 flex flex-col max-lg:justify-center overflow-hidden"
+      className="fit-screen w-full flex-1 min-h-0 flex flex-col justify-center lg:justify-start lg:pt-6 overflow-hidden"
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-roledescription="carousel"
       aria-label={t('wird.pageTitle')}
     >
       {/* Index: dots (≤5) or a count (≥6), one line at any number (H5). */}
-      <div className="flex-none flex items-center justify-center gap-1.5 min-h-10 max-lg:min-h-7 pt-3 max-lg:pt-2">
+      <div className={`flex-none flex items-center justify-center gap-1.5 min-h-10 max-lg:min-h-7 pt-3 max-lg:pt-2${row ? ' lg:hidden' : ''}`}>
         {useCount ? (
           <span className="text-small font-bold text-secondary whitespace-nowrap">
             {t('wird.cardCount', { current: active + 1, total: cards.length })}
@@ -311,21 +322,21 @@ function Strip({
         )}
       </div>
 
-      <div className="wird-row flex-1 min-h-0 flex items-stretch justify-center gap-4 px-4 pb-4 max-lg:pb-2">
-        <ArrowButton dir="prev" label={t('wird.prevCard')} disabled={active === 0} onClick={() => goTo(active - 1)} />
+      <div className="wird-row flex-1 min-h-0 lg:max-h-150 flex items-stretch justify-center gap-4 px-4 lg:pt-4 pb-4 max-lg:pb-2">
+        <ArrowButton dir="prev" label={t('wird.prevCard')} disabled={active === 0} hidden={row} onClick={() => goTo(active - 1)} />
 
         <div
           ref={scrollerRef}
           // Snap off while a card leaves: snapping would keep re-centring the
           // shrinking slide, dragging the previous card in to collide with
           // the next one. Unsnapped, only the neighbour closing the gap moves.
-          className={`thin-scroll flex-1 min-w-0 max-w-130 flex gap-4 overflow-x-auto overflow-y-hidden no-scrollbar ${leavingId ? 'snap-none' : 'snap-x snap-mandatory'}`}
+          className={`thin-scroll flex-1 min-w-0 max-w-130 ${rowWidth} flex gap-4 overflow-x-auto overflow-y-hidden no-scrollbar ${leavingId ? 'snap-none' : 'snap-x snap-mandatory'}`}
         >
           {cards.map((c, i) => (
             <div
               key={c.id}
               ref={(el) => { itemRefs.current[i] = el; }}
-              className={`wird-slide basis-full shrink-0 grow-0 min-w-0 snap-center flex${leavingId === c.id ? ' is-leaving' : ''}`}
+              className={`wird-slide basis-full shrink-0 grow-0 min-w-0 snap-center flex${row ? ' lg:basis-0 lg:grow' : ''}${leavingId === c.id ? ' is-leaving' : ''}`}
             >
               {/* height: 100% so the card sizes to the strip, not its content
                   (content-sized cards grow the page into a scroll). */}
@@ -336,15 +347,16 @@ function Strip({
           ))}
         </div>
 
-        <ArrowButton dir="next" label={t('wird.nextCard')} disabled={active === cards.length - 1} onClick={() => goTo(active + 1)} />
+        <ArrowButton dir="next" label={t('wird.nextCard')} disabled={active === cards.length - 1} hidden={row} onClick={() => goTo(active + 1)} />
       </div>
 
-      {/* Bottom bar: the options menu (New / Manage) sits in the thumb zone,
-          not at the top corner. The card floats above it (H10 — the card face
+      {/* Phone: the options menu (New / Manage) sits in the thumb zone, not at the
+          top corner. Desktop: the same row is the page's title row, above the cards. The card floats above it (H10 — the card face
           still holds only the Done disc). */}
-      <div className="flex-none flex justify-between items-center gap-3 min-h-12 px-4 pb-3 max-lg:pb-2">
+      <div className={`flex-none flex justify-between items-center gap-3 min-h-12 px-4 pb-3 max-lg:pb-2 lg:order-first lg:pb-0 lg:w-full lg:mx-auto lg:px-0 ${rowWidth}`}>
+        <h1 className="max-lg:hidden m-0 text-heading-m font-bold text-primary">{t('wird.pageTitle')}</h1>
         {status}
-        <OptionsMenu t={t} openUp onNew={onNew} />
+        <OptionsMenu t={t} titleRow onNew={onNew} />
       </div>
     </main>
   );
@@ -373,7 +385,7 @@ function CreatingOverlay({ t }: { t: ReturnType<typeof useI18n>['t'] }) {
   );
 }
 
-function ArrowButton({ dir, label, disabled, onClick }: { dir: 'prev' | 'next'; label: string; disabled: boolean; onClick: () => void }) {
+function ArrowButton({ dir, label, disabled, hidden, onClick }: { dir: 'prev' | 'next'; label: string; disabled: boolean; hidden: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -382,9 +394,9 @@ function ArrowButton({ dir, label, disabled, onClick }: { dir: 'prev' | 'next'; 
       aria-label={label}
       // ‹ › are a desktop affordance (H6): hidden below lg, where the snap strip
       // is the whole interaction.
-      className={`hidden lg:flex self-center flex-none size-11 rounded-full border border-default bg-surface-main text-secondary items-center justify-center ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
+      className={`hidden ${hidden ? '' : 'lg:flex'} self-center flex-none size-11 rounded-full border border-default bg-surface-main text-secondary items-center justify-center ${disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={dir === 'next' ? '-scale-x-100' : undefined}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={dir === 'next' ? 'ltr:-scale-x-100' : 'rtl:-scale-x-100'}>
         <path d="M15 6l-6 6 6 6" />
       </svg>
     </button>
@@ -419,7 +431,7 @@ function StatePanel({ title, hint, children, enter, showCreate, status, onNew }:
       {status && (
         <div className="flex-none flex justify-between items-center gap-3 min-h-12 px-4 pb-3">
           {status}
-          <OptionsMenu t={t} openUp onNew={onNew} />
+          <OptionsMenu t={t} onNew={onNew} />
         </div>
       )}
     </main>
@@ -431,7 +443,7 @@ function StatePanel({ title, hint, children, enter, showCreate, status, onNew }:
  * opens New + Manage. Keeps the card face clear (H10) and replaces the floating
  * create/manage buttons. Closes on outside click or Escape.
  */
-function OptionsMenu({ t, openUp, onNew }: { t: ReturnType<typeof useI18n>['t']; openUp?: boolean; onNew: () => void }) {
+function OptionsMenu({ t, titleRow, onNew }: { t: ReturnType<typeof useI18n>['t']; /** On desktop it sits above the cards, so it opens down. */ titleRow?: boolean; onNew: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -463,7 +475,7 @@ function OptionsMenu({ t, openUp, onNew }: { t: ReturnType<typeof useI18n>['t'];
       {open && (
         <div
           role="menu"
-          className={`absolute end-0 ${openUp ? 'bottom-full mb-1' : 'top-full mt-1'} min-w-40 bg-surface-main border border-default rounded-md shadow-e3 overflow-hidden z-(--z-popover)`}
+          className={`absolute end-0 bottom-full mb-1 ${titleRow ? 'lg:bottom-auto lg:mb-0 lg:top-full lg:mt-1' : ''} min-w-40 bg-surface-main border border-default rounded-md shadow-e3 overflow-hidden z-(--z-popover)`}
         >
           <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); onNew(); }}>{t('wird.newWird')}</button>
           <Link href="/wird/manage" role="menuitem" className={`${item} border-t border-subtle`} onClick={() => setOpen(false)}>{t('wird.manage')}</Link>

@@ -80,23 +80,23 @@ export default async function HomeReaderDemo() {
         {/* Workspace — toolbar + flush pages with pre-drawn annotations */}
         <div className="flex flex-col items-center flex-1 min-w-0 bg-surface-app p-[clamp(12px,2.5vw,22px)]">
           {/* Static toolbar (non-interactive) */}
-          <div className="flex items-center overflow-x-auto thin-scroll fade-end gap-1 p-2 rounded-lg bg-surface-main border border-subtle shadow-e2 max-w-full pointer-events-none" aria-hidden>
+          <div className="flex items-center overflow-x-auto thin-scroll gap-1 p-2 rounded-lg bg-surface-main border border-subtle shadow-e2 max-w-full pointer-events-none" aria-hidden>
             {ALL_TOOLS.map((t) => {
               const active = t === ACTIVE_TOOL;
               return (
-                <span key={t} className={`flex flex-col items-center justify-center shrink-0 gap-1 w-12.5 h-12 rounded-md ${active ? 'bg-green-soft text-green-600' : 'bg-transparent text-muted'}`}>
+                <span key={t} className={`flex flex-col items-center justify-center shrink-0 gap-1 min-w-12.5 px-1.5 h-12 rounded-md ${active ? 'bg-green-soft text-green-600' : 'bg-transparent text-muted'}`}>
                   <span className="flex items-center justify-center [&>svg]:!h-4.5 [&>svg]:!w-4.5 size-4.5">{TOOL_ICONS[t]}</span>
                   <span className="text-micro font-semibold leading-none">{dict[`tool.${t}` as MessageKey]}</span>
                 </span>
               );
             })}
-            <span aria-hidden className="w-px h-7.5 bg-subtle mx-1 shrink-0" />
-            <span className="flex flex-col items-center justify-center shrink-0 gap-1 w-12.5 h-12 text-danger">
+            <span aria-hidden className="w-px h-7.5 bg-subtle mx-1 shrink-0 max-sm:hidden" />
+            <span className="flex flex-col items-center justify-center shrink-0 gap-1 min-w-12.5 px-1.5 h-12 text-danger max-sm:hidden">
               <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               <span className="text-micro font-semibold leading-none">{dict['home.clear']}</span>
             </span>
-            <span aria-hidden className="w-px h-7.5 bg-subtle mx-1 shrink-0" />
-            <span className="flex items-center shrink-0 gap-2 px-1">
+            <span aria-hidden className="w-px h-7.5 bg-subtle mx-1 shrink-0 max-sm:hidden" />
+            <span className="flex items-center shrink-0 gap-2 px-1 max-sm:hidden">
               {PRESET_COLORS.map((c, i) => (
                 <span key={c.value} className={`size-4.75 rounded-full border-2 ${i === 2 ? 'border-primary outline-2 outline-offset-2 outline-primary' : 'border-transparent'}`}
                   // eslint-disable-next-line shadcn/no-inline-styles -- swatch colour from data

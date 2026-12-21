@@ -60,19 +60,16 @@ export default async function Home() {
           className="home-rise mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto [animation-delay:0.15s]"
         >
           <Link
-            href="/login"
-            className="inline-flex items-center justify-center gap-2 font-bold transition-transform hover:-translate-y-0.5 h-14 px-8 rounded-md bg-linear-to-b from-green-600 to-green-700 text-accent-contrast text-base no-underline shadow-accent"
-          >
-            {dict['home.logIn']}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="rtl:-scale-x-100">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </Link>
-          <Link
             href="/signup"
-            className="inline-flex items-center justify-center font-bold h-14 px-8 rounded-md bg-surface-main border border-accent-border text-green-600 text-base no-underline"
+            className="inline-flex items-center justify-center font-bold transition-transform hover:-translate-y-0.5 h-14 px-8 rounded-md bg-green-600 text-accent-contrast text-base no-underline shadow-e1"
           >
             {dict['home.createAccount']}
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center font-bold h-14 px-8 rounded-md bg-surface-main border border-accent-border text-green-600 text-base no-underline"
+          >
+            {dict['home.logIn']}
           </Link>
         </div>
 

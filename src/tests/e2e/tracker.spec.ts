@@ -30,8 +30,39 @@ test.describe('Progression Tracker (Authenticated)', () => {
     // Creating switches straight into the new circle's teacher view.
     await expect(page).toHaveURL(/\/tracker\/[^/]+$/);
     await expect(page.getByText('Invite link', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Students' })).toBeVisible();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
     await expect(page.getByText('No students yet')).toBeVisible();
+  });
+
+  test('phone: the circle gear renames the circle, then deletes it', async ({ page }) => {
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') throw new Error(`console error: ${msg.text()}`);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/tracker');
+    const stamp = Date.now();
+    await page.getByRole('button', { name: 'Create Hifth Circle' }).click();
+    await page.getByPlaceholder('Name your Hifth Circle…').fill(`Old ${stamp}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(/\/tracker\/[^/]+$/);
+
+    await page.getByRole('button', { name: 'Circle settings' }).click();
+    await page.getByRole('menuitem', { name: 'Rename circle' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Rename circle' });
+    await expect(dialog.getByRole('textbox')).toHaveValue(`Old ${stamp}`);
+    await dialog.getByRole('textbox').fill(`New ${stamp}`);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    const renamed = page.getByRole('button', { name: `New ${stamp}` });
+    await expect(renamed).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.reload(); // saved, not just shown
+    await expect(renamed).toBeVisible();
+
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Circle settings' }).click();
+    await page.getByRole('menuitem', { name: 'Delete circle' }).click();
+    await expect(page.getByText('No circles yet')).toBeVisible();
+    await expect(renamed).toHaveCount(0);
   });
 
   test('programmatic navigation (circle rail router.push) drives the top progress bar', async ({ page }) => {
@@ -192,13 +223,13 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await roster.first().click();
     await expect(teacher).toHaveURL(new RegExp(`/student/[^/]+$`));
     await teacher.getByRole('tab', { name: 'Homework' }).click();
-    await expect(teacher.getByRole('button', { name: 'Prescribe homework' })).toBeVisible();
+    await expect(teacher.getByRole('button', { name: 'Assign homework' })).toBeVisible();
 
     // 5) Open self-submission (F1): student logs with a fixed type, no prescription.
     await student.getByRole('button', { name: 'Log today' }).click();
     // The picker defaults to all of Al-Faatiha; Add it as the log's one entry.
     await student.getByRole('button', { name: 'Add another portion' }).click();
-    await student.getByRole('button', { name: 'Submit' }).click();
+    await student.getByRole('button', { name: 'Save', exact: true }).click();
     // The new log row reads "Memorization · Al-Faatiha" (the bare word also appears in the
     // type <option>, so match the row's surah suffix to disambiguate).
     await expect(student.getByText(/Memorization\s*·\s*Al-Faatiha/).first()).toBeVisible();
@@ -288,7 +319,7 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await student.getByRole('button', { name: 'Log today' }).click();
     await student.getByRole('combobox').first().selectOption('note');
     await student.getByPlaceholder('Write your note here…').fill('Struggled with page 3');
-    await student.getByRole('button', { name: 'Submit' }).click();
+    await student.getByRole('button', { name: 'Save', exact: true }).click();
     await student.reload();
     await student.getByRole('tab', { name: 'Log' }).click();
     await expect(student.getByText('Struggled with page 3')).toBeVisible();
@@ -296,5 +327,47 @@ test.describe('Progression Tracker (Two-actor)', () => {
 
     await teacherCtx.close();
     await studentCtx.close();
+  });
+
+  test('all students: a teacher of two circles sees who needs attention first, across both', async ({ page, context }) => {
+    page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(`[Browser Error] ${msg.text()}`); });
+    const teacher = await asNewUser(context);
+    const n = teacher.slice(0, 8);
+    const day = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    const statuses = [{ label: 'Good', polarity: 'positive' }, { label: 'Redo', polarity: 'negative' }];
+    const circle = (id: string, name: string) => ({ id, name, teacher_id: teacher, invite_code: id, student_statuses: statuses, teacher_statuses: statuses, created_at: now });
+    const member = (id: string, circle_id: string, user_id: string, role = 'student') => ({ id, circle_id, user_id, role, status: 'active', schedule: null, joined_at: now });
+    const homework = (id: string, membership_id: string, deadline: string) => ({ id, membership_id, prescribed_by: teacher, group_id: null, type: 'memorization', deadline, page_start: 1, page_end: 1, surah: 1, ayah_start: null, ayah_end: null, instructions: null, created_at: now });
+    const log = (id: string, membership_id: string, homework_id: string | null, teacher_status: string | null) => ({ id, membership_id, homework_id, log_date: day(-3), log_type: 'memorization', page_start: 1, page_end: 1, surah: 1, student_status: 'Good', teacher_status, reviewed_at: teacher_status ? now : null, created_at: now });
+    const res = await page.request.post('/api/test/tracker', { data: { seed: {
+      profiles: ['Amal', 'Badr', 'Zayd'].map((first_name) => ({ id: `${n}-${first_name}`, first_name, last_name: 'Test' })),
+      circle: [circle(`${n}a`, 'Dawn'), circle(`${n}b`, 'Dusk')],
+      membership: [
+        member(`${n}-ta`, `${n}a`, teacher, 'teacher'), member(`${n}-tb`, `${n}b`, teacher, 'teacher'),
+        member(`${n}-m1`, `${n}a`, `${n}-Amal`), member(`${n}-m2`, `${n}a`, `${n}-Badr`), member(`${n}-m3`, `${n}b`, `${n}-Zayd`),
+      ],
+      homework: [
+        homework(`${n}-h1`, `${n}-m1`, day(-2)), // done and passed: not overdue
+        homework(`${n}-h2`, `${n}-m3`, day(-2)), // failed: still owed
+        homework(`${n}-h3`, `${n}-m3`, day(2)), // not due yet
+      ],
+      progress_log: [log(`${n}-l1`, `${n}-m1`, `${n}-h1`, 'Good'), log(`${n}-l2`, `${n}-m3`, `${n}-h2`, 'Redo'), log(`${n}-l3`, `${n}-m3`, null, null)],
+    } } });
+    expect(res.ok()).toBe(true);
+
+    await page.goto(`/tracker/${n}a`);
+    await page.getByRole('button', { name: 'All students' }).click();
+    await expect(page).toHaveURL(/\/tracker\/overview$/);
+    const waiting = page.locator('section', { has: page.getByRole('heading', { name: 'Needs attention' }) });
+    await expect(waiting.getByRole('link')).toHaveCount(1);
+    await expect(waiting.getByRole('link')).toContainText('Zayd Test');
+    await expect(waiting.getByRole('link')).toContainText('Dusk');
+    await expect(waiting.getByRole('link')).toContainText('1 to review');
+    await expect(waiting.getByRole('link')).toContainText('1 overdue');
+    const rest = page.locator('section', { has: page.getByRole('heading', { name: 'Everyone else' }) });
+    await expect(rest.getByRole('link')).toHaveText([/Amal Test/, /Badr Test/]);
+    await waiting.getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/tracker/${n}b/student/${n}-m3$`));
   });
 });

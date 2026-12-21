@@ -40,9 +40,9 @@
   display: grid;
   /* Side columns mirror the shell so the centre column - and the page navigator in it -
      lands over the centred page/canvas, not the navbar's own midpoint:
-     left  = rail 96 + surah 300 + gap 24 - padding 16 - gap 16 = 388
-     right = context 272 + gap 24 + pr 24 - padding 16 - gap 16 = 288 (see ReaderShell). */
-  grid-template-columns: minmax(0, 388px) auto minmax(0, 288px);
+     left  = rail 96 + surah 256 + gap 16 - padding 16 - gap 16 = 336
+     right = side column 88 + gap 16 + pe 16 - padding 16 - gap 16 = 88 (see ReaderShell). */
+  grid-template-columns: minmax(0, 336px) minmax(0, 1fr) minmax(88px, max-content);
   grid-template-rows: 72px;          /* definite row so child height:100% anchors here */
   align-items: stretch;              /* let .left fill the row (was center → content-sized) */
   gap: var(--space-16);

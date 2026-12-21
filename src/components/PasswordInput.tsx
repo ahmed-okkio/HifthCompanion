@@ -23,7 +23,6 @@ export default function PasswordInput({ id, autoComplete, value, onChange, onEnt
         value={value}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => e.key === 'Enter' && onEnter()}
-        placeholder="••••••••"
         className="input pe-11"
       />
       <button

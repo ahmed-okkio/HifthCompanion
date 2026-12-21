@@ -34,7 +34,7 @@ export default function ManageScreen() {
   if (!q.data) {
     return (
       <QueryFallback q={q} skeleton={
-        <main className="w-full max-w-140 mx-auto pt-5 px-4 pb-8 flex flex-col gap-3">
+        <main className="w-full max-w-140 lg:max-w-265 mx-auto pt-5 px-4 pb-8 flex flex-col gap-3">
           <Sk w={160} h={28} />
           {[0, 1].map((i) => <Sk key={i} w="100%" h={120} r={16} />)}
         </main>

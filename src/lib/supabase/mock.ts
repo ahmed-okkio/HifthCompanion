@@ -254,6 +254,9 @@ class MockQueryBuilder {
     return this;
   }
 
+  lt(field: string, value: unknown) { this.orFilters.push(`${field}.lt.${value}`); return this; }
+  gte(field: string, value: unknown) { this.orFilters.push(`${field}.gte.${value}`); return this; }
+
   // PostgREST `.or('a.is.null,b.gte.X')`. ponytail: only is/eq/gt/gte/lt/lte — what agenda.ts uses.
   or(expr: string) {
     this.orFilters.push(expr);
@@ -590,6 +593,8 @@ class MockQueryBuilder {
       const filtered = this.applyFilters(rows);
       const ids = new Set(filtered.map((r: Row) => r.id));
       trackerSave(table, rows.filter((r: Row) => !ids.has(r.id)));
+      // Mirrors membership.circle_id's `on delete cascade`.
+      if (table === 'circle') trackerSave('membership', trackerGet('membership').filter((m) => !ids.has(m.circle_id)));
       return null;
     }
 
@@ -611,6 +616,11 @@ class MockQueryBuilder {
         ...m,
         circle: circles.find((h: Row) => h.id === m.circle_id) ?? null,
       }));
+    }
+    // Overdue counts embed each homework's logs.
+    if (table === 'homework' && this.selectColumns.includes('progress_log(')) {
+      const logs = trackerGet('progress_log');
+      result = result.map((h: Row) => ({ ...h, progress_log: logs.filter((l: Row) => l.homework_id === h.id) }));
     }
     if (this.isSingle || this.isMaybeSingle) return result[0] ?? null;
     return result;

@@ -5,13 +5,14 @@ import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import type { CoveringSession } from '@/lib/services/substitution';
 import type { StudentWirdSummary } from '@/lib/services/wird';
 import { markedPages } from '@/lib/services/markedPages';
+import { doneLogCount, groupHomework, homeworkStatus, aggregateStatus } from '@/lib/homework';
 import { sectionAgenda, DONE_RETENTION_DAYS } from '@/lib/agenda';
 import { displayName } from '@/lib/displayName';
 import { rangesTotals } from '@/lib/analytics';
 import { floatingNow, sectionSessions } from '@/lib/recurrence';
 import { addDays, localDate } from '@/lib/localDate';
 import { dayNumber } from '@/lib/wirdRead';
-import { railCircles, COVERING_RAIL_ID, type RailCircle } from '@/lib/tracker/railCircles';
+import { railCircles, COVERING_RAIL_ID, OVERVIEW_RAIL_ID, type RailCircle } from '@/lib/tracker/railCircles';
 
 // Tracker reads, client-agnostic (PRD 0016 E1, like wirdRead.ts): the browser reads them
 // through TanStack Query (RLS is the boundary) and the server actions in services/* reuse
@@ -58,9 +59,10 @@ export async function getSessions(sb: Supa, membershipId: string): Promise<Sessi
   return ok(await sb.from('session').select('*').eq('membership_id', membershipId).order('scheduled_at', { ascending: true })) ?? [];
 }
 
-export async function getSessionsForMemberships(sb: Supa, ids: string[]): Promise<Session[]> {
+export async function getSessionsForMemberships(sb: Supa, ids: string[], since?: string): Promise<Session[]> {
   if (ids.length === 0) return [];
-  return ok(await sb.from('session').select('*').in('membership_id', ids).order('scheduled_at', { ascending: true })) ?? [];
+  const q = sb.from('session').select('*').in('membership_id', ids);
+  return ok(await (since ? q.gte('scheduled_at', since) : q).order('scheduled_at', { ascending: true })) ?? [];
 }
 
 async function getLogs(sb: Supa, membershipId: string): Promise<ProgressLog[]> {
@@ -164,16 +166,77 @@ export async function loadRail(sb: Supa): Promise<{ circles: RailCircle[]; first
   if (!uid) return { circles: [], first: null, covering: false };
   const [memberships, covering] = await Promise.all([getMyMembershipsWithCircle(sb, uid), getCovering(sb)]);
   const circles = railCircles(memberships);
+  // One circle's own roster already is the overview; from two on, one list spans them all.
+  if (circles.filter((c) => c.teaching && !c.pending).length > 1) circles.unshift({ id: OVERVIEW_RAIL_ID, name: '', pending: false, teaching: false, overview: true });
   if (covering.length > 0) circles.push({ id: COVERING_RAIL_ID, name: '', pending: false, teaching: false, covering: true });
   // /tracker opens the first circle (active preferred, else a pending invite).
   const first = memberships.find((m) => m.status === 'active') ?? memberships.find((m) => m.status === 'pending');
   return { circles, first: first?.circle_id ?? null, covering: covering.length > 0 };
 }
 
+/** What a teacher needs to see on each active student, by membership id. */
+export type RosterSignals = {
+  /** Logs waiting for the teacher's review. */
+  toReview: Record<string, number>;
+  /** Homework cards past their deadline and not done. */
+  overdue: Record<string, number>;
+  nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }>;
+};
+
+const SIGNAL_DAYS = 30;
+
+/** Three queries for the whole roster (0014 G1/G3); everything else is derived in memory. */
+async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string, Circle>): Promise<RosterSignals> {
+  const out: RosterSignals = { toReview: {}, overdue: {}, nextSlots: {} };
+  const ids = active.map((m) => m.id);
+  if (ids.length === 0) return out;
+  const nowDate = floatingNow();
+  const today = localDate();
+  const since = addDays(today, -SIGNAL_DAYS);
+  const [sessions, unreviewed, due] = await Promise.all([
+    getSessionsForMemberships(sb, ids, since),
+    sb.from('progress_log').select('membership_id').in('membership_id', ids).is('reviewed_at', null),
+    // shortcut: homework due over 30 days ago is not counted, widen SIGNAL_DAYS if teachers miss it.
+    sb.from('homework').select('*, progress_log(teacher_status)').in('membership_id', ids).lt('deadline', today).gte('deadline', since),
+  ]);
+  for (const l of (ok(unreviewed) ?? []) as { membership_id: string }[]) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
+  const homework = (ok(due) ?? []) as (Homework & { progress_log: Pick<ProgressLog, 'teacher_status'>[] })[];
+  for (const m of active) {
+    const statuses = circles.get(m.circle_id)?.teacher_statuses ?? [];
+    const done = new Map(homework.map((h) => [h.id, doneLogCount(h.progress_log, statuses)]));
+    const n = groupHomework(homework.filter((h) => h.membership_id === m.id))
+      .filter((g) => aggregateStatus(g.items.map((h) => homeworkStatus(h, done.get(h.id) ?? 0, today))) === 'missed').length;
+    if (n) out.overdue[m.id] = n;
+    const { next, upcoming } = sectionSessions(m.schedule, sessions.filter((s) => s.membership_id === m.id), nowDate);
+    const slots = [next, ...upcoming.slice(0, 3)].filter((x) => x !== null)
+      .map((x) => ({ scheduled_at: x.scheduled_at, canceled: x.session?.canceled ?? false }));
+    if (slots.length) out.nextSlots[m.id] = { slots, minutes: m.schedule?.minutes ?? 60 };
+  }
+  return out;
+}
+
+export type OverviewStudent = MemberWithProfile & { circleName: string };
+
+/** /tracker/overview: every active student across the circles the caller teaches. */
+export async function loadOverview(sb: Supa): Promise<{ students: OverviewStudent[]; signals: RosterSignals }> {
+  const uid = await myId(sb);
+  const mine = uid ? await getMyMembershipsWithCircle(sb, uid) : [];
+  const circles = new Map(mine.filter((m) => m.circle.teacher_id === uid).map((m) => [m.circle_id, m.circle]));
+  if (circles.size === 0) return { students: [], signals: { toReview: {}, overdue: {}, nextSlots: {} } };
+  const active = ((ok(await sb.from('membership').select('*').in('circle_id', [...circles.keys()]).eq('status', 'active')) ?? []) as Membership[])
+    .filter((m) => m.role === 'student');
+  const [profiles, signals] = await Promise.all([getProfilesByIds(sb, active.map((m) => m.user_id)), rosterSignals(sb, active, circles)]);
+  const students = active.map((m) => {
+    const p = profiles.get(m.user_id);
+    return { ...m, first_name: p?.first_name, last_name: p?.last_name, circleName: circles.get(m.circle_id)!.name };
+  });
+  return { students, signals };
+}
+
 export type CircleView =
   | { kind: 'notFound' }
   | { kind: 'teacher'; circle: Circle; teacher?: MemberWithProfile; students: MemberWithProfile[];
-      toReview: Record<string, number>; nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }> }
+      signals: RosterSignals }
   | { kind: 'pending'; membershipId: string; circleName: string; teacherName: string }
   | { kind: 'student'; circle: Circle; membership: Membership; sessions: Session[]; logs: ProgressLog[]; homework: Homework[];
       notes: NoteWithAuthor[]; exams: Exam[]; roster: RosterMember[]; selfUserId: string; memorized: ReturnType<typeof rangesTotals>;
@@ -186,24 +249,8 @@ export async function loadCircle(sb: Supa, circleId: string): Promise<CircleView
 
   if (circle.teacher_id === uid) {
     const students = members.filter((m) => m.role === 'student');
-    // 0014 G1/G3: one query for the whole roster, next slot + a few upcoming derived in memory.
-    const active = students.filter((m) => m.status === 'active');
-    const ids = active.map((m) => m.id);
-    const [rosterSessions, unreviewed] = await Promise.all([
-      getSessionsForMemberships(sb, ids),
-      ids.length ? sb.from('progress_log').select('membership_id').in('membership_id', ids).is('reviewed_at', null) : null,
-    ]);
-    const toReview: Record<string, number> = {};
-    for (const l of ((unreviewed && ok(unreviewed)) ?? []) as { membership_id: string }[]) toReview[l.membership_id] = (toReview[l.membership_id] ?? 0) + 1;
-    const nowDate = floatingNow();
-    const nextSlots: Extract<CircleView, { kind: 'teacher' }>['nextSlots'] = {};
-    for (const m of active) {
-      const { next, upcoming } = sectionSessions(m.schedule, rosterSessions.filter((s) => s.membership_id === m.id), nowDate);
-      const slots = [next, ...upcoming.slice(0, 3)].filter((x) => x !== null)
-        .map((x) => ({ scheduled_at: x.scheduled_at, canceled: x.session?.canceled ?? false }));
-      if (slots.length) nextSlots[m.id] = { slots, minutes: m.schedule?.minutes ?? 60 };
-    }
-    return { kind: 'teacher', circle, teacher: members.find((m) => m.role === 'teacher'), students, nextSlots, toReview };
+    const signals = await rosterSignals(sb, students.filter((m) => m.status === 'active'), new Map([[circle.id, circle]]));
+    return { kind: 'teacher', circle, teacher: members.find((m) => m.role === 'teacher'), students, signals };
   }
 
   // Student self-view. Left/deactivated = not theirs to open, same as never joined.

@@ -141,7 +141,7 @@ test.describe('Wird daily screen', () => {
 
   test('exit: Done on a middle card slides only the next card in, the previous one stays put', async ({ page }) => {
     guardConsole(page);
-    await reset(page, [seedWird('w-1', 'Wird A', 5), seedWird('w-2', 'Wird B', 6), seedWird('w-3', 'Wird C', 7)]);
+    await reset(page, [seedWird('w-1', 'Wird A', 5), seedWird('w-2', 'Wird B', 6), seedWird('w-3', 'Wird C', 7), seedWird('w-4', 'Wird D', 8), seedWird('w-5', 'Wird E', 9)]); // over three: a carousel
 
     await page.goto('/wird');
     await streamSettled(page);
@@ -155,7 +155,7 @@ test.describe('Wird daily screen', () => {
       return [...(hit?.querySelectorAll('span') ?? [])].map((x) => x.textContent).find((x) => /^\d+ pages to go$/.test(x ?? '')) ?? null;
     });
     // Strip order, as rendered (each card's distinct pages-to-go).
-    await expect(outstandingDone(page)).toHaveCount(3);
+    await expect(outstandingDone(page)).toHaveCount(5);
     const order = await page.locator('.wird-slide').evaluateAll((slides) => slides.map((sl) =>
       [...sl.querySelectorAll('span')].map((x) => x.textContent).find((x) => /^\d+ pages to go$/.test(x ?? ''))));
     await page.getByRole('button', { name: 'Next wird' }).click();
@@ -174,7 +174,7 @@ test.describe('Wird daily screen', () => {
       requestAnimationFrame(tick);
     });
     await outstandingDone(page).nth(1).click();
-    await expect(outstandingDone(page)).toHaveCount(2, { timeout: 15000 });
+    await expect(outstandingDone(page)).toHaveCount(4, { timeout: 15000 });
     await expect.poll(centred).toBe(order[2]); // the next card took its place
     expect(await page.evaluate(() => (window as unknown as { leftSeen: number }).leftSeen)).toBeLessThanOrEqual(1);
   });
@@ -190,6 +190,7 @@ test.describe('Wird daily screen', () => {
     await dialog.getByLabel('Name').fill('Midway wird');
     // Pages 1..10, already through 1..4 → start at 5.
     await dialog.getByRole('spinbutton', { name: 'Last page' }).fill('10');
+    await dialog.getByRole('button', { name: 'Already started? Set your page' }).click();
     await dialog.getByRole('spinbutton', { name: 'Start from page' }).fill('5');
     await dialog.getByRole('button', { name: 'Create' }).click();
 
@@ -277,10 +278,11 @@ test.describe('Wird daily screen', () => {
     await dialog.getByRole('button', { name: 'Create' }).click();
 
     // Outcome, read back from the server: Al-Mulk (562–564) + An-Nas (604) = 4
-    // pages, the 39 pages between them skipped; the card names both surahs.
+    // pages, the 39 pages between them skipped; Manage names both surahs.
     await page.goto('/wird');
     await streamSettled(page);
     await expect(page.getByText('4 pages to go')).toHaveCount(1);
+    await page.goto('/wird/manage');
     await expect(page.getByText(/Al-Mulk · An-Naas/)).toHaveCount(1);
   });
 
@@ -315,6 +317,7 @@ test.describe('Wird daily screen', () => {
     await dialog.getByRole('button', { name: 'What I’ve memorized' }).click();
     // Already through pages 1–2 → start at 3. The stepper walks memorized pages
     // only: + from 3 jumps the gap to 604, − comes back to 3.
+    await dialog.getByRole('button', { name: 'Already started? Set your page' }).click();
     const start = dialog.getByRole('spinbutton', { name: 'Start from page' });
     const stepper = dialog.locator('label').filter({ hasText: 'Start from page' });
     await start.fill('2');

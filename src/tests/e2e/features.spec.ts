@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { seedSet } from './e2eUser';
+import { openSidePanel, seedSet } from './e2eUser';
 
 // Helper: fail on meaningful browser console errors.
 // Excludes React DevTools noise and network resource errors (which are emitted
@@ -81,7 +81,7 @@ test.describe('Annotations — Core', () => {
     await context.clearCookies();
     await page.goto('/reader/1');
     await expect(page.locator('.upper-canvas')).toBeVisible();
-    await expect(page.locator('text=Sign in to annotate')).toBeVisible();
+    await expect(page.locator('text=Log in to annotate')).toBeVisible();
   });
 
   test('shows toolbar (not login prompt) when authenticated', async ({ page, context }) => {
@@ -90,7 +90,7 @@ test.describe('Annotations — Core', () => {
     await context.setExtraHTTPHeaders({ 'x-e2e-test': 'true' });
     await page.goto('/reader/1');
     await expect(page.locator('.upper-canvas')).toBeVisible();
-    await expect(page.locator('text=Sign in to annotate')).not.toBeVisible();
+    await expect(page.locator('text=Log in to annotate')).not.toBeVisible();
   });
 });
 
@@ -285,8 +285,13 @@ test.describe('Notes Panel', () => {
     const setName = `Notes-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
-    // Notes panel should be visible
+    // Notes stay closed until asked for, and the mushaf uses the width.
+    await expect(page.getByTestId('notes-card')).toBeHidden();
+    const main = page.locator('main');
+    const closed = (await main.boundingBox())!.width;
+    await openSidePanel(page);
     await expect(page.getByTestId('notes-card')).toBeVisible();
+    await expect.poll(async () => (await main.boundingBox())!.width).toBeLessThan(closed);
 
     // Add a note
     await page.fill('textarea[placeholder="Write a note…"]', 'Test note content');
@@ -301,6 +306,7 @@ test.describe('Notes Panel', () => {
     const setName = `NotesDel-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
+    await openSidePanel(page);
     await page.fill('textarea[placeholder="Write a note…"]', 'Note to delete');
     await page.click('button:has-text("Add note")');
     await expect(page.locator('text=Note to delete')).toBeVisible();
@@ -316,6 +322,7 @@ test.describe('Notes Panel', () => {
     listenForErrors(page);
     const setName = `NotesColl-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
+    await openSidePanel(page);
 
     await expect(page.locator('textarea[placeholder="Write a note…"]')).toBeVisible();
 
@@ -333,6 +340,7 @@ test.describe('Share Links', () => {
     const setName = `Share-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
+    await openSidePanel(page);
     await expect(page.getByTestId('share-card').locator('button:has-text("Share")')).toBeVisible();
   });
 
@@ -341,6 +349,7 @@ test.describe('Share Links', () => {
     const setName = `ShareCopy-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
+    await openSidePanel(page);
     await page.getByTestId('share-card').locator('button:has-text("Share")').click();
 
     // Copy button appears
@@ -363,6 +372,7 @@ test.describe('Share Links', () => {
 
     // Get share link from reader
     await page.goto(`/reader/1?set=${setId}`);
+    await openSidePanel(page);
     await page.getByTestId('share-card').locator('button:has-text("Share")').click();
 
     const urlInput = page.locator('input[readonly]');

@@ -15,6 +15,7 @@ const CASES: [string, string | null][] = [
   ['/reader', null],
   ['/tracker', '/tracker'],
   ['/tracker/covering', '/tracker/covering'], // literal beats /tracker/:circleId
+  ['/tracker/overview', '/tracker/overview'],
   ['/tracker/abc-123', '/tracker/circle'],
   ['/tracker/abc/student/m1', '/tracker/student'],
   ['/tracker/abc/student', null],

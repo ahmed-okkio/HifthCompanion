@@ -7,9 +7,11 @@ interface Props {
   'aria-label': string;
   style?: CSSProperties;
   className?: string;
+  /** Written beside the arrow, on its inner side. */
+  label?: string;
 }
 
-export default function PageNavArrow({ direction, disabled, onClick, 'aria-label': ariaLabel, style, className }: Props) {
+export default function PageNavArrow({ direction, disabled, onClick, 'aria-label': ariaLabel, style, className, label }: Props) {
   return (
     <button
       onClick={onClick}
@@ -20,9 +22,11 @@ export default function PageNavArrow({ direction, disabled, onClick, 'aria-label
       } ${className ?? ''}`}
       style={style}
     >
+      {direction === 'right' && label}
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="transition-colors duration-220">
         {direction === 'left' ? <path d="M15 19l-7-7 7-7" /> : <path d="M9 5l7 7-7 7" />}
       </svg>
+      {direction === 'left' && label}
     </button>
   );
 }

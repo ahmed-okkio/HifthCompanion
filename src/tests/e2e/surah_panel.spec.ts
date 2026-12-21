@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { seedShare, actAsSubstitute } from './shareFixture';
-import { seedSet } from './e2eUser';
+import { openSidePanel, seedSet } from './e2eUser';
 
 function listenForErrors(page: Page) {
   page.on('console', msg => {
@@ -28,6 +28,8 @@ test.describe('Surah panel and toolbar layout', () => {
     await expect(page.locator('[data-testid="nav-rail-slot"]')).toBeVisible();
     await expect(page.locator('[data-testid="surah-panel"]')).toBeVisible();
     await expect(page.locator('[data-testid="context-panel"]')).toBeVisible();
+
+    await openSidePanel(page);
 
     // Left-to-right order: icon rail, then surah panel, then context panel.
     const rail = await page.locator('[data-testid="nav-rail-slot"]').boundingBox();
@@ -235,7 +237,7 @@ test.describe('Surah panel and toolbar layout', () => {
     await expect(page).toHaveURL(/\/share\/test-set\/2$/);
   });
 
-  test('reader page display is centered in the viewport', async ({ page }) => {
+  test('reader page display is centered in the workspace', async ({ page }) => {
     listenForErrors(page);
 
     const frame = page.locator('.page-display-frame');
@@ -243,14 +245,12 @@ test.describe('Surah panel and toolbar layout', () => {
     await page.screenshot({ path: 'test-results/reader-centered-debug.png', fullPage: false });
 
     const box = await frame.boundingBox();
-    const viewport = page.viewportSize();
+    const workspace = await page.locator('main').boundingBox();
     expect(box).not.toBeNull();
-    expect(viewport).not.toBeNull();
+    expect(workspace).not.toBeNull();
 
-    if (box && viewport) {
-      const frameCenter = box.x + box.width / 2;
-      const viewportCenter = viewport.width / 2;
-      expect(Math.abs(frameCenter - viewportCenter)).toBeLessThan(140);
+    if (box && workspace) {
+      expect(Math.abs(box.x + box.width / 2 - (workspace.x + workspace.width / 2))).toBeLessThan(4);
     }
   });
 
@@ -390,9 +390,10 @@ test.describe('V3 shell structure (Story 17)', () => {
 
   test('context panel is present (in DOM) at desktop width', async ({ page }) => {
     listenForErrors(page);
-    // context-panel is always in the DOM; at desktop it becomes a 272px flex column.
+    // context-panel is always in the DOM; opened at desktop it becomes a 272px flex column.
     const panel = page.locator('[data-testid="context-panel"]');
     await expect(panel).toBeAttached();
+    await openSidePanel(page);
     const box = await panel.boundingBox();
     expect(box, 'context-panel must have a bounding box at desktop').not.toBeNull();
     if (box) {
@@ -420,6 +421,21 @@ test.describe('V3 shell structure (Story 17)', () => {
       expect(railBox.x).toBeLessThan(surahBox.x);
       expect(surahBox.x).toBeLessThan(ctxBox.x);
     }
+  });
+
+  test('hiding the surah list makes the pages bigger, and the choice survives a reload', async ({ page }) => {
+    listenForErrors(page);
+    await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
+    const main = page.locator('main');
+    const before = (await main.boundingBox())!.width;
+    await page.getByRole('button', { name: 'Hide list' }).click();
+    await expect(page.getByTestId('surah-panel')).toBeHidden();
+    await expect.poll(async () => (await main.boundingBox())!.width).toBeGreaterThan(before + 200);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Surah list' })).toBeVisible();
+    await expect(page.getByTestId('surah-panel')).toBeHidden();
+    await page.getByRole('button', { name: 'Surah list' }).click();
+    await expect(page.getByTestId('surah-panel')).toBeVisible();
   });
 
   test('zoom-control is present in the DOM at desktop width', async ({ page }) => {

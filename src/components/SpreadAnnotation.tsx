@@ -10,9 +10,7 @@ import { useViewportState, useHoverState } from '@/hooks/canvas/useViewportState
 import AnnotationToolbar from '@/components/AnnotationToolbar';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import ToolHoverPopover from '@/components/ToolHoverPopover';
-import ZoomControl from '@/components/ZoomControl';
-import { LegendButton } from '@/components/LegendModal';
-import SpreadToggle from '@/components/SpreadToggle';
+import ViewControls from '@/components/ViewControls';
 import { useI18n } from '@/components/I18nProvider';
 
 interface Props {
@@ -150,7 +148,7 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
       {/* Low/odd page on the RIGHT, high/even on the LEFT — a physical book layout, identical
           in both locales. Pin dir=ltr so the flush/arrow logic (authored physical) isn't
           logical-flipped under ar's dir=rtl (which double-flipped the pages). */}
-      {/* mb-9 leaves the ribbon room above the zoom row (PAGE_BOTTOM_GAP in useCanvasViewport). */}
+      {/* mb-9 leaves the ribbon room below the page (PAGE_BOTTOM_GAP in useCanvasViewport). */}
       <div className="relative mb-9">
       <BookmarkRibbon pages={pages} basePath={sharePageBasePath} />
       <div
@@ -204,17 +202,13 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
       </div>
       </div>
 
-      <div className="flex justify-center items-center gap-3">
-        <LegendButton />
-        <ZoomControl
-          zoom={zoom}
-          onZoomOut={() => setZoom(z => clampZoom(z - 10))}
-          onZoomIn={() => setZoom(z => clampZoom(z + 10))}
-          onReset={resetView}
-        />
-        {/* M5 C1: spread toggle sits by the zoom control (spread mode → turn spread OFF). */}
-        <SpreadToggle page={pages[0]} active={true} basePath={sharePageBasePath} />
-      </div>
+      <ViewControls
+        zoom={zoom}
+        onZoomOut={() => setZoom(z => clampZoom(z - 10))}
+        onZoomIn={() => setZoom(z => clampZoom(z + 10))}
+        onReset={resetView}
+        page={pages[0]} spread basePath={sharePageBasePath}
+      />
     </div>
   );
 }

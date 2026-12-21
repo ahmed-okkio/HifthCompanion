@@ -115,16 +115,27 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
         {/* Header */}
         <div className="px-3 pt-2 pb-3 shrink-0">
           {/* Only while open: closed, the sheet is off-screen but still in the DOM. */}
-          {open && (
-            <div className="mb-2 flex h-11 items-center justify-center">
+          <div className="relative mb-2 flex h-11 items-center justify-center">
+            {open && (
               <PageJump
                 currentPage={currentPage}
                 label={fmtNum(currentPage)}
                 onGo={page => { onOpenChange(false); void goToPage(page); }}
               />
-            </div>
-          )}
-          <div className="rounded-lg border border-subtle bg-surface-app p-3">
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              aria-label={t('reader.closeSurahList')}
+              className="btn btn-ghost btn-icon absolute end-0"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+          <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               {markedPages === undefined ? (
                 <span className="text-heading-m text-primary">
@@ -143,17 +154,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 />
                 </div>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenChange(false)}
-                aria-label={t('reader.closeSurahList')}
-                className="btn btn-ghost btn-icon"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden>
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
             </div>
 
             {!showMarked && <div className="relative">
@@ -259,14 +259,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                       className={`mt-1 ps-10 text-caption font-medium flex items-center gap-1.5 ${active ? 'text-accent' : 'text-muted'}`}
                     >
                       {t('reader.pageNum', { n: group.page })}{group.surahs.length > 1 ? ` · ${t('reader.surahsCount', { count: group.surahs.length })}` : ''}
-                      {bookmarkedPage === group.page && (
-                        <span className="inline-flex items-center gap-0.75 text-green-600 font-bold">
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" aria-hidden>
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1z" />
-                          </svg>
-                          {t('reader.default')}
-                        </span>
-                      )}
                     </div>
                   </button>
                   <button

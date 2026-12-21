@@ -13,6 +13,10 @@ export const fmtDate = (iso: string, locale: Locale | string) =>
 export const fmtDay = (iso: string, locale: Locale | string) =>
   at(iso).toLocaleDateString(tag(locale), { day: 'numeric', month: 'short' });
 
+/** fmtDay, with the year only when it is not this one. */
+export const fmtRecent = (iso: string, locale: Locale | string) =>
+  (at(iso).getFullYear() === new Date().getFullYear() ? fmtDay : fmtDate)(iso, locale);
+
 /** "Saturday" / "السبت" */
 export const fmtWeekday = (iso: string, locale: Locale | string, weekday: 'long' | 'short' = 'long') =>
   at(iso).toLocaleDateString(tag(locale), { weekday });

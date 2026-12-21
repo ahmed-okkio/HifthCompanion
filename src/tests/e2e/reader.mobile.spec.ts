@@ -388,7 +388,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await page.keyboard.press('Escape');
 
     // Share sheet opens and its link flow works.
-    // Nothing drawn: More would hold only Share, so the toolbar shows Share directly.
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByTestId('share-card-button').click();
     await page.getByRole('button', { name: 'Create share link' }).click();
     await expect(page.getByLabel('Share URL')).toHaveValue(/\/share\/.+\/1\?set=/);
@@ -458,5 +458,48 @@ test.describe('Mobile share view (Pixel 5)', () => {
       expect(box.width).toBeLessThanOrEqual(viewport.width + 2);
       expect(box.x).toBeGreaterThanOrEqual(-2);
     }
+  });
+
+  test('full screen: a tap on the page hides the bars, stays through a page turn, and a tap brings them back', async ({ page }) => {
+    await page.goto('/reader/50');
+    await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
+    const bars = [
+      page.getByRole('button', { name: /^Open surah list/ }),
+      page.getByTestId('mobile-annotation-bar'),
+      page.getByRole('navigation', { name: 'Main navigation' }),
+    ];
+    const frame = page.locator('.page-display-frame').first();
+    const tapPage = () => frame.click({ position: { x: 150, y: 250 } });
+
+    await tapPage();
+    for (const bar of bars) await expect(bar).toBeHidden();
+    // Only the page is left: centred, and nothing to scroll.
+    const box = (await frame.boundingBox())!;
+    const height = page.viewportSize()!.height;
+    expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(12);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+
+    // Swipe right: next page, still full screen.
+    await frame.evaluate((el) => {
+      const send = (type: string, x: number) => {
+        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+        el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+      };
+      send('touchstart', 80);
+      send('touchend', 260);
+    });
+    await expect(page).toHaveURL(/\/reader\/51/);
+    for (const bar of bars) await expect(bar).toBeHidden();
+
+    await tapPage();
+    for (const bar of bars) await expect(bar).toBeVisible();
+
+    // Picked from More while drawing, it leaves draw mode, so the next tap still brings the bars back.
+    await page.getByRole('button', { name: /^Scroll mode/ }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    for (const bar of bars) await expect(bar).toBeHidden();
+    await tapPage();
+    for (const bar of bars) await expect(bar).toBeVisible();
   });
 });

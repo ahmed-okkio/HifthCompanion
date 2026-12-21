@@ -89,7 +89,7 @@ export default function SubStudent({
     // E5: the away teacher is the only name a sub can resolve (their own and any
     // other sub's profile stays RLS-hidden → generic "· sub" label).
     <AttributionProvider teacherId={teacherId} names={{ [teacherId]: teacherName }}>
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_280px] gap-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5 lg:w-full lg:max-w-265 lg:mx-auto">
       {/* memorized omitted: user_hifth is not readable by a sub, so the rings
           are hidden rather than shown as zeros. */}
       <StudentProfileCard
@@ -196,8 +196,6 @@ export default function SubStudent({
         )}
       </div>
 
-      {/* Mirrors the sidebar width so the feed sits centered, as on the teacher view. */}
-      <div className="hidden lg:block" aria-hidden />
     </div>
     </AttributionProvider>
   );

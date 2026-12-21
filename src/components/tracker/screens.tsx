@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import { usePathname, useHydrated } from '@/lib/i18n/usePathname';
-import { loadCircle, loadStudent, getCovering } from '@/lib/tracker/reads';
+import { loadCircle, loadOverview, loadStudent, getCovering } from '@/lib/tracker/reads';
 import { useRail } from './CircleRail';
 import { useI18n } from '@/components/I18nProvider';
 import QueryFallback from '@/components/QueryFallback';
@@ -14,6 +14,7 @@ import MarkCircleReady from './CircleReady';
 import CircleSkeleton from './CircleSkeleton';
 import CoveringSection from './CoveringSection';
 import TeacherCircle from './TeacherCircle';
+import TeacherOverview from './TeacherOverview';
 import StudentCircle from './StudentCircle';
 import AcceptInvite from './AcceptInvite';
 import TeacherStudent from './TeacherStudent';
@@ -79,7 +80,7 @@ function CircleView({ circleId }: { circleId: string }) {
       <MarkCircleReady />
       <div className="max-w-shell mx-auto w-full relative">
         {d.kind === 'teacher' ? (
-          <TeacherCircle circle={d.circle} teacher={d.teacher} initialStudents={d.students} nextSlots={d.nextSlots} toReview={d.toReview} />
+          <TeacherCircle circle={d.circle} teacher={d.teacher} initialStudents={d.students} signals={d.signals} />
         ) : (
           <StudentCircle
             circle={d.circle}
@@ -155,6 +156,18 @@ function StudentView({ circleId, membershipId }: { circleId: string; membershipI
           />
         )}
       </div>
+    </main>
+  );
+}
+
+/** /tracker/overview: every student of a teacher with several circles, who needs attention first. */
+export function OverviewScreen() {
+  const q = useQuery({ queryKey: qk.trackerOverview, queryFn: () => loadOverview(createClient()) });
+  if (!q.data) return <QueryFallback q={q} skeleton={<CircleSkeleton />} />;
+  return (
+    <main className={COLUMN}>
+      <MarkCircleReady />
+      <TeacherOverview {...q.data} />
     </main>
   );
 }

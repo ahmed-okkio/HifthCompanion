@@ -152,6 +152,8 @@ html[lang="ar"] .font-bold,
 html[lang="ar"] .font-semibold,
 html[lang="ar"] [style*="font-weight:700"],
 html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
+/* Titles keep the full bold, or they read lighter than the buttons beside them. */
+html[lang="ar"] :is(h1, h2, .text-heading-m, .wird-fit-name):is(.font-bold, .font-semibold) { font-weight: 700 !important; }
 
 /* ============================================================================
    DESIGN TOKEN LAYER — V3 "knowledge workspace" refresh (PRD 0002, Story 1)
@@ -174,7 +176,6 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   --green-700: #0A6549; /* hover */
   --green-800: #08523B; /* pressed */
   --green-soft: #ECFDF5; /* soft green background (active states) */
-  --teal-600: #0B7A6E;  /* btn-primary gradient second stop */
 
   /* Status */
   --success: #047857; /* dark enough for text */
@@ -229,6 +230,7 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   --surface-main: #FFFFFF;      /* main / cards / panels */
   --surface-workspace: #FCFCFD; /* workspace column */
   --surface-canvas: #F6F1D9;    /* reader cream canvas */
+  --mushaf-paper: #FFFFD7;      /* the page art's own paper colour, so full screen has no page edge */
 
   /* Radius (max 20px — no pills). Semantic aliases hold the px values directly
      (PRD 0012 D5): sm 8 / md 12 / lg 16 / xl 20, plus page/canvas exceptions. */
@@ -267,11 +269,13 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   --type-xl-size: 32px;       --type-xl-weight: 700;
   --type-heading-l-size: 24px; --type-heading-l-weight: 700;
   --type-heading-m-size: 20px; --type-heading-m-weight: 600;
-  --type-body-size: 14px;     --type-body-weight: 500;
-  --type-small-size: 13px;    --type-small-weight: 500;
-  --type-caption-size: 12px;  --type-caption-weight: 500;
-  --type-meta-size: 11px;     --type-meta-weight: 500;
-  --type-micro-size: 10px;    /* dense chips/meta only; snap 9/9.5 → micro */
+  --type-body-size: 16px;     --type-body-weight: 500;
+  --type-small-size: 15px;    --type-small-weight: 500;
+  --type-caption-size: 14px;  --type-caption-weight: 500;
+  --type-meta-size: 13px;     --type-meta-weight: 500;
+  --type-micro-size: 13px;    /* dense chips/meta only; nothing in the app is smaller */
+  --text-xs: 14px;
+  --text-sm: 16px;
   --tracking-label: 0.05em;   /* eyebrow: caption + 600 + uppercase */
 
   /* Stacking */
@@ -301,7 +305,7 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   /* Text */
   --text-primary: var(--neutral-900);
   --text-secondary: var(--neutral-600);
-  --text-muted: #5B6473; /* 6:1 on white; neutral-500 fails on the app background */
+  --text-muted: var(--neutral-600);
   --text-accent: var(--green-600);
 
   /* Accent palette (greens) */
@@ -544,7 +548,7 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--green-600), var(--teal-600));
+  background: var(--accent-solid);
   color: white;
   border-color: transparent;
   box-shadow: 0 1px 4px rgba(5, 150, 105, 0.3);
@@ -552,7 +556,7 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
 
 @media (hover: hover) {
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--teal-600), var(--green-600));
+  background: var(--green-800);
   box-shadow: 0 2px 12px rgba(5, 150, 105, 0.4);
   transform: translateY(-1px);
 }
@@ -571,6 +575,9 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   color: var(--text-primary);
 }
 }
+
+/* Tool picker open (phone): it floats over the page arrows, so they step aside. */
+:root:has([data-tool-picker]) .page-arrows { visibility: hidden; }
 
 .btn-danger-ghost {
   background: transparent;
@@ -696,26 +703,23 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
 [dir='rtl'] .wird-fit-hero { line-height: 1.6; }
 .wird-fit-done { font-size: min(var(--type-heading-l-size), 5cqh); }
 .wird-fit-footer { gap: min(var(--space-12), 2.5cqh); margin-top: min(var(--space-16), 3cqh); }
-.wird-card .btn-circle { max-width: 15cqh; max-height: 15cqh; }
-/* Below lg the disc becomes a labelled full-width button. */
-@media (max-width: 1023px) {
-  .wird-card .btn-circle {
-    width: 100%;
-    max-width: none;
-    height: min(56px, 15cqh);
-    max-height: none;
-    min-height: 0;
-    border-radius: var(--radius-lg);
-    background: var(--accent-solid);
-    color: var(--accent-contrast);
-    font-size: 17px;
-    font-weight: 700;
-    gap: 8px;
-  }
-  .wird-card .btn-circle svg { width: 24px; height: 24px; }
-  .wird-card .btn-circle[data-done='true'] { background: var(--green-800); border-color: var(--green-800); }
-  .wird-fit-open { min-height: 0; height: min(44px, 11cqh); }
+/* The disc is a labelled full-width button. */
+.wird-card .btn-circle {
+  width: 100%;
+  max-width: none;
+  height: min(56px, 15cqh);
+  max-height: none;
+  min-height: 0;
+  border-radius: var(--radius-lg);
+  background: var(--accent-solid);
+  color: var(--accent-contrast);
+  font-size: 17px;
+  font-weight: 700;
+  gap: 8px;
 }
+.wird-card .btn-circle svg { width: 24px; height: 24px; }
+.wird-card .btn-circle[data-done='true'] { background: var(--green-800); border-color: var(--green-800); }
+.wird-fit-open { min-height: 0; height: min(44px, 11cqh); }
 
 /* J2–J6: the completed card leaves toward the inline-start edge. The slide
    closes the gap WHILE the card is still travelling (flex-basis → 0 over the
@@ -724,9 +728,10 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
    pinned to its measured width in WirdPager so the collapse can't squeeze it.
    Travel is a SINGLE keyframe pair with NO rotation (J2/J3); the fade is its
    own animation so it cannot re-split the travel (J4). */
-.wird-slide { transition: flex-basis var(--duration-exit) var(--ease-out); }
+.wird-slide { transition: flex-basis var(--duration-exit) var(--ease-out), flex-grow var(--duration-exit) var(--ease-out); }
 .wird-slide.is-leaving {
   flex-basis: 0 !important;
+  flex-grow: 0 !important;
   overflow: visible;
   pointer-events: none;
   z-index: 3;
@@ -773,10 +778,10 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
 html[data-reminder-sheet] .notify-banner { display: none; }
 
 @layer components {
-/* Size scale (design-system.md §2): xs 28 · sm 32 · md 40 (default) · lg 44.
+/* Size scale (design-system.md §2): xs 32 · sm 36 · md 40 (default) · lg 44.
    Pick a size class instead of inline minHeight/fontSize/padding overrides. */
-.btn-xs { min-height: 28px; padding: 0 8px; font-size: 11px; }
-.btn-sm { min-height: 32px; padding: 0 12px; font-size: 12px; }
+.btn-xs { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .btn-lg { min-height: 44px; padding: 0 20px; }
 
 /* Icon-only: square, no padding. Combine with .btn-ghost; add .btn-sm for 32px. */
@@ -811,8 +816,8 @@ html[data-reminder-sheet] .notify-banner { display: none; }
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 14px;
+  color: var(--text-primary);
   text-align: start;
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out);
@@ -917,7 +922,8 @@ input[type="number"] {
     --type-caption-size: 14px;
     --type-meta-size: 13px;
     --type-micro-size: 12px;
-    --text-xs: 13px;
+    --text-xs: 14px;
+    --text-muted: var(--neutral-600);
     --text-sm: 15px;
   }
   .app-shell { --tab-bar-h: calc(60px + env(safe-area-inset-bottom, 0px)); }
@@ -965,6 +971,21 @@ input[type="number"] {
   .mobile-nav-offset {
     padding-top: 0;
   }
+}
+
+/* Phone reader in full screen: a tap on the page slides the bars away and centres the page. */
+@media (max-width: 1023px) {
+  [data-chrome="top"], [data-chrome="bottom"] {
+    transition: transform var(--duration-normal) var(--ease-out), visibility var(--duration-normal);
+  }
+  [data-full-screen] [data-chrome="top"] { transform: translateY(-100%); visibility: hidden; }
+  [data-full-screen] [data-chrome="bottom"] { transform: translateY(calc(100% + var(--tab-bar-h))); visibility: hidden; }
+  [data-full-screen] [data-chrome="extra"], [data-full-screen] .page-arrows { display: none; }
+  [data-full-screen] .mobile-nav-offset { padding-top: 0; }
+  /* Its sheets are position:fixed, so they still open (a note badge tapped on the page). */
+  [data-full-screen] [data-testid="context-panel"] { height: 0; padding-top: 0; overflow: clip; }
+  [data-full-screen] .page-display-frame { box-shadow: none; }
+  [data-full-screen] main { background: var(--mushaf-paper); min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-block: 0; }
 }
 
 /* Mobile bottom toolbar offset — adds padding-bottom so content scrolls

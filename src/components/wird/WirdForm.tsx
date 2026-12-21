@@ -78,6 +78,7 @@ export default function WirdForm({
   const [periodDays, setPeriodDays] = useState<number>(wird?.period_days ?? 1);
   // Create-only: begin the first pass midway (already partway through). Null = scope start.
   const [startPage, setStartPage] = useState<number | null>(null);
+  const [startOpen, setStartOpen] = useState(false);
   // Optimistic: on submit the dialog hides instantly (feels instant, no spinner)
   // but the component stays mounted, so if the write fails it re-appears with
   // every field intact and an error. onCreated (parent) closes + refreshes.
@@ -217,7 +218,10 @@ export default function WirdForm({
             canUseMemorized={canUseMemorized}
           />
 
-          {showStart && (
+          {showStart && !startOpen && startPage === null && (
+            <button type="button" className="self-start min-h-11 p-0 bg-transparent border-0 cursor-pointer text-small font-semibold text-accent" onClick={() => setStartOpen(true)}>{t('wird.startPartway')}</button>
+          )}
+          {showStart && (startOpen || startPage !== null) && (
             <div className="flex flex-col items-start max-lg:items-stretch gap-1">
               <NumberStepper
                 label={t('wird.startFrom')}

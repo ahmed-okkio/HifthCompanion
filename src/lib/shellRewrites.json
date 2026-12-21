@@ -2,6 +2,7 @@
   "/reader/:page": "/reader/view",
   "/tracker": "/tracker",
   "/tracker/covering": "/tracker/covering",
+  "/tracker/overview": "/tracker/overview",
   "/tracker/:circleId": "/tracker/circle",
   "/tracker/:circleId/student/:membershipId": "/tracker/student",
   "/shared": "/shared",

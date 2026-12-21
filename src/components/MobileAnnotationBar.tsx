@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { type Tool, ALL_TOOLS, TOOL_ICONS, PRESET_COLORS } from '@/lib/canvasTools';
 import { useI18n } from '@/components/I18nProvider';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
-import { mountedSheets, openSheet, useHasSheet } from './MobileSheet';
+import { mountedSheets, openSheet } from './MobileSheet';
 import { ICON_PATHS } from './PanelCard';
 
 interface Props {
@@ -21,6 +21,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
+  onFullScreen?: () => void;
 }
 
 type Popover = 'tools' | 'colors' | 'more' | null;
@@ -28,19 +29,18 @@ type Popover = 'tools' | 'colors' | 'more' | null;
 const cardCls = 'absolute bottom-[calc(100%+8px)] z-2 rounded-xl border border-subtle bg-surface-main p-2 shadow-e3';
 
 const triggerCls = 'flex h-13 flex-col items-center justify-center gap-0.5 rounded-md transition-colors duration-(--duration-fast) ease-out';
-const disabledCls = 'pointer-events-none opacity-60';
+const disabledCls = 'pointer-events-none [&>svg]:opacity-40';
 const labelCls = 'text-micro font-semibold leading-none';
 
 export default function MobileAnnotationBar({
   activeTool, activeColor, canUndo, canRedo, canClear, saving,
-  mode, onModeChange, onToolClick, onColorChange, onUndo, onRedo, onClear,
+  mode, onModeChange, onToolClick, onColorChange, onUndo, onRedo, onClear, onFullScreen,
 }: Props) {
   const { t } = useI18n();
   const toolLabel = (tool: Tool) => t(`tool.${tool}` as MessageKey);
   const colorLabel = (name: string) => t(`color.${name}` as MessageKey);
   const drawing = mode === 'draw';
   const [open, setOpen] = useState<Popover>(null);
-  const shareOnly = useHasSheet('share-card') && !canClear;
   const toggle = (p: Popover) => setOpen(cur => (cur === p ? null : p));
   const close = () => setOpen(null);
   // Notes sit with the tools (pen, highlighter, eraser, notes, …): they open the notes sheet.
@@ -49,7 +49,7 @@ export default function MobileAnnotationBar({
       key="notes"
       data-testid="notes-card-button"
       onClick={() => { close(); openSheet('notes-card'); }}
-      className="flex flex-none h-14 w-15 flex-col items-center justify-center gap-1 rounded-md text-secondary [&>svg]:h-5 [&>svg]:w-5"
+      className="flex flex-auto h-14 flex-col items-center justify-center gap-1 rounded-md text-secondary [&>svg]:h-5 [&>svg]:w-5"
     >
       <svg fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden>
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -61,14 +61,15 @@ export default function MobileAnnotationBar({
   return (
     <div
       data-testid="mobile-annotation-bar"
-      /* Floating: lifted off the bottom edge and inset from the sides so all four rounded
-         corners are visible. iOS Safari bug: position:fixed + backdrop-filter on the SAME
+      data-chrome="bottom"
+      /* Docked flush on the tab bar, full width, so the two read as one bottom panel.
+         iOS Safari bug: position:fixed + backdrop-filter on the SAME
          element drops the fixed behaviour on scroll — keep this fixed layer plain; any
          surface/blur lives on the inner wrapper. */
-      className="fixed inset-x-3.5 bottom-[calc(var(--tab-bar-h,env(safe-area-inset-bottom,0px))+8px)] z-45 lg:hidden"
+      className="fixed inset-x-0 bottom-[calc(0px+var(--tab-bar-h,env(safe-area-inset-bottom,0px)))] z-45 lg:hidden"
     >
       {/* Opaque surface: translucent glass let page content (e.g. the Sets card) read through the controls. */}
-      <div className="relative rounded-xl border border-subtle bg-surface-main shadow-float">
+      <div className="relative border-t border-subtle bg-surface-main">
       {saving && (
         <span
           aria-hidden
@@ -88,14 +89,14 @@ export default function MobileAnnotationBar({
 
       {/* Tool grid popover */}
       {open === 'tools' && (
-        <div role="menu" aria-label={t('annot.tools')} className={`${cardCls} left-2 right-2 w-fit flex gap-1 overflow-x-auto no-scrollbar fade-end`}>
+        <div role="menu" data-tool-picker aria-label={t('annot.tools')} className={`${cardCls} left-2 right-2 flex`}>
           {ALL_TOOLS.map((t, i) => [i === 3 && notesItem, (
             <button
               key={t}
               onClick={() => { onToolClick(t); close(); }}
               title={toolLabel(t)}
               aria-label={toolLabel(t)}
-              className={`flex flex-none h-14 w-15 flex-col items-center justify-center gap-1 rounded-md [&>svg]:h-5 [&>svg]:w-5 ${activeTool === t ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
+              className={`flex flex-auto h-14 flex-col items-center justify-center gap-1 rounded-md [&>svg]:h-5 [&>svg]:w-5 ${activeTool === t ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
             >
               {TOOL_ICONS[t]}
               <span className={labelCls}>{toolLabel(t)}</span>
@@ -141,6 +142,16 @@ export default function MobileAnnotationBar({
               <span className="text-body font-semibold">{t('share.shareButton')}</span>
             </button>
           )}
+          {/* Leaves draw mode: while drawing, a tap marks the page instead of bringing the bars back. */}
+          <button
+            onClick={() => { close(); onModeChange('move'); onFullScreen?.(); }}
+            className="btn btn-ghost w-full justify-start gap-2.5 rounded-md text-primary"
+          >
+            <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden>
+              <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+            <span className="text-body font-semibold">{t('reader.fullScreen')}</span>
+          </button>
           {canClear && (
           <button
             onClick={() => { onClear(); close(); }}
@@ -154,7 +165,6 @@ export default function MobileAnnotationBar({
             <span className="text-body font-semibold">{t('annot.clearPage')}</span>
           </button>
           )}
-          {!canClear && !mountedSheets.has('share-card') && <p className="m-0 px-3 pb-2 text-caption text-secondary">{t('reader.nothingToClear')}</p>}
         </div>
       )}
 
@@ -166,7 +176,7 @@ export default function MobileAnnotationBar({
           title={drawing ? t('annot.drawingTapScroll') : t('annot.scrollingTapDraw')}
           aria-label={drawing ? t('annot.drawingModeAria') : t('annot.scrollModeAria')}
           aria-pressed={drawing}
-          className={`${triggerCls} px-3 text-small font-bold [&>svg]:h-5 [&>svg]:w-5 ${drawing ? 'bg-green-600 text-accent-contrast' : 'bg-transparent text-secondary ring-1 ring-inset ring-default'}`}
+          className={`${triggerCls} px-3 text-small font-bold [&>svg]:h-5 [&>svg]:w-5 ${drawing ? 'bg-green-600 text-accent-contrast' : 'bg-transparent text-secondary'}`}
         >
           {drawing ? (
             // pencil
@@ -191,7 +201,7 @@ export default function MobileAnnotationBar({
           title={t('annot.tools')}
           aria-label={t('annot.tools')}
           aria-expanded={open === 'tools'}
-          className={`${triggerCls} min-w-13 px-1 text-green-600 [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-13 px-1 ${drawing || open === 'tools' ? 'text-green-600' : 'text-secondary'} [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           {TOOL_ICONS[activeTool]}
           <span className={labelCls}>{toolLabel(activeTool)}</span>
@@ -241,18 +251,6 @@ export default function MobileAnnotationBar({
           <span className={labelCls}>{t('annot.redo')}</span>
         </button>
 
-        {/* A More menu holding only Share is one tap too many: show Share itself. */}
-        {shareOnly ? (
-          <button
-            data-testid="share-card-button"
-            onClick={() => { close(); openSheet('share-card'); }}
-            title={t('share.shareButton')}
-            className={`${triggerCls} min-w-12 px-1 text-secondary bg-transparent`}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden><path d={ICON_PATHS.share} /></svg>
-            <span className={labelCls}>{t('share.shareButton')}</span>
-          </button>
-        ) : (
         <button
           onClick={() => toggle('more')}
           title={t('annot.more')}
@@ -265,7 +263,6 @@ export default function MobileAnnotationBar({
           </svg>
           <span className={labelCls}>{t('annot.more')}</span>
         </button>
-        )}
       </div>
       </div>
     </div>

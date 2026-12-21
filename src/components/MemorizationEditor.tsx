@@ -348,9 +348,9 @@ export default function MemorizationEditor({
           <button
             type="button"
             onClick={() => setStep((s) => s + 1)}
-            className="btn btn-primary btn-lg ms-auto"
+            className={`btn btn-lg ${step === 0 ? 'w-full' : 'ms-auto'} ${step === 0 && selected.size === 0 ? 'btn-outline' : 'btn-primary'}`}
           >
-            {t('memorization.next')}
+            {t(step === 0 && selected.size === 0 ? 'memorization.none' : 'memorization.next')}
           </button>
         ) : (
           <button

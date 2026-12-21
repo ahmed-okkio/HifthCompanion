@@ -138,7 +138,7 @@ export default function ShareCard({ userId, pageNum, sets }: Props) {
         {!open ? (
           <button
             onClick={() => setOpen(true)}
-            className="btn btn-primary w-full justify-center"
+            className="btn btn-outline w-full justify-center"
           >
             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" className="shrink-0">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

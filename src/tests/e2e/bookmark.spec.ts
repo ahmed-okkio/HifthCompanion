@@ -84,8 +84,7 @@ test('moving the bookmark can be undone; the ribbon hangs from the page without 
   });
   expect(Math.abs(m.gap)).toBeLessThan(1.5);
   const bottom = await ribbon(page).locator('span').evaluate(e => e.getBoundingClientRect().bottom);
-  const controls = await page.getByTestId('spread-toggle').evaluate(e => e.getBoundingClientRect().top);
-  expect(bottom).toBeLessThanOrEqual(controls);
+  expect(bottom).toBeLessThanOrEqual(await page.evaluate(() => innerHeight)); // room for it below the page
   expect(Math.abs(m.inside)).toBeLessThan(1.5); // even page: its inside edge is the right
   // The printed page decides the side, so Arabic (RTL) must not move the ribbon.
   // Size and inset are shares of the page width, so the ribbon scales with the page.

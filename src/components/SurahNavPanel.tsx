@@ -228,19 +228,11 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
             />
           </div>
         )}
-        {tab === 'surahs' && activeSurahName && (
-          <p className="mt-1 flex items-center gap-2 truncate text-small">
-            <span className="shrink-0 tabular-nums px-2 py-0.5 rounded-full text-meta font-bold bg-green-soft text-green-600">
-              {t('reader.juz', { n: getJuzForPage(activePage) })}
-            </span>
-            <span className="truncate text-secondary font-semibold">{activeSurahName}</span>
-          </p>
-        )}
 
         {tab === 'surahs' && (
         <div className="mt-3">
           <div className="relative">
-            <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+            <svg className="absolute start-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35" />
               <circle cx="11" cy="11" r="6" strokeWidth={2} />
             </svg>
@@ -248,7 +240,7 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder={t('reader.searchSurah')}
-              className="w-full input input-sm bg-surface-main pl-12"
+              className="w-full input input-sm bg-surface-main ps-12"
               aria-label={t('reader.searchSurah')}
             />
           </div>
@@ -288,7 +280,9 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
       >
         <ul>
           {filtered.map((group, i) => {
-            const active = isActiveGroup(group.page);
+            // One surah is the current one; another starting on the same spread only gets the edge bar.
+            const active = group.page === activePage;
+            const alsoOpen = !active && isActiveGroup(group.page);
             const juz = getJuzForPage(group.page);
             // Every juz begun since the previous row gets a divider that jumps to its first page; a juz
             // starting mid-surah (e.g. Juz 2 inside Al-Baqara) has no row of its own.
@@ -327,7 +321,7 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
                   ref={group.page === activePage ? activeButtonRef : undefined}
                   type="button"
                   onClick={() => { void handleSelect(group); }}
-                  className={`group flex w-full items-center gap-3 px-4 text-start transition-colors duration-150 min-h-18 py-5 ps-10 border-s-4 ${active ? 'bg-accent-muted border-s-green-600' : 'hover:bg-neutral-50 border-s-transparent'}`}
+                  className={`group flex w-full items-center gap-3 px-4 text-start transition-colors duration-150 min-h-18 py-5 lg:min-h-12 lg:py-2 ps-10 border-s-4 ${active ? 'bg-accent-muted border-s-green-600' : `hover:bg-neutral-50 ${alsoOpen ? 'border-s-green-600' : 'border-s-transparent'}`}`}
                 >
                   <span className="min-w-0 flex-1 flex flex-col justify-center gap-2">
                     {group.surahs.map(n => (
@@ -338,7 +332,7 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
                           {fmtNum(n)}
                         </span>
                         <span
-                          className={`block truncate leading-snug text-body ${active ? 'font-semibold text-green-800' : 'font-medium text-primary'}`}
+                          className={`block truncate leading-snug text-body lg:text-small ${active ? 'font-semibold text-green-800' : 'font-medium text-primary'}`}
                         >
                           {getSurahName(n, locale)}
                         </span>
@@ -347,9 +341,9 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
                   </span>
 
                   <span
-                    className={`shrink-0 tabular-nums px-2.5 py-1 rounded-sm text-meta font-semibold ${active ? 'bg-surface-main text-green-600' : 'bg-neutral-100 text-muted'}`}
+                    className={`shrink-0 tabular-nums text-meta font-semibold ${active ? 'text-green-600' : 'text-muted'}`}
                   >
-                    {t('reader.pageNum', { n: group.page })}
+                    <span className="sr-only">{t('home.page')} </span>{fmtNum(group.page)}
                   </span>
                 </button>
               </li>

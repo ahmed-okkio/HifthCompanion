@@ -330,7 +330,7 @@ export function StudentProfileCard({
       {self ? children : (
       <div className="card flex flex-col items-center text-center gap-2 p-6">
         <Avatar seed={name} size={64} />
-        <h1 className="font-bold tracking-tight truncate max-w-full text-primary text-heading-m">
+        <h1 className="font-bold tracking-tight max-w-full break-words text-primary text-heading-m">
           {name}
         </h1>
         <span className="text-xs truncate max-w-full text-muted">{circleName}</span>

@@ -344,7 +344,7 @@ export default function TeacherCircle({
           {tab === 'roster' && (<>
           <div className="flex flex-col gap-2">
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {roster.map((m) => {
                 const active = m.status === 'active';
                 const header = <StudentSummary member={m} signals={signals} now={now} />;

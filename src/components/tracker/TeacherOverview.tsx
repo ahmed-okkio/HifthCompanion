@@ -22,7 +22,7 @@ export default function TeacherOverview({ students, signals }: { students: Overv
   const group = (title: string | null, list: OverviewStudent[]) => list.length > 0 && (
     <section className="flex flex-col gap-2">
       {title && <SectionTitle>{title}</SectionTitle>}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {list.map((s) => (
           <Link key={s.id} href={`/tracker/${s.circle_id}/student/${s.id}`} className="card flex items-center gap-2 min-w-0 p-4 max-lg:py-3">
             <StudentSummary member={s} signals={signals} now={now} circleName={s.circleName} />

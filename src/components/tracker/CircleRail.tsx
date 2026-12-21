@@ -35,7 +35,10 @@ export function CircleRailLive() {
   return q.data ? <CircleRail circles={q.data.circles} /> : <RailSkeleton count={3} />;
 }
 
-const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+// Phone strip only: on desktop the rail scrolls with the page, and this would push the header out of view.
+const intoView = (el: HTMLElement | null) => {
+  if (el && window.matchMedia('(max-width: 1023px)').matches) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};
 
 export default function CircleRail({ circles }: { circles: RailCircle[] }) {
   const { t } = useI18n();

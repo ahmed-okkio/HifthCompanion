@@ -370,4 +370,29 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await waiting.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/tracker/${n}b/student/${n}-m3$`));
   });
+
+  test('many circles and long names: the page opens at its top and student rows stay on screen', async ({ page, context }) => {
+    page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(`[Browser Error] ${msg.text()}`); });
+    const teacher = await asNewUser(context);
+    const n = teacher.slice(0, 8);
+    const now = new Date().toISOString();
+    const ids = Array.from({ length: 14 }, (_, i) => `${n}c${i}`);
+    const member = (id: string, circle_id: string, user_id: string, role: string) => ({ id, circle_id, user_id, role, status: 'active', schedule: null, joined_at: now });
+    const res = await page.request.post('/api/test/tracker', { data: { seed: {
+      profiles: [{ id: `${n}-s`, first_name: 'Abdurrahman Muhammad', last_name: 'Abdulwahhab Al-Qahtani Al-Madani' }],
+      circle: ids.map((id, i) => ({ id, name: `Circle ${i}`, teacher_id: teacher, invite_code: id, student_statuses: [], teacher_statuses: [], created_at: now })),
+      membership: ids.flatMap((id) => [member(`${id}-t`, id, teacher, 'teacher'), member(`${id}-m`, id, `${n}-s`, 'student')]),
+    } } });
+    expect(res.ok()).toBe(true);
+    const row = page.getByRole('main').or(page.locator('body')).first().getByRole('link', { name: /Abdurrahman/ });
+    for (const id of [ids[0], ids[13]]) {
+      await page.goto(`/tracker/${id}`);
+      await expect(row).toBeVisible();
+      expect(await page.evaluate(() => [scrollY, document.querySelector('.app-shell')!.scrollTop])).toEqual([0, 0]);
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(row).toBeVisible();
+    const box = (await row.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  });
 });

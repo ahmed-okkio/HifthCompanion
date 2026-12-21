@@ -80,7 +80,7 @@ export default async function HomeReaderDemo() {
         {/* Workspace — toolbar + flush pages with pre-drawn annotations */}
         <div className="flex flex-col items-center flex-1 min-w-0 bg-surface-app p-[clamp(12px,2.5vw,22px)]">
           {/* Static toolbar (non-interactive) */}
-          <div className="flex items-center overflow-x-auto thin-scroll gap-1 p-2 rounded-lg bg-surface-main border border-subtle shadow-e2 max-w-full pointer-events-none" aria-hidden>
+          <div className="flex items-center overflow-x-auto thin-scroll fade-end gap-1 p-2 rounded-lg bg-surface-main border border-subtle shadow-e2 max-w-full pointer-events-none" aria-hidden>
             {ALL_TOOLS.map((t) => {
               const active = t === ACTIVE_TOOL;
               return (

@@ -80,6 +80,7 @@
   --color-warning-muted: var(--warning-muted);
   --color-warning-strong: var(--warning-strong);
   --color-home-gold: var(--home-gold);
+  --color-brand-gold: var(--brand-gold);
   --color-home-marker: var(--home-marker);
   --color-home-note-green: var(--home-note-green);
   --color-home-note-orange: var(--home-note-orange);
@@ -207,6 +208,7 @@ html[lang="ar"] [style*="font-weight:600"] { font-weight: 500 !important; }
   --home-note-orange: #f59e0b; /* demo annotation note */
   --home-note-blue: #3b82f6;   /* demo annotation note */
   --home-gold: #C9A24B;        /* hero-gradient gold (page.tsx) */
+  --brand-gold: #AD854A;       /* the logo's bookmark ribbon (public/logo.png) */
   --home-marker: #ef4444;      /* demo marker red */
 
   /* Neutrals 950 → 50 */
@@ -1269,8 +1271,12 @@ textarea,
 /* Button labels read as words, not a tight logotype. */
 .btn, .btn * { letter-spacing: 0 !important; }
 
-/* Phone: the wird card stops growing past what its content needs and sits centred. */
+/* Phone: the card row takes a set height (shrinking on short screens), so the dots
+   above and the status row below stay next to the card instead of at the edges. */
 @media (max-width: 1023.98px) {
-  .wird-slide > div { display: flex; flex-direction: column; justify-content: center; }
-  .wird-card { max-height: 34rem; }
+  .wird-row { flex: 0 1 40rem; }
 }
+
+/* A strip that scrolls past its edge: fade the trailing edge so it reads as "more this way". */
+.fade-end { mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent); }
+[dir='rtl'] .fade-end { mask-image: linear-gradient(to left, black calc(100% - 1.5rem), transparent); }

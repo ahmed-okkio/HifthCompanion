@@ -41,7 +41,7 @@ test('an offline note write on share shows the offline error and is not applied 
 
   await context.setOffline(true);
   await box.fill('offline note');
-  await page.getByRole('button', { name: 'Add Note' }).click();
+  await page.getByRole('button', { name: 'Add note' }).click();
   await expect(page.getByText("You're offline. This change was not saved.")).toBeVisible();
   await expect(page.getByText('No notes yet.')).toBeVisible(); // rolled back
   await expect(box).toHaveValue('offline note'); // draft given back

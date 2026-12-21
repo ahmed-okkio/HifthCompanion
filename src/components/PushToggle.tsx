@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/I18nProvider';
+import { Icon } from '@/components/tracker/ui';
+import { AMBER } from '@/components/wird/WirdCard';
 import { deleteSubscription } from '@/lib/push/subscriptions';
 import { iosNotInstalled, PUSH_CHANGED, pushSupported, subscribeToPush } from '@/lib/push/client';
 
@@ -98,9 +100,12 @@ export default function PushToggle() {
 
   if (!enabled && Notification.permission === 'denied') {
     return (
-      <div className="flex flex-col gap-1 pb-3 mb-1 border-b border-subtle">
+      <div className="flex flex-col gap-2 pb-3 mb-1 border-b border-subtle">
         <span className="text-sm font-medium text-primary">{t('push.label')}</span>
-        <span className="text-small text-secondary">{t('push.blockedHelp')}</span>
+        <span role="status" className={`px-3 py-2 rounded-sm text-caption font-medium flex items-start gap-2 ${AMBER}`}>
+          <Icon name="alert" size={16} />
+          <span>{t('push.blockedHelp')}</span>
+        </span>
       </div>
     );
   }

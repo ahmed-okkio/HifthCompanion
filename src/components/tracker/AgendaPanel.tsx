@@ -120,7 +120,7 @@ export default function AgendaPanel({
 
       <div className="flex flex-col gap-2">
         <SectionTitle>{t('agenda.title')}</SectionTitle>
-        <p className="text-xs text-muted">{t('agenda.studentVisible')}</p>
+        <p className="text-xs text-muted max-lg:hidden">{t('agenda.studentVisible')}</p>
 
         {open.length === 0 && !allEmpty && <EmptyState>{t('agenda.empty')}</EmptyState>}
         {open.map((item) => (
@@ -201,7 +201,7 @@ function WaitingBlock({
       )}
 
       {w.exam && (
-        <WaitingRow icon="cap" warn={examDays <= 0} onClick={onNavigate && (() => onNavigate('exams'))}>
+        <WaitingRow icon="cap" warn={examDays <= 0} onClick={onNavigate && (() => onNavigate('homework'))}>
           {examDays < 0 ? t('waiting.examOverdue')
             : examDays === 0 ? t('waiting.examToday')
             : t('waiting.exam', { n: fmtNum(examDays) })}

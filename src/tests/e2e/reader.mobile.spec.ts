@@ -274,10 +274,11 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     const barBox = await mobileBar.boundingBox();
     expect(barBox).not.toBeNull();
     if (barBox && viewport) {
-      // Bar is a floating pill lifted ~12px off the bottom (+ safe-area) — still pinned near the
-      // viewport bottom, not scrolled away with the content.
+      // Bar floats just above the tab bar — pinned there, not scrolled away with the content.
+      const tabTop = (await page.getByRole('navigation', { name: 'Main navigation' }).last().boundingBox())!.y;
       const barBottom = barBox.y + barBox.height;
-      expect(barBottom, 'annotation bar must stay near viewport bottom').toBeGreaterThanOrEqual(viewport.height - 40);
+      expect(barBottom, 'annotation bar must sit just above the tab bar').toBeGreaterThanOrEqual(tabTop - 24);
+      expect(barBottom).toBeLessThanOrEqual(tabTop);
     }
   });
 
@@ -373,11 +374,12 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
     await expect(page.getByRole('button', { name: 'Create share link' })).toBeHidden();
     // Sets are off (SETS_ENABLED): no set button, no picker.
-    await expect(page.getByTestId('notes-card-button')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('mobile-annotation-bar')).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId('sets-card-button')).toHaveCount(0);
     await expect(page.locator('#set-picker-top')).toHaveCount(0);
 
-    // Notes collapse to a button; its sheet slides in.
+    // Notes sit in the tool picker; their sheet slides in.
+    await page.getByRole('button', { name: 'Tools' }).click();
     const notesBtn = page.getByTestId('notes-card-button');
     await expect(notesBtn).toHaveText('Notes');
     await expect(page.getByTestId('notes-card-sheet')).not.toBeInViewport();
@@ -386,6 +388,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await page.keyboard.press('Escape');
 
     // Share sheet opens and its link flow works.
+    // Nothing drawn: More would hold only Share, so the toolbar shows Share directly.
     await page.getByTestId('share-card-button').click();
     await page.getByRole('button', { name: 'Create share link' }).click();
     await expect(page.getByLabel('Share URL')).toHaveValue(/\/share\/.+\/1\?set=/);

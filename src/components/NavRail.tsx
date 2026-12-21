@@ -30,6 +30,9 @@ import { LAST_CIRCLE_KEY, LAST_READER_PAGE_KEY } from '@/lib/tracker/lastCircle'
 
 // RAIL_ITEMS.label stays English (module-level, no hook access) — both NavRail
 // and MobileNavDrawer look the id up in LABEL_KEYS (exported) to localize it.
+/** Phone names (tab bar, drawer) where the rail's are too long. */
+export const SHORT_LABELS = { surahs: 'nav.short.mushaf', shared: 'nav.short.shared' } as const;
+
 export const LABEL_KEYS: Record<string, 'nav.wird' | 'nav.myMushaf' | 'nav.circles' | 'nav.sets' | 'nav.sharedMushafs'> = {
   wird: 'nav.wird',
   surahs: 'nav.myMushaf',

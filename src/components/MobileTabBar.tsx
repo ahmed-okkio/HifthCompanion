@@ -2,17 +2,14 @@
 
 /**
  * MobileTabBar — the four main places, one thumb-tap away below `lg` (where NavRail is
- * hidden). Same items and targets as the rail; the reader has its own chrome and uses
- * MobileNavDrawer instead.
+ * hidden). Same items and targets as the rail, on every signed-in screen including the reader.
  */
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from '@/lib/i18n/usePathname';
 import { useI18n } from './I18nProvider';
-import { LABEL_KEYS, RAIL_ITEMS, isRailItemActive, useRailHref } from './NavRail';
-
-const SHORT_LABELS = { surahs: 'nav.short.mushaf', shared: 'nav.short.shared' } as const;
+import { LABEL_KEYS, SHORT_LABELS, RAIL_ITEMS, isRailItemActive, useRailHref } from './NavRail';
 
 export default function MobileTabBar() {
   const { t } = useI18n();
@@ -30,7 +27,7 @@ export default function MobileTabBar() {
       <div aria-hidden className="lg:hidden flex-none h-(--tab-bar-h)" />
       <nav
         aria-label={t('nav.mainNavigation')}
-        className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-(--tab-bar-h) pb-[calc(0px+env(safe-area-inset-bottom,0px))] bg-surface-main border-t border-subtle shadow-float"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-(--tab-bar-h) pb-[calc(0px+env(safe-area-inset-bottom,0px))] bg-surface-main border-t border-subtle"
       >
         <ul role="list" className="m-0 p-0 list-none flex h-full">
           {RAIL_ITEMS.map((item) => {

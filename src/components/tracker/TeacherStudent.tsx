@@ -1,5 +1,6 @@
 'use client';
 
+import { RowMenu } from '@/components/wird/ManageList';
 import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, logAndReview, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
 import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '@/hooks/useNow';
@@ -18,7 +19,7 @@ import { SubAssignForm, CoveredBy, AttributionProvider, Attribution } from './su
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import NotesThread from './NotesThread';
 import {
-  homeworkStatus, doneLogCount, aggregateStatus, focusExamId, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
+  homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
 } from '@/lib/homework';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
@@ -148,19 +149,22 @@ export default function TeacherStudent({
         name={displayName(member)} circleName={circle.name} defaultSetId={defaultSetId}
         memorized={memorized} attendance={attendance} openHomework={openHomework}
         markedPages={markedPages} markedDesktopOnly wirdSummary={wirdSummary}
+        menu={member.status === 'active' && (
+          <RowMenu label={t('annot.moreActions')}>
+            <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={handleDeactivate}>{t('tracker.deactivate')}</button>
+          </RowMenu>
+        )}
       />
 
       {/* Right column — the feed: tabs + panels, unchanged */}
       <div className="flex flex-col gap-4 lg:gap-5 min-w-0">
         <TabBar
           tabs={[
-            { key: 'agenda', label: t('agenda.title') },
+            { key: 'agenda', label: t('agenda.tab') },
             { key: 'sessions', label: t('sessions.tabSessions') },
             { key: 'homework', label: t('homework.title') },
-            { key: 'exams', label: t('exam.title') },
             { key: 'notes', label: t('notes.title') },
-            ...(isMobile ? [{ key: 'annotations', label: t('reader.marked') }] : []),
-            { key: 'settings', label: t('common.settings') },
+            ...(isMobile ? [] : [{ key: 'settings', label: t('common.settings') }]),
           ]}
           active={tab}
           onSelect={setTab}
@@ -203,9 +207,9 @@ export default function TeacherStudent({
             defaultDeadline={nextSessionDate(sessionsState.rule, sessionsState.sessions) ?? ''}
           />
         )}
-        {tab === 'exams' && <ExamsPanel membershipId={member.id} initial={initialExams} locale={locale} setId={defaultSetId} />}
+        {tab === 'homework' && <ExamsPanel membershipId={member.id} initial={initialExams} locale={locale} setId={defaultSetId} />}
         {tab === 'notes' && <NotesThread membershipId={member.id} initial={initialNotes} />}
-        {isMobile && tab === 'annotations' && (
+        {isMobile && tab === 'notes' && (
           <div className="card flex flex-col gap-2 pt-4 px-0 pb-2">
             <div className="px-4"><SectionTitle>{t('reader.marked')}</SectionTitle></div>
             <div className="overflow-y-auto thin-scroll max-h-100">
@@ -254,8 +258,10 @@ export default function TeacherStudent({
  * detail view and the student's own self-service view (same three cards).
  */
 export function StudentProfileCard({
-  name, circleName, defaultSetId, memorized, attendance, openHomework, markedPages, markedDesktopOnly, wirdSummary, children,
+  name, circleName, defaultSetId, memorized, attendance, openHomework, markedPages, markedDesktopOnly, wirdSummary, menu, children,
 }: {
+  /** Phone header ⋯ menu (teacher: Deactivate). */
+  menu?: ReactNode;
   name: string;
   circleName: string;
   defaultSetId: string | null;
@@ -284,7 +290,7 @@ export function StudentProfileCard({
     const since = wirdSummary?.days_since_last;
     const stats: [label: string, value: string][] = [];
     if (memorized) {
-      stats.push([t('analytics.juz'), `${fmtNum(memorized.juz)} / ${fmtNum(TOTAL_JUZ)}`]);
+      stats.push([t('analytics.juz'), t('analytics.ofTotal', { n: fmtNum(memorized.juz), total: fmtNum(TOTAL_JUZ) })]);
       if (!wirdSummary) stats.push([t('analytics.surahs'), fmtNum(memorized.surahs)]);
     }
     stats.push([t('stats.attendance'), att.marked === 0 ? '–' : `${fmtNum(Math.round(att.rate * 100))}${t('analytics.percent')}`]);
@@ -299,6 +305,7 @@ export function StudentProfileCard({
             <span className="text-xs text-secondary truncate"><bdi>{circleName}</bdi></span>
           </div>
           <MushafButton setId={defaultSetId} />
+          {menu}
         </div>
         <dl className="m-0 flex border-t border-subtle">
           {stats.map(([label, value], i) => (
@@ -441,13 +448,14 @@ export function MushafButton({ setId }: { setId: string | null }) {
     );
   }
   return (
-    <a href={`/share/${setId}`} className="btn btn-outline btn-sm">
+    <a href={`/share/${setId}`} title={t('tracker.mushaf')} className="btn btn-outline btn-sm max-lg:btn-icon">
       {/* Open-book glyph reused from NavRail's IconSurahs (M1). */}
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
         <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
       </svg>
-      {t('tracker.mushaf')}
+      {/* Phone: the book icon alone, so the name keeps its room beside the ⋯. */}
+      <span className="max-lg:sr-only">{t('tracker.mushaf')}</span>
     </a>
   );
 }
@@ -1375,7 +1383,8 @@ export function SurahPicker({
 }) {
   const { t, fmtNum } = useI18n();
   const [mode, setMode] = useState<'surah' | 'juz'>('surah');
-  const [isRange, setIsRange] = useState(false);
+  // shortcut: range UI removed (several portions instead); drop the isRange branches when next touched.
+  const isRange = false;
   const [juz, setJuz] = useState(1);
   const [juzEnd, setJuzEnd] = useState(2);
   const [surah, setSurah] = useState(1);
@@ -1445,7 +1454,7 @@ export function SurahPicker({
           { key: 'juz', label: t('homework.modeJuz'), icon: <Icon name="list" size={16} /> },
         ]}
         value={mode}
-        onChange={(k) => { setMode(k as 'surah' | 'juz'); setIsRange(false); }}
+        onChange={(k) => setMode(k as 'surah' | 'juz')}
       />
 
       <div className="flex flex-col gap-3">
@@ -1500,10 +1509,6 @@ export function SurahPicker({
             </label>
           </>))}
         </div>
-        <label className="flex items-center gap-2.5 min-h-11 lg:min-h-0 text-small text-secondary cursor-pointer">
-          <input type="checkbox" checked={isRange} onChange={(e) => setIsRange(e.target.checked)} className="size-5 accent-accent" />
-          {t(mode === 'juz' ? 'homework.severalJuz' : 'homework.several')}
-        </label>
         <button type="button" onClick={addEntry} className="btn btn-dashed w-full gap-2 font-semibold text-green-600">
           <Icon name="plus" size={18} />
           {addLabel}
@@ -1606,8 +1611,6 @@ function ExamsPanel({
     }
   }
 
-  // Cards are collapsed by default; the exam actually being worked on opens.
-  const latestOpenId = focusExamId(items, today());
 
   // The list is ordered by date, so a moved exam has to re-sort (newest first).
   function handleReschedule(id: string, newDate: string) {
@@ -1617,7 +1620,7 @@ function ExamsPanel({
   return (
     <div className="flex flex-col gap-2">
       {!scheduling && (
-        <button onClick={() => setScheduling(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
+        <button onClick={() => setScheduling(true)} className="btn btn-outline btn-lg self-center max-lg:w-full">
           {t('exam.schedule')}
         </button>
       )}
@@ -1634,7 +1637,7 @@ function ExamsPanel({
         }>
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-secondary">{t('exam.date')}</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input min-h-11" />
+            <DateField value={date} onChange={setDate} />
           </label>
           <ExamCoveragePicker onChange={setEntries} locale={locale} />
         </FormSheet>
@@ -1644,7 +1647,7 @@ function ExamsPanel({
       {items.length === 0 && <EmptyState>{t('exam.noExams')}</EmptyState>}
       {items.map((exam) => (
         <ExamCard key={exam.id} exam={exam} locale={locale} setId={setId} onGrade={handleGrade} onDelete={handleDelete}
-                  onReschedule={handleReschedule} defaultOpen={exam.id === latestOpenId} />
+                  onReschedule={handleReschedule} />
       ))}
     </div>
   );
@@ -1663,7 +1666,8 @@ function ExamCoveragePicker({
 }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<'surah' | 'juz'>('surah');
-  const [isRange, setIsRange] = useState(false);
+  // shortcut: range UI removed (several portions instead); drop the isRange branches when next touched.
+  const isRange = false;
   const [juz, setJuz] = useState(1);
   const [juzEnd, setJuzEnd] = useState(1);
   const [surah, setSurah] = useState(1);
@@ -1713,13 +1717,9 @@ function ExamCoveragePicker({
               { key: 'juz', label: t('homework.modeJuz'), icon: <Icon name="list" size={16} /> },
             ]}
             value={mode}
-            onChange={(k) => { setMode(k as 'surah' | 'juz'); setIsRange(false); }}
+            onChange={(k) => setMode(k as 'surah' | 'juz')}
           />
         </div>
-        <label className="flex items-center gap-2.5 min-h-11 lg:min-h-0 text-small text-secondary cursor-pointer">
-          <input type="checkbox" checked={isRange} onChange={(e) => setIsRange(e.target.checked)} className="size-5 accent-accent" />
-          {t(mode === 'juz' ? 'homework.severalJuz' : 'homework.several')}
-        </label>
       </div>
 
       <div className="flex flex-wrap gap-3 items-end max-lg:grid max-lg:grid-cols-2">
@@ -1872,10 +1872,7 @@ export function ExamCard({
             // reveal button, no modal. Changing it moves the exam.
             <label className="flex items-center gap-2 text-xs text-muted">
               {t('exam.date')}
-              <input
-                type="date" value={exam.scheduled_date} className="input input-sm min-h-8 max-w-48"
-                onChange={(e) => { if (e.target.value) onReschedule(exam.id, e.target.value); }}
-              />
+              <span className="max-w-48 flex-1"><DateField value={exam.scheduled_date} onChange={(v) => { if (v) onReschedule(exam.id, v); }} /></span>
             </label>
           )}
           <div className="flex flex-wrap gap-2">
@@ -1972,7 +1969,7 @@ export function GradeableLog({
         // Locked/graded — mirrors the student-side treatment (G4).
         <div className="flex flex-col gap-0.5 mt-1">
           <div className="text-xs text-accent">
-            {t('grade.reviewed')}{l.teacher_status && <> · <GradeMark label={l.teacher_status} statuses={statuses} /></>}
+            {l.teacher_status ? <GradeMark label={l.teacher_status} statuses={statuses} /> : t('grade.reviewed')}
             {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
           </div>
           {/* E4/E5: who graded — teacher vs "· sub". */}

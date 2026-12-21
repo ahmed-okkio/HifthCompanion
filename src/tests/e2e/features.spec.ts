@@ -290,7 +290,7 @@ test.describe('Notes Panel', () => {
 
     // Add a note
     await page.fill('textarea[placeholder="Write a note…"]', 'Test note content');
-    await page.click('button:has-text("Add Note")');
+    await page.click('button:has-text("Add note")');
 
     // Note appears in list
     await expect(page.locator('text=Test note content')).toBeVisible();
@@ -302,7 +302,7 @@ test.describe('Notes Panel', () => {
     await setupAuthenticatedReader(page, setName);
 
     await page.fill('textarea[placeholder="Write a note…"]', 'Note to delete');
-    await page.click('button:has-text("Add Note")');
+    await page.click('button:has-text("Add note")');
     await expect(page.locator('text=Note to delete')).toBeVisible();
 
     // Hover over the note to reveal delete button

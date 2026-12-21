@@ -201,6 +201,7 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
           <div className="text-small text-secondary">{rateText}</div>
         </div>
         <RowMenu label={`${t('common.moreActions')}: ${row.name}`}>
+          <button type="button" role="menuitem" className="menu-item" disabled={added !== null} onClick={() => setAdding(true)}>{t('wird.addDay')}</button>
           <button type="button" role="menuitem" className="menu-item" onClick={onEdit}>{t('wird.editAction')}</button>
           <button type="button" role="menuitem" className="menu-item menu-item-danger" disabled={busy} onClick={onDelete}>
             {t('wird.deleteAction')}
@@ -209,7 +210,7 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
       </div>
 
       <div className="mt-3">
-        <WirdHeatmap weeks={5} doneDates={added ? [...row.doneDates, added.date] : row.doneDates} />
+        <WirdHeatmap weeks={5} grid={open} doneDates={added ? [...row.doneDates, added.date] : row.doneDates} />
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
@@ -220,9 +221,6 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
           className="btn btn-ghost btn-sm -ms-3 gap-2"
         >
           <Chevron open={open} />{t('wird.history')}
-        </button>
-        <button type="button" className="btn btn-outline btn-sm gap-1.5" disabled={added !== null} onClick={() => setAdding(true)}>
-          <Icon name="plus" size={16} />{t('wird.addDay')}
         </button>
       </div>
 

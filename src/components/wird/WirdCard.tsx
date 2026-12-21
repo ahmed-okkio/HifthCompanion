@@ -135,13 +135,14 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
         {/* Header: name + scope */}
         <div className="flex-none">
           <div className="wird-fit-name font-bold truncate max-w-full">{card.name}</div>
-          <div className="mt-1 text-small font-medium text-muted truncate max-w-full">
+          <div className="mt-1 text-small font-medium text-muted truncate max-w-full max-lg:hidden">
             {scopeText}
           </div>
+          {/* Phone: the week sits with the name, so the card reads header · portion · button. */}
+          <div className="mt-4"><Week edit={card.edit} doneNow={done} /></div>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col justify-evenly">
-        <Week edit={card.edit} doneNow={done} />
+        <div className="flex-1 min-h-0 flex flex-col justify-evenly max-lg:justify-center">
         {card.doneToday ? (
           /* I2: completed state. No next-portion task shown. */
           <div className="min-h-0 flex flex-col items-center justify-center gap-4">
@@ -174,7 +175,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
             <span className="block mt-1 text-small max-lg:text-body font-semibold text-secondary truncate max-w-full">
               {t('wird.readTo', { ref: view.closing })}
             </span>
-            <span className="block mt-1 text-caption font-medium text-muted truncate max-w-full">
+            <span className="block mt-1 text-caption font-medium text-muted truncate max-w-full max-lg:hidden">
               {view.portionSinglePage
                 ? t('wird.pageRangeOne', { range: view.portionRange })
                 : t('wird.pageRange', { range: view.portionRange })}
@@ -190,14 +191,15 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
         </div>
 
         {/* Footer: progress + pages-to-go, then the disc in the thumb zone (H7/I8). */}
-        <div className="wird-fit-footer flex-none flex flex-col">
+        <div className="wird-fit-footer flex-none flex flex-col max-lg:mt-4">
+          {/* Pass progress is Manage's job on a phone: the card keeps to today's portion. */}
           {!card.doneToday && (
-            <>
+            <div className="contents max-lg:hidden">
               <Progress pct={view.pct} label={t('wird.progressLabel')} />
               <span className="text-small font-bold text-secondary text-center">
                 {view.pagesToGo === 1 ? t('wird.pagesToGoOne') : t('wird.pagesToGo', { n: view.pagesToGo })}
               </span>
-            </>
+            </div>
           )}
 
           {logError && (
@@ -282,36 +284,21 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
 
 /** The last seven days, read or not: a phone has room for it between the name and the portion. */
 function Week({ edit, doneNow }: { edit: WirdCardData['edit']; doneNow: boolean }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(edit.today, i - 6));
   const read = (d: string) => edit.loggedDates.includes(d) || (doneNow && d === edit.today);
   return (
     <div className="wird-week lg:hidden flex flex-col gap-1.5">
-      <span className="flex items-center gap-1.5 text-caption font-semibold text-secondary">
-        {days.every(read) && <Star />}
-        {t('wird.lastWeek', { n: days.filter(read).length })}
-      </span>
-      <ol className="m-0 p-0 list-none grid grid-cols-7 gap-1.5">
+      <ol aria-label={t('wird.lastWeek', { n: days.filter(read).length })} className="m-0 p-0 list-none grid grid-cols-7 gap-1.5">
         {days.map((d) => (
           <li key={d} className="flex flex-col items-center gap-1">
             <span aria-hidden className={`flex items-center justify-center w-full max-w-8 aspect-square rounded-full ${read(d) ? 'bg-green-600 text-accent-contrast' : 'bg-neutral-100 text-muted'}${d === edit.today && read(d) ? ' ring-2 ring-home-gold ring-offset-2' : ''}`}>
               {read(d) && <Icon name="check" size={14} />}
             </span>
-            <span className={`text-micro ${d === edit.today ? 'font-bold text-primary' : 'text-muted'}`}>
-              {new Date(`${d}T12:00:00Z`).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en', { weekday: 'narrow', timeZone: 'UTC' })}
-            </span>
+            {d === edit.today && <span className="text-micro font-bold text-primary">{t('wird.entryToday')}</span>}
           </li>
         ))}
       </ol>
     </div>
-  );
-}
-
-/** The logo's gold star: a full week read. */
-function Star() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden className="text-home-gold">
-      <path fill="currentColor" d="M12 2l2.4 5.6L20 6l-1.6 5.6L22 14l-5.6 1.2L16 21l-4-3.6L8 21l-.4-5.8L2 14l3.6-2.4L4 6l5.6 1.6Z" />
-    </svg>
   );
 }

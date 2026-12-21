@@ -906,7 +906,7 @@ function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teach
       <div className="text-xs mt-0.5 text-muted">{pageRange(t, l.page_start, l.page_end)}{l.student_status && <> · <bdi>{l.student_status}</bdi></>}</div>
       {l.reviewed_at ? (
         <div className="text-xs mt-1 text-green-600">
-          {t('grade.reviewed')}{l.teacher_status && <> · <GradeMark label={l.teacher_status} statuses={teacherStatuses} /></>}
+          {l.teacher_status ? <GradeMark label={l.teacher_status} statuses={teacherStatuses} /> : t('grade.reviewed')}
           {l.teacher_comment && <div dir="auto" className="mt-1 text-small text-secondary">{l.teacher_comment}</div>}
         </div>
       ) : null}

@@ -1,24 +1,34 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+
+const OPEN = 'mobile-sheet:open';
+/** Sheets mounted on this page: the reader toolbar offers only the ones that exist. */
+export const mountedSheets = new Set<string>();
+export const openSheet = (testid: string) => window.dispatchEvent(new CustomEvent(OPEN, { detail: testid }));
+const CHANGED = 'mobile-sheet:changed';
+const onSheetsChanged = (cb: () => void) => { window.addEventListener(CHANGED, cb); return () => window.removeEventListener(CHANGED, cb); };
+/** Re-renders when a sheet mounts or unmounts (the toolbar may render before the sheet does). */
+export const useHasSheet = (testid: string) => useSyncExternalStore(onSheetsChanged, () => mountedSheets.has(testid), () => false);
 
 /**
- * Mobile: a compact trigger button (portaled into ReaderShell's #mobile-panel-buttons row)
- * that opens `children` in a bottom sheet. Desktop (lg): the sheet box is `display:contents`,
- * so `children` render inline as before. Children mount once either way, keeping their state.
+ * Mobile: `children` in a bottom sheet, opened with openSheet(testid) from the reader
+ * toolbar. Desktop (lg): the sheet box is `display:contents`, so `children` render inline
+ * as before. Children mount once either way, keeping their state.
  */
-export default function MobileSheet({ testid, icon, label, children }: {
+export default function MobileSheet({ testid, children }: {
   testid: string;
-  icon: ReactNode;
-  label: string;
+  icon?: ReactNode;
+  label?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the slot is ReaderShell's DOM node; it only exists after commit
-    setSlot(document.getElementById('mobile-panel-buttons'));
-  }, []);
+    mountedSheets.add(testid);
+    window.dispatchEvent(new Event(CHANGED));
+    const onOpen = (e: Event) => { if ((e as CustomEvent<string>).detail === testid) setOpen(true); };
+    window.addEventListener(OPEN, onOpen);
+    return () => { mountedSheets.delete(testid); window.removeEventListener(OPEN, onOpen); window.dispatchEvent(new Event(CHANGED)); };
+  }, [testid]);
 
   useEffect(() => {
     if (!open) return;
@@ -29,19 +39,6 @@ export default function MobileSheet({ testid, icon, label, children }: {
 
   return (
     <>
-      {slot && createPortal(
-        <button
-          type="button"
-          data-testid={`${testid}-button`}
-          aria-expanded={open}
-          onClick={() => setOpen(true)}
-          className="btn btn-outline btn-sm min-w-0"
-        >
-          <span aria-hidden className="shrink-0 text-green-600">{icon}</span>
-          <span className="truncate">{label}</span>
-        </button>,
-        slot,
-      )}
       {open && (
         <div onClick={() => setOpen(false)} aria-hidden className="lg:hidden fixed inset-0 z-(--z-sticky) bg-overlay" />
       )}

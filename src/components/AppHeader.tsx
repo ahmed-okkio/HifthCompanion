@@ -27,7 +27,7 @@ function screenOf(path: string): { title: MessageKey; back?: string } | null {
   if (path.startsWith('/wird/manage')) return { title: 'wird.manageTitle', back: '/wird' };
   if (path.startsWith('/wird')) return { title: 'nav.wird' };
   if (path.startsWith('/tracker')) return { title: 'nav.circles' };
-  if (path.startsWith('/settings')) return { title: 'common.settings' };
+  if (path.startsWith('/settings')) return { title: 'common.settings', back: '/wird' };
   if (path.startsWith('/sets')) return { title: 'nav.sets' };
   if (path.startsWith('/shared')) return { title: 'nav.sharedMushafs' };
   return null;

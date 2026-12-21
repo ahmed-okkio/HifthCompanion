@@ -65,7 +65,7 @@ describe('NotesPanel', () => {
 
     render(<NotesPanel {...defaultProps} />);
     fireEvent.change(screen.getByPlaceholderText(/Write a note/), { target: { value: 'New note' } });
-    fireEvent.click(screen.getByText('Add Note'));
+    fireEvent.click(screen.getByText('Add note'));
 
     await waitFor(() => {
       expect(notesService.createNote).toHaveBeenCalledWith('set-1', 1, 'New note', undefined, undefined, undefined);
@@ -75,7 +75,7 @@ describe('NotesPanel', () => {
 
   it('does not create note with empty body', () => {
     render(<NotesPanel {...defaultProps} />);
-    fireEvent.click(screen.getByText('Add Note'));
+    fireEvent.click(screen.getByText('Add note'));
     expect(notesService.createNote).not.toHaveBeenCalled();
   });
 

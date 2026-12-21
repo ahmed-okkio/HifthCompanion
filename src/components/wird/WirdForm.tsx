@@ -230,7 +230,7 @@ export default function WirdForm({
               <span data-testid="start-page-content" className="text-sm font-semibold text-primary">
                 {pageContent}
               </span>
-              <span className="text-xs text-muted">{t('wird.startFromHint')}</span>
+              <span className="text-xs text-muted max-lg:hidden">{t('wird.startFromHint')}</span>
             </div>
           )}
 
@@ -268,12 +268,12 @@ export default function WirdForm({
                 </select>
               </label>
             </div>
-            <p className="text-sm font-semibold text-primary">{dailyLabel}</p>
+            {periodDays > 1 && <p className="text-sm font-semibold text-primary">{dailyLabel}</p>}
           </div>
 
           {/* Projected finish + slow-rate consequence (K1/K9) */}
           {projectionLabel && (
-            <p className="text-sm text-secondary leading-normal max-lg:hidden">
+            <p className="text-sm text-secondary leading-normal">
               {projectionLabel}
             </p>
           )}
@@ -290,7 +290,6 @@ export default function WirdForm({
         </div>
         {/* Outside the scrolling fields, so saving never needs a scroll. */}
         <div className="flex-none flex flex-wrap items-center justify-end gap-2 px-6 max-lg:px-4 py-4 max-lg:pt-3 border-t border-subtle pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-          {projectionLabel && <p className="lg:hidden basis-full m-0 text-small text-secondary">{projectionLabel}</p>}
           <button type="button" onClick={onClose} className="btn btn-ghost btn-lg max-lg:hidden">
             {t('wird.cancel')}
           </button>

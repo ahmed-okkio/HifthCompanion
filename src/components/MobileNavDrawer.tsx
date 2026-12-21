@@ -10,7 +10,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from '@/lib/i18n/usePathname';
-import { RAIL_ITEMS, LABEL_KEYS, isRailItemActive, useRailHref, type RailItemDef } from './NavRail';
+import { RAIL_ITEMS, LABEL_KEYS, SHORT_LABELS, isRailItemActive, useRailHref, type RailItemDef } from './NavRail';
 import { useI18n } from './I18nProvider';
 
 interface Props {
@@ -81,7 +81,7 @@ export default function MobileNavDrawer({ open, onOpenChange }: Props) {
               <Row
                 item={item}
                 href={hrefFor(item)}
-                label={LABEL_KEYS[item.id] ? t(LABEL_KEYS[item.id]) : item.label}
+                label={LABEL_KEYS[item.id] ? t(SHORT_LABELS[item.id as keyof typeof SHORT_LABELS] ?? LABEL_KEYS[item.id]) : item.label}
                 active={isRailItemActive(item, pathname)}
                 onNavigate={() => onOpenChange(false)}
                 comingSoon={t('nav.comingSoon', { label: LABEL_KEYS[item.id] ? t(LABEL_KEYS[item.id]) : item.label })}

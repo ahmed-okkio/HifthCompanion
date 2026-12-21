@@ -1,5 +1,6 @@
 'use client';
 
+import { RowMenu } from '@/components/wird/ManageList';
 import { rotateInviteCode, deleteCircle, inviteByEmail, setMembershipStatus, materializeSession, setSessionCanceled, rescheduleSession, assignSubstitutes, removeSubstitution } from '@/lib/tracker/actions';
 import { useState, useMemo } from 'react';
 import { RowActions } from './ui';
@@ -344,15 +345,24 @@ export default function TeacherCircle({
 
         {/* Main column */}
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
+          <div className="flex items-start gap-2">
+          <div className="flex-1 min-w-0">
           <TabBar
             tabs={[
               { key: 'roster', label: t('tracker.roster') },
               { key: 'manage', label: t('subs.manageTitle') },
-              { key: 'settings', label: t('common.settings') },
+              ...(isMobile ? [] : [{ key: 'settings', label: t('common.settings') }]),
             ]}
             active={tab}
             onSelect={(k) => { if (k !== 'manage') exitSelectMode(); setTab(k); }}
           />
+          </div>
+          {isMobile && (
+            <div className="mt-2"><RowMenu label={t('annot.moreActions')}>
+              <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={handleDelete}>{t('tracker.deleteCircle')}</button>
+            </RowMenu></div>
+          )}
+          </div>
 
           {/* Roster + agenda share the main tab (sessions stay inline, not their own tab) */}
           {tab === 'roster' && (<>

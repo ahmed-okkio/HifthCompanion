@@ -108,7 +108,7 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
           <span className="truncate">{t('wird.justDone', { name: last.card.name })}</span>
           <button type="button" onClick={undo} className="btn btn-ghost px-3 text-green-600 font-bold shrink-0">{t('wird.undo')}</button>
         </>)
-        : cards.length > 1 && <span>{t('wird.doneCount', { n: cards.length - outstanding.length, total: cards.length })}</span>}
+        : cards.length > 1 && <span>{outstanding.length === cards.length ? t('wird.toGo', { n: cards.length }) : t('wird.doneCount', { n: cards.length - outstanding.length, total: cards.length })}</span>}
     </div>
   );
   // A pen-edited Done moves the next portion; show that before the refresh lands.
@@ -123,7 +123,7 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
       <StatePanel title={t('wird.allDoneTitle')} hint={t('wird.allDoneHint')} enter status={status} onNew={openNew}>
         {/* nextRef is where the NEXT portion begins, resolved server-side before
             Done is tapped, so it's right immediately — no wait on the refresh. */}
-        <ul className="list-none m-0 p-0 flex flex-col gap-2 w-full">
+        <ul className="list-none m-0 p-0 flex flex-col gap-2 w-full max-lg:hidden">
           {cards.map((c) => (
             <li key={c.id} className="text-small font-semibold text-secondary text-center">
               {/* The reference never breaks across lines: split the sentence around it. */}
@@ -282,7 +282,7 @@ function Strip({
 
   return (
     <main
-      className="fit-screen w-full flex-1 min-h-0 flex flex-col overflow-hidden"
+      className="fit-screen w-full flex-1 min-h-0 flex flex-col max-lg:justify-center overflow-hidden"
       tabIndex={0}
       onKeyDown={onKeyDown}
       aria-roledescription="carousel"
@@ -311,7 +311,7 @@ function Strip({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 flex items-stretch justify-center gap-4 px-4 pb-4 max-lg:pb-2">
+      <div className="wird-row flex-1 min-h-0 flex items-stretch justify-center gap-4 px-4 pb-4 max-lg:pb-2">
         <ArrowButton dir="prev" label={t('wird.prevCard')} disabled={active === 0} onClick={() => goTo(active - 1)} />
 
         <div

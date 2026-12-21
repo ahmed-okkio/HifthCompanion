@@ -12,7 +12,7 @@ import Brand from './Brand';
 import SurahNavPanel from './SurahNavPanel';
 import MobileSurahDrawer from './MobileSurahDrawer';
 import { BookmarkSync } from './Bookmark';
-import MobileNavDrawer from './MobileNavDrawer';
+import MobileTabBar from './MobileTabBar';
 import NotifyBanner from './NotifyBanner';
 import ReaderTaskBanner from './ReaderTaskBanner';
 import { useGoToPage } from '@/hooks/useGoToPage';
@@ -267,7 +267,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const navRef = useRef<HTMLDivElement>(null);
   const [navHeight, setNavHeight] = useState(FALLBACK_NAV_HEIGHT);
   const [surahOpen, setSurahOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     const wrap = navRef.current;
@@ -289,13 +288,12 @@ export default function ReaderShell({ children, user, sets, account = null, lock
 
   return (
     <div
-      className="lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden bg-surface-app"
+      className="app-shell lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden bg-surface-app"
     >
       <div ref={navRef} className="lg:flex-shrink-0">
         <ReaderNav
           currentPage={pageNum}
           onOpenSurah={() => setSurahOpen(true)}
-          onOpenNav={() => setNavOpen(true)}
           account={account}
           sharePageBasePath={sharePageBasePath}
           isSpread={!!spread}
@@ -375,7 +373,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
                   subtree is position:fixed and a transformed ancestor (e.g. animate-fade-in,
                   which keeps a computed matrix via animation-fill-mode: both) would make it the
                   containing block, pinning the fixed bar to <main> instead of the viewport. */}
-              <main className="w-full flex-grow px-4 pt-6 pb-2 sm:px-6 sm:pt-8 lg:flex lg:flex-col lg:justify-center lg:min-h-0 lg:overflow-hidden lg:px-3 lg:py-0">
+              <main className="w-full flex-grow px-4 pt-0 pb-2 sm:px-6 sm:pt-8 lg:flex lg:flex-col lg:justify-center lg:min-h-0 lg:overflow-hidden lg:px-3 lg:py-0">
                 <div data-canvas-centered className="mx-auto flex w-full max-w-330 flex-col gap-6 items-stretch lg:h-full lg:min-h-0 lg:justify-center">
 
                   <div className="flex min-w-0 flex-col gap-4">
@@ -434,8 +432,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
                   Lives here, not above the mushaf, so the page never shrinks for it. */}
               <ReaderTaskBanner />
               {banner}
-              {/* Mobile: Sets/Share collapse to buttons here (MobileSheet portals them in). */}
-              <div id="mobile-panel-buttons" className="lg:hidden flex gap-2 mb-4 empty:hidden *:flex-1 [&>[data-testid=sets-card-button]]:order-first [&>[data-testid=share-card-button]]:order-last" />
               <div id="sets-card-portal" className="lg:mb-4 lg:empty:mb-0" />
               {children}
             </div>
@@ -444,7 +440,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       </div>
       <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
       <BookmarkSync />
-      <MobileNavDrawer open={navOpen} onOpenChange={setNavOpen} />
+      <MobileTabBar />
     </div>
   );
 }

@@ -349,6 +349,7 @@ test.describe('Wird daily screen', () => {
 
     // Before: grid rendered, nothing done.
     await page.goto('/wird/manage');
+    await page.getByRole('button', { name: 'Logged days' }).click(); // the grid lives under Logged days
     await expect(todayCell).toHaveCount(1);
     await expect(page.locator('[data-done]')).toHaveCount(0);
 
@@ -359,6 +360,7 @@ test.describe('Wird daily screen', () => {
 
     // After: exactly today's cell is filled, read back from the server.
     await page.goto('/wird/manage');
+    await page.getByRole('button', { name: 'Logged days' }).click(); // the grid lives under Logged days
     await expect(todayCell).toHaveAttribute('data-done', 'true');
     await expect(page.locator('[data-done]')).toHaveCount(1);
   });
@@ -371,7 +373,7 @@ test.describe('Wird daily screen', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/wird');
       await streamSettled(page);
-      await expect(page.getByText('10 pages to go')).toBeVisible();
+      await expect(page.getByText('Short screen wird')).toBeVisible();
       // No page scroll: the document is exactly the viewport tall.
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
       // Both controls fully on screen, not clipped below the fold.
@@ -385,7 +387,7 @@ test.describe('Wird daily screen', () => {
     await page.goto('/wird');
     await streamSettled(page);
     await page.addStyleTag({ content: '.min-h-dvh { min-height: calc(100dvh + 46px); }' });
-    await expect(page.getByText('10 pages to go')).toBeVisible();
+    await expect(page.getByText('Short screen wird')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
     await expect(page.getByRole('button', { name: 'Manage' })).toBeInViewport({ ratio: 1 });
 
@@ -604,19 +606,20 @@ test.describe('Wird pen editor', () => {
 
     await page.goto('/wird/manage');
     await streamSettled(page);
-    await page.getByRole('button', { name: 'Log a past day' }).click();
+    await page.getByRole('button', { name: /^More actions/ }).first().click(); // in the row's ⋯ menu
+    await page.getByRole('menuitem', { name: 'Log a past day' }).click();
     const sheet = page.getByTestId('portion-sheet');
     await expect(sheet.getByRole('heading', { name: 'Log a past day' })).toBeVisible();
     const written = page.waitForResponse((r) => isAction(r.request()), { timeout: 20000 });
     await sheet.getByRole('button', { name: 'Save pages 2', exact: true }).click();
     await expect(sheet).toHaveCount(0);
+    await page.getByRole('button', { name: 'Logged days' }).click(); // the grid lives under Logged days
     await expect(page.locator(`[title="${day(1)}"]`)).toHaveAttribute('data-done', 'true');
     await written;
 
     await page.goto('/wird');
     await streamSettled(page);
     await expect(page.getByText(/^Waiting/)).toHaveCount(0);
-    await expect(page.getByText('8 pages to go')).toBeVisible();
   });
 
   test('past the pass end: the read spills into the next pass', async ({ page }) => {

@@ -13,7 +13,7 @@ const DAY_MS = 86_400_000;
 const localISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export default function WirdHeatmap({ doneDates, weeks = 16 }: { doneDates: string[]; weeks?: number }) {
+export default function WirdHeatmap({ doneDates, weeks = 16, grid = true }: { doneDates: string[]; weeks?: number; grid?: boolean }) {
   const { locale, t } = useI18n();
   const done = new Set(doneDates);
 
@@ -25,10 +25,9 @@ export default function WirdHeatmap({ doneDates, weeks = 16 }: { doneDates: stri
   const thisMonday = new Date(today.getTime() - dow * DAY_MS);
   const start = new Date(thisMonday.getTime() - (weeks - 1) * 7 * DAY_MS);
 
-  // Narrow weekday letters from Intl (locale-aware); label alternate rows only.
+  // Narrow weekday letters from Intl (locale-aware), one per row.
   const nf = new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en', { weekday: 'narrow' });
-  const dayLabel = (row: number) =>
-    row % 2 === 0 ? nf.format(new Date(thisMonday.getTime() + row * DAY_MS)) : '';
+  const dayLabel = (row: number) => nf.format(new Date(thisMonday.getTime() + row * DAY_MS));
 
   // Row-major fill: [label, cell×weeks] per day-row.
   const items: React.ReactNode[] = [];
@@ -66,18 +65,20 @@ export default function WirdHeatmap({ doneDates, weeks = 16 }: { doneDates: stri
     <div aria-label={t('wird.history')}>
       <div className="flex items-center justify-between gap-3 mb-2 text-caption text-secondary">
         <span>{t('wird.read7', { n: recent })}</span>
-        <span aria-hidden className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-xs bg-green-600" />{t('wird.heatRead')}
-        </span>
+        {grid && (
+          <span aria-hidden className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-xs bg-green-600" />{t('wird.heatRead')}
+          </span>
+        )}
       </div>
-      <div
+      {grid && <div
         aria-hidden
         className="grid gap-1 items-stretch"
         // eslint-disable-next-line shadcn/no-inline-styles -- column count from weeks prop
         style={{ gridTemplateColumns: `14px repeat(${weeks}, 1fr)`, gridAutoRows: "1.25rem" }}
       >
         {items}
-      </div>
+      </div>}
     </div>
   );
 }

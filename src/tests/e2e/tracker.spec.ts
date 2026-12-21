@@ -165,10 +165,10 @@ test.describe('Progression Tracker (Two-actor)', () => {
     });
     expect(underline).toEqual({ hitsTab: true, width: '2px' });
 
-    // Phone width: the tab rail overflows, so the clipped end shows a chevron that
+    // Smallest phone width: the tab rail overflows, so the clipped end shows a chevron that
     // scrolls the off-screen tabs (Members) into view.
     const desktopSize = student.viewportSize()!;
-    await student.setViewportSize({ width: 390, height: 844 });
+    await student.setViewportSize({ width: 320, height: 640 });
     const members = student.getByRole('tab', { name: 'Members' });
     await expect(members).not.toBeInViewport({ ratio: 1 });
     // Each tap pages ~70% of the rail; at the end the chevron goes away.
@@ -197,16 +197,16 @@ test.describe('Progression Tracker (Two-actor)', () => {
     // 5) Open self-submission (F1): student logs with a fixed type, no prescription.
     await student.getByRole('button', { name: 'Log today' }).click();
     // The picker defaults to all of Al-Faatiha; Add it as the log's one entry.
-    await student.getByRole('button', { name: 'Add', exact: true }).click();
+    await student.getByRole('button', { name: 'Add another portion' }).click();
     await student.getByRole('button', { name: 'Submit' }).click();
-    // The new log row reads "Memorization · p1–1" (the bare word also appears in the
-    // type <option>, so match the row's page-range suffix to disambiguate).
-    await expect(student.getByText(/Memorization\s*·\s*p/).first()).toBeVisible();
+    // The new log row reads "Memorization · Al-Faatiha" (the bare word also appears in the
+    // type <option>, so match the row's surah suffix to disambiguate).
+    await expect(student.getByText(/Memorization\s*·\s*Al-Faatiha/).first()).toBeVisible();
 
     // 6) Teacher grades it with the two-way check / cross (no worded labels).
     await teacher.reload();
     await teacher.getByRole('tab', { name: 'Homework' }).click();
-    await teacher.getByRole('button', { name: /Memorization\s*·\s*p/ }).first().click();
+    await teacher.getByRole('button', { name: /Memorization\s*·\s*Al-Faatiha/ }).first().click();
     await teacher.getByRole('button', { name: 'Pass' }).click();
     await teacher.getByRole('button', { name: 'Mark reviewed' }).click();
     await expect(teacher.getByRole('img', { name: 'Pass' })).toBeVisible();

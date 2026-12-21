@@ -3,17 +3,15 @@
 /**
  * MobileNavDrawer — left slide-in exposing the same items as the desktop
  * NavRail, for viewports below `lg` where the rail is hidden. Mirrors the
- * overlay/panel/open-state pattern of MobileSurahDrawer. Used by both
- * ReaderShell and AppShell so every page has the cross-app nav on mobile.
+ * overlay/panel/open-state pattern of MobileSurahDrawer. Reader only: the other
+ * pages have MobileTabBar.
  */
 
 import { useEffect } from 'react';
-import { useClientValue } from '@/hooks/useClientValue';
 import Link from 'next/link';
 import { usePathname } from '@/lib/i18n/usePathname';
-import { RAIL_ITEMS, LABEL_KEYS, isRailItemActive, type RailItemDef } from './NavRail';
+import { RAIL_ITEMS, LABEL_KEYS, isRailItemActive, useRailHref, type RailItemDef } from './NavRail';
 import { useI18n } from './I18nProvider';
-import { LAST_CIRCLE_KEY, LAST_READER_PAGE_KEY } from '@/lib/tracker/lastCircle';
 
 interface Props {
   open: boolean;
@@ -36,15 +34,7 @@ export default function MobileNavDrawer({ open, onOpenChange }: Props) {
 
   const items = RAIL_ITEMS;
 
-  // Circles → last-viewed circle, My Mushaf → last-viewed page (one hop). See NavRail.
-  // Re-read every render, so each open / pathname change sees the latest value.
-  const lastCircle = useClientValue(() => localStorage.getItem(LAST_CIRCLE_KEY), null);
-  const lastReaderPage = useClientValue(() => localStorage.getItem(LAST_READER_PAGE_KEY), null);
-  const hrefFor = (item: RailItemDef) => {
-    if (item.id === 'circles' && lastCircle) return `/tracker/${lastCircle}`;
-    if (item.id === 'surahs' && lastReaderPage) return `/reader/${lastReaderPage}`;
-    return item.href;
-  };
+  const hrefFor = useRailHref();
 
   return (
     <>
@@ -59,7 +49,7 @@ export default function MobileNavDrawer({ open, onOpenChange }: Props) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Navigation"
+        aria-label={t('nav.mainNavigation')}
         className="lg:hidden flex flex-col fixed inset-y-0 start-0 z-50 w-[78vw] max-w-80 bg-surface-main shadow-e3 transition-transform duration-300 ease-sheet will-change-transform"
         // eslint-disable-next-line shadcn/no-inline-styles -- open-state + locale-dependent transform
         style={{ transform: open ? 'translateX(0)' : hiddenTransform }}
@@ -107,7 +97,7 @@ export default function MobileNavDrawer({ open, onOpenChange }: Props) {
 function Row({ item, href, label, active, onNavigate, comingSoon }: { item: RailItemDef; href?: string; label: string; active: boolean; onNavigate: () => void; comingSoon: string }) {
   const isInert = !item.href;
 
-  const cls = `flex w-full min-h-12 items-center gap-3 rounded-md border-none px-3 text-left text-body no-underline ${
+  const cls = `flex w-full min-h-12 items-center gap-3 rounded-md border-none px-3 text-start text-body no-underline ${
     active ? 'bg-accent-muted text-green-600 font-bold' : `bg-transparent font-medium ${isInert ? 'text-neutral-400' : 'text-primary'}`
   } ${isInert ? 'cursor-default' : 'cursor-pointer'}`;
 

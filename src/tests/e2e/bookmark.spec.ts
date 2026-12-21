@@ -25,6 +25,9 @@ test('a bookmark set on one device shows on another, which jumps to it', async (
   const phone = await browser.newContext({ storageState: 'playwright/.auth/user.json', viewport: { width: 393, height: 851 } });
   const id = await asNewUser(laptop);
   await phone.addCookies([{ name: 'sb-auth-token', value: JSON.stringify({ sub: id }), domain: 'localhost', path: '/' }]);
+  // The Google-hosted Arabic font fails CORS preflight under the suite-wide x-e2e-test header.
+  for (const c of [laptop, phone]) await c.route('https://fonts.gstatic.com/**', (r) =>
+    r.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } }));
   const a = await laptop.newPage();
   const b = await phone.newPage();
   guardConsole(a);

@@ -15,7 +15,7 @@
 import { useState } from 'react';
 import { useI18n } from '@/components/I18nProvider';
 import { SegmentedControl, NumberStepper } from '@/components/ui';
-import { SurahCombobox } from '@/components/tracker/ui';
+import { SurahCombobox, Icon } from '@/components/tracker/ui';
 import { juzPageBounds, getSurahName, TOTAL_JUZ, TOTAL_SURAHS, TOTAL_PAGES } from '@/lib/quran';
 import type { WirdScopeSource } from '@/types';
 
@@ -107,10 +107,19 @@ export function ScopePicker({
       <span className="text-xs font-semibold text-secondary">
         {t('wird.formScope')}
       </span>
-      <SegmentedControl options={presets} value={preset} onChange={pickPreset} />
+      <div className="hidden lg:block"><SegmentedControl options={presets} value={preset} onChange={pickPreset} /></div>
+      {/* Four labels don't fit one phone row, so they sit two by two. */}
+      <div className="lg:hidden grid grid-cols-2 gap-2">
+        {presets.map((p) => (
+          <button key={p.key} type="button" aria-pressed={preset === p.key} disabled={p.key === 'memorized' && !canUseMemorized}
+                  onClick={() => pickPreset(p.key)} className={`btn btn-lg px-2 ${preset === p.key ? 'btn-primary' : 'btn-outline'}`}>
+            {p.label}
+          </button>
+        ))}
+      </div>
 
       {preset === 'juz' && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 max-lg:grid max-lg:grid-cols-2">
           <NumberStepper
             label={t('wird.juzFrom')}
             value={juzFrom}
@@ -141,7 +150,7 @@ export function ScopePicker({
                     aria-label={t('wird.removeSurah', { name: getSurahName(s, locale) })}
                     onClick={() => fillSurahs(surahs.filter((x) => x !== s))}
                   >
-                    ×
+                    <Icon name="x" size={16} />
                   </button>
                 </li>
               ))}
@@ -164,7 +173,7 @@ export function ScopePicker({
       )}
 
       {preset !== 'memorized' && preset !== 'surahs' && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2 max-lg:grid max-lg:grid-cols-2">
           <NumberStepper
             label={t('wird.pageStart')}
             value={value.page_start}

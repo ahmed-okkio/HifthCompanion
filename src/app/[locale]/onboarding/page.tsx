@@ -22,18 +22,18 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-start justify-center px-4 py-10 overflow-x-hidden bg-surface-app">
+    <div className="min-h-screen flex items-start justify-center px-4 py-6 lg:py-10 overflow-x-hidden bg-surface-app">
       <div className="w-full max-w-xl animate-fade-in-scale">
         {/* Brand */}
         <AuthBrand />
-        <div className="text-center mb-8">
+        <div className="text-center mb-5 lg:mb-8">
           <h1 className="text-xl font-bold text-primary">
             {t('onboarding.title')}
           </h1>
         </div>
 
         {/* Editor */}
-        <div className="card p-6 sm:p-8">
+        <div className="card p-4 sm:p-8">
           <MemorizationEditor initialRanges={[]} saveLabel={t('onboarding.done')} onSave={onSave} />
         </div>
       </div>

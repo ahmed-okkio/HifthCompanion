@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { CoveringSession } from '@/lib/services/substitution';
+import { fmtDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import { useI18n } from '@/components/I18nProvider';
 import { SectionTitle, Avatar, Chevron } from './ui';
 
@@ -18,7 +19,7 @@ export default function CoveringSection({ rows }: { rows: CoveringSession[] }) {
   const { t, locale } = useI18n();
   if (rows.length === 0) return null;
   const chip = (iso: string) =>
-    new Date(iso).toLocaleString(locale, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    `${fmtWeekday(iso, locale, 'short')} ${fmtDay(iso, locale)} · ${fmtTime(iso, locale)}`;
 
   // One card per student; the RPC is already ordered by scheduled_at, so each
   // group's instants stay soonest-first.

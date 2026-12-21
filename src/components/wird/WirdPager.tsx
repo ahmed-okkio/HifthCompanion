@@ -25,7 +25,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import { Sk } from '@/components/Skeleton';
+import { undoWirdToday } from '@/lib/services/wird';
 import WirdCard from './WirdCard';
+import type { MessageKey } from '@/lib/i18n/dictionaries';
 import type { PortionEdit } from './PortionSheet';
 import WirdForm from './WirdForm';
 import ReminderSheet, { reminderSheetStart, type ReminderSheetStart } from './ReminderSheet';
@@ -77,7 +79,38 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
   // Cards completed this session leave the strip optimistically and never return
   // (a refresh would otherwise re-render them as done-today and snap them back).
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
-  const outstanding = cards.filter((c) => !c.doneToday && !doneIds.has(c.id));
+  // The card as it was when Done was tapped. Shown while it slides away (a fast refetch would
+  // drop it mid-animation) and again if the Done is taken back, until the refetch carries that.
+  const [held, setHeld] = useState<Record<string, WirdCardData>>({});
+  const hold = (card: WirdCardData) => setHeld((m) => ({ ...m, [card.id]: card }));
+  const [last, setLast] = useState<{ card: WirdCardData; saved: Promise<unknown> } | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
+  const outstanding = cards
+    .map((c) => (c.doneToday && held[c.id]) || c)
+    .filter((c) => !c.doneToday && !doneIds.has(c.id));
+  function undo() {
+    if (!last) return;
+    const { card, saved } = last;
+    setLast(null);
+    setError(null);
+    hold(card);
+    setDoneIds((s) => new Set([...s].filter((id) => id !== card.id)));
+    // After the Done itself has landed, or there is nothing to delete yet.
+    saved.catch(() => {}).then(() => undoWirdToday(card.id)).catch(() => {
+      setDoneIds((s) => new Set(s).add(card.id));
+      setError('wird.undoFailedToday');
+    }).finally(() => qc.invalidateQueries({ queryKey: qk.wird }));
+  }
+  const status = (
+    <div role="status" className="flex items-center gap-1 min-w-0 flex-1 text-small text-secondary">
+      {error ? <span role="alert" className="text-danger">{t(error)}</span>
+        : last ? (<>
+          <span className="truncate">{t('wird.justDone', { name: last.card.name })}</span>
+          <button type="button" onClick={undo} className="btn btn-ghost px-3 text-green-600 font-bold shrink-0">{t('wird.undo')}</button>
+        </>)
+        : cards.length > 1 && <span>{t('wird.doneCount', { n: cards.length - outstanding.length, total: cards.length })}</span>}
+    </div>
+  );
   // A pen-edited Done moves the next portion; show that before the refresh lands.
   const [nextRefs, setNextRefs] = useState<Record<string, string>>({});
 
@@ -87,13 +120,15 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
   } else if (outstanding.length === 0) {
     // J7: arrives from the inline-end, the direction a next card would come from.
     content = (
-      <StatePanel title={t('wird.allDoneTitle')} hint={t('wird.allDoneHint')} enter showOptions onNew={openNew}>
+      <StatePanel title={t('wird.allDoneTitle')} hint={t('wird.allDoneHint')} enter status={status} onNew={openNew}>
         {/* nextRef is where the NEXT portion begins, resolved server-side before
             Done is tapped, so it's right immediately — no wait on the refresh. */}
         <ul className="list-none m-0 p-0 flex flex-col gap-2 w-full">
           {cards.map((c) => (
             <li key={c.id} className="text-small font-semibold text-secondary text-center">
-              {t('wird.nextBegins', { name: c.name, ref: nextRefs[c.id] ?? c.nextRef })}
+              {/* The reference never breaks across lines: split the sentence around it. */}
+              {t('wird.nextBegins', { name: c.name, ref: '\u0000' }).split('\u0000').flatMap((part, i) =>
+                i ? [<span key="r" className="whitespace-nowrap">{nextRefs[c.id] ?? c.nextRef}</span>, part] : [part])}
             </li>
           ))}
         </ul>
@@ -105,7 +140,17 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
         cards={outstanding}
         t={t}
         onNew={openNew}
-        onDoneCard={(id, nextRef) => {
+        status={status}
+        onDoneStart={hold}
+        onDoneCard={(id, nextRef, saved) => {
+          const card = outstanding.find((c) => c.id === id);
+          if (card) setLast({ card, saved });
+          setError(null);
+          saved.catch(() => { // the card has left, so its own error line can't say it
+            setLast(null);
+            setDoneIds((s) => new Set([...s].filter((x) => x !== id)));
+            setError('wird.completeFailed');
+          });
           setDoneIds((s) => new Set(s).add(id));
           if (nextRef) setNextRefs((m) => ({ ...m, [id]: nextRef }));
         }}
@@ -146,13 +191,18 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
 function Strip({
   cards,
   t,
+  status,
   onNew,
+  onDoneStart,
   onDoneCard,
 }: {
   cards: WirdCardData[];
   t: ReturnType<typeof useI18n>['t'];
+  /** Undo for the last Done, or how many are done today. */
+  status: React.ReactNode;
   onNew: () => void;
-  onDoneCard: (id: string, nextRef?: string) => void;
+  onDoneStart: (card: WirdCardData) => void;
+  onDoneCard: (id: string, nextRef: string | undefined, saved: Promise<unknown>) => void;
 }) {
   const qc = useQueryClient();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -163,25 +213,31 @@ function Strip({
   // the duration is READ FROM CSS, never a hardcoded constant (J6).
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The exit still travelling: a second Done before it lands finishes it now, never drops it.
+  const pendingExit = useRef<(() => void) | null>(null);
 
   // J10: never leave a timer running past unmount / a re-render.
   useEffect(() => () => { if (exitTimer.current) clearTimeout(exitTimer.current); }, []);
 
-  const onExit = useCallback((id: string, nextRef?: string) => {
+  const onExit = useCallback((id: string, nextRef: string | undefined, saved: Promise<unknown>) => {
     setLeavingId(id);
     const raw = getComputedStyle(document.documentElement)
       .getPropertyValue('--duration-exit').trim(); // e.g. "320ms" or "0.32s"
     const ms = raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
     if (exitTimer.current) clearTimeout(exitTimer.current);
-    exitTimer.current = setTimeout(() => {
+    pendingExit.current?.();
+    const finish = () => {
+      pendingExit.current = null;
       // Card is gone for good (removed from the pager's outstanding set); the
       // next card snaps in, or the all-done panel takes over (I3/J7). Refresh in
       // the background to sync the advanced position — it can't snap the card
       // back because the pager filters it out.
-      onDoneCard(id, nextRef);
+      onDoneCard(id, nextRef, saved);
       setLeavingId(null);
       void qc.invalidateQueries({ queryKey: qk.wird });
-    }, (Number.isFinite(ms) ? ms : 320) + 20); // small buffer past travel end
+    };
+    pendingExit.current = finish;
+    exitTimer.current = setTimeout(finish, (Number.isFinite(ms) ? ms : 320) + 20); // small buffer past travel end
   }, [qc, onDoneCard]);
 
   // H5: track the most-visible card. IntersectionObserver only — no scroll,
@@ -233,7 +289,7 @@ function Strip({
       aria-label={t('wird.pageTitle')}
     >
       {/* Index: dots (≤5) or a count (≥6), one line at any number (H5). */}
-      <div className="flex-none flex items-center justify-center gap-1.5 min-h-10 pt-3">
+      <div className="flex-none flex items-center justify-center gap-1.5 min-h-10 max-lg:min-h-7 pt-3 max-lg:pt-2">
         {useCount ? (
           <span className="text-small font-bold text-secondary whitespace-nowrap">
             {t('wird.cardCount', { current: active + 1, total: cards.length })}
@@ -255,7 +311,7 @@ function Strip({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 flex items-stretch justify-center gap-4 px-4 pb-4">
+      <div className="flex-1 min-h-0 flex items-stretch justify-center gap-4 px-4 pb-4 max-lg:pb-2">
         <ArrowButton dir="prev" label={t('wird.prevCard')} disabled={active === 0} onClick={() => goTo(active - 1)} />
 
         <div
@@ -274,7 +330,7 @@ function Strip({
               {/* height: 100% so the card sizes to the strip, not its content
                   (content-sized cards grow the page into a scroll). */}
               <div className="w-full h-full">
-                <WirdCard card={c} onExit={onExit} />
+                <WirdCard card={c} onStart={onDoneStart} onExit={onExit} />
               </div>
             </div>
           ))}
@@ -286,7 +342,8 @@ function Strip({
       {/* Bottom bar: the options menu (New / Manage) sits in the thumb zone,
           not at the top corner. The card floats above it (H10 — the card face
           still holds only the Done disc). */}
-      <div className="flex-none flex justify-end items-center min-h-12 px-4 pb-3">
+      <div className="flex-none flex justify-between items-center gap-3 min-h-12 px-4 pb-3 max-lg:pb-2">
+        {status}
         <OptionsMenu t={t} openUp onNew={onNew} />
       </div>
     </main>
@@ -334,12 +391,17 @@ function ArrowButton({ dir, label, disabled, onClick }: { dir: 'prev' | 'next'; 
   );
 }
 
-function StatePanel({ title, hint, children, enter, showCreate, showOptions, onNew }: { title: string; hint: string; children?: React.ReactNode; enter?: boolean; showCreate?: boolean; showOptions?: boolean; onNew: () => void }) {
+function StatePanel({ title, hint, children, enter, showCreate, status, onNew }: { title: string; hint: string; children?: React.ReactNode; enter?: boolean; showCreate?: boolean; status?: React.ReactNode; onNew: () => void }) {
   const { t } = useI18n();
   return (
     <main className="fit-screen w-full flex-1 min-h-0 flex flex-col overflow-hidden">
       <div className="flex-1 min-h-0 flex items-center justify-center p-4">
-      <div className={`w-full max-w-130 flex flex-col items-center gap-3 text-center border border-dashed border-default rounded-xl py-8 px-6${enter ? ' wird-alldone-enter' : ''}`}>
+      <div className={`w-full max-w-130 flex flex-col items-center gap-3 text-center card shadow-e2 rounded-xl py-8 px-6${enter ? ' wird-alldone-enter' : ''}`}>
+        {/* The eight-point star of mushaf margins: filled once the day is complete. */}
+        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden className={status ? 'text-green-600' : 'text-strong'}>
+          <path className={status ? 'fill-accent-muted' : undefined} d="M28 4l7 7h10v10l7 7-7 7v10H35l-7 7-7-7H11V35l-7-7 7-7V11h10z" />
+          {status ? <path strokeWidth={3} strokeLinecap="round" d="M19 28.5l6.5 6.5L38 22.5" /> : <circle cx="28" cy="28" r="8" />}
+        </svg>
         <h1 className="m-0 text-heading-m font-semibold">{title}</h1>
         <p className="m-0 text-small text-muted leading-normal">{hint}</p>
         {children}
@@ -347,20 +409,16 @@ function StatePanel({ title, hint, children, enter, showCreate, showOptions, onN
           <button
             type="button"
             onClick={onNew}
-            aria-label={t('wird.newWird')}
-            title={t('wird.newWird')}
-            className="border-none cursor-pointer mt-2 size-16 rounded-full bg-accent text-accent-contrast shadow-e2 flex items-center justify-center"
+            className="btn btn-primary btn-tall w-full mt-2"
           >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
+            {t('wird.newWird')}
           </button>
         )}
       </div>
       </div>
-      {showOptions && (
-        <div className="flex-none flex justify-end items-center min-h-12 px-4 pb-3">
+      {status && (
+        <div className="flex-none flex justify-between items-center gap-3 min-h-12 px-4 pb-3">
+          {status}
           <OptionsMenu t={t} openUp onNew={onNew} />
         </div>
       )}
@@ -394,13 +452,13 @@ function OptionsMenu({ t, openUp, onNew }: { t: ReturnType<typeof useI18n>['t'];
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t('wird.options')}
-        className="btn btn-ghost btn-icon"
+        className="btn btn-ghost px-3 gap-2 shrink-0"
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
+        {t('wird.options')}
       </button>
       {open && (
         <div

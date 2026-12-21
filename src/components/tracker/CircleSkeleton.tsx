@@ -9,20 +9,19 @@ import { Sk } from '@/components/Skeleton';
  */
 export default function CircleSkeleton() {
   return (
-    <main className="px-4 py-6 w-full overflow-y-auto h-full">
-      <div className="max-w-384 mx-auto w-full grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)_300px] items-start">
+    <main className="px-4 pt-3 pb-6 lg:py-6 w-full lg:overflow-y-auto lg:h-full">
+      <div className="max-w-384 mx-auto w-full grid gap-3 lg:gap-5 lg:grid-cols-[280px_minmax(0,1fr)_300px] items-start">
         {/* Left: profile card + panel */}
         <div className="flex flex-col gap-3">
-          <div className="card flex flex-col items-center gap-3 p-4">
-            <Sk w={64} h={64} r={32} />
+          <div className="card flex lg:flex-col items-center gap-3 p-4">
+            <Sk w={44} h={44} r={32} />
             <Sk w={140} h={20} />
-            <Sk w={100} h={14} />
           </div>
-          <Sk h={48} r={12} />
+          <div className="hidden lg:block"><Sk h={48} r={12} /></div>
         </div>
 
         {/* Middle: tab bar + card grid */}
-        <div className="flex flex-col gap-6 min-w-0">
+        <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
           <div className="flex gap-2">
             <Sk w={110} h={38} r={10} />
             <Sk w={110} h={38} r={10} />

@@ -23,8 +23,9 @@ import { EmptyState } from './ui';
 // Tracker screens (PRD 0016 M6). Each route is a static shell; data is read in the browser
 // through TanStack Query (RLS is the boundary). Dynamic ids come from the visible URL after
 // hydration: /tracker/<id> is served by the static /tracker/circle route (src/lib/shellRewrites.json).
+// Below lg the page scrolls, not <main>, so the tab bar can stick to the top of the screen.
 
-const COLUMN = 'px-4 py-6 animate-fade-in w-full overflow-y-auto h-full';
+const COLUMN = 'px-4 pt-3 pb-6 lg:py-6 animate-fade-in w-full lg:overflow-y-auto lg:h-full';
 
 /** Visible path segments once hydrated; null while the shell hydrates (its own path is the static one). */
 function useSegments() {
@@ -78,7 +79,7 @@ function CircleView({ circleId }: { circleId: string }) {
       <MarkCircleReady />
       <div className="max-w-shell mx-auto w-full relative">
         {d.kind === 'teacher' ? (
-          <TeacherCircle circle={d.circle} teacher={d.teacher} initialStudents={d.students} nextSlots={d.nextSlots} />
+          <TeacherCircle circle={d.circle} teacher={d.teacher} initialStudents={d.students} nextSlots={d.nextSlots} toReview={d.toReview} />
         ) : (
           <StudentCircle
             circle={d.circle}

@@ -8,6 +8,7 @@
 // is absent rather than rendered-and-403'd (D1-D5). RLS is still the real gate.
 import { materializeSession, setSessionAttendance } from '@/lib/tracker/actions';
 import { useMemo, useState } from 'react';
+import { fmtDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import { useI18n } from '@/components/I18nProvider';
 import type { AttendanceStatus, Homework, ProgressLog, Session, StatusConfig } from '@/types';
 import { GradeableLog, HomeworkPanel, StudentProfileCard, placeholderRow, upsertByInstant, useHomeworkState } from './TeacherStudent';
@@ -38,7 +39,7 @@ export default function SubStudent({
   initialSessions: Session[];
   logs: ProgressLog[];
 }) {
-  const { t, locale, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   const [tab, setTab] = useState('sessions');
   const [sessions, setSessions] = useSynced(initialSessions);
   const [err, setErr] = useState<string | null>(null);
@@ -82,9 +83,7 @@ export default function SubStudent({
   }
 
   const dateLine = (iso: string) =>
-    fmtNum(new Date(iso).toLocaleString(locale, {
-      weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-    }));
+    `${fmtWeekday(iso, locale)} ${fmtDay(iso, locale)} · ${fmtTime(iso, locale)}`;
 
   return (
     // E5: the away teacher is the only name a sub can resolve (their own and any

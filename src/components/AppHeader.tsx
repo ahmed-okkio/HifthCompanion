@@ -7,55 +7,65 @@
  * "Hifth Companion" wordmark — so the chrome is identical on every route. The
  * reader's bar additionally carries page-navigation controls; this one keeps
  * the brand + an optional breadcrumb on the left and a free-form actions slot
- * on the right.
+ * on the right. Below `lg` it is a compact app bar: the page's title, with a back
+ * arrow on the screens that sit under another one (MobileTabBar does the rest).
  */
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import Brand from './Brand';
 import { useI18n } from './I18nProvider';
-import { useHideOnScrollDown } from '@/hooks/useHideOnScrollDown';
+import { usePathname } from '@/lib/i18n/usePathname';
+import type { MessageKey } from '@/lib/i18n/dictionaries';
 
 export type Crumb = { label: string; href?: string };
+
+/** The app-bar title for a route, and where its back arrow leads. */
+function screenOf(path: string): { title: MessageKey; back?: string } | null {
+  const student = path.match(/^(\/tracker\/[^/]+)\/student\//);
+  if (student) return { title: 'tracker.roleStudent', back: student[1] };
+  if (path.startsWith('/wird/manage')) return { title: 'wird.manageTitle', back: '/wird' };
+  if (path.startsWith('/wird')) return { title: 'nav.wird' };
+  if (path.startsWith('/tracker')) return { title: 'nav.circles' };
+  if (path.startsWith('/settings')) return { title: 'common.settings' };
+  if (path.startsWith('/sets')) return { title: 'nav.sets' };
+  if (path.startsWith('/shared')) return { title: 'nav.sharedMushafs' };
+  return null;
+}
 
 export default function AppHeader({
   breadcrumb,
   right,
-  onOpenNav,
 }: {
   /** Context after the brand: a single label, or a crumb path ("Circles › Test").
    *  Crumbs with an href render as links. */
   breadcrumb?: string | Crumb[];
   /** Right-aligned actions (language switcher, nav links, …). */
   right?: ReactNode;
-  /** When set, renders a mobile-only hamburger that opens the nav drawer. */
-  onOpenNav?: () => void;
 }) {
   const { t } = useI18n();
-  const hidden = useHideOnScrollDown();
+  const screen = screenOf(usePathname());
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b bg-surface-main border-subtle shadow-e1 transition-transform duration-200 lg:!translate-y-0 ${hidden ? '-translate-y-full' : 'translate-y-0'}`}
+      className="relative lg:sticky lg:top-0 z-50 w-full border-b bg-surface-main border-subtle lg:shadow-e1"
     >
       <div
-        className="flex items-center justify-between gap-4 w-full h-18 px-4"
+        className="flex items-center justify-between gap-4 w-full h-14 lg:h-18 px-4"
       >
         <div className="flex items-center gap-3 min-w-0">
-          {onOpenNav && (
-            <button
-              type="button"
-              onClick={onOpenNav}
-              aria-label={t('nav.openNavigation')}
-              className="btn btn-ghost btn-icon shrink-0 -ms-2 lg:hidden"
-            >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <line x1="3" y1="12" x2="21" y2="12" />
-                <line x1="3" y1="18" x2="21" y2="18" />
-              </svg>
-            </button>
+          {screen && (
+            <span className="lg:hidden flex items-center gap-1 min-w-0">
+              {screen.back && (
+                <Link href={screen.back} aria-label={t('common.back')} className="btn btn-ghost btn-icon shrink-0 -ms-3 text-primary">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden>
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </Link>
+              )}
+              <span data-testid="app-bar-title" className="text-heading-m font-bold text-primary truncate">{t(screen.title)}</span>
+            </span>
           )}
-          {/* Brand lives in the mobile drawer instead; header shows it only ≥lg. */}
+          {/* Below lg the page title takes the brand's place. */}
           <span className="hidden lg:flex min-w-0"><Brand /></span>
 
           {breadcrumb && (() => {

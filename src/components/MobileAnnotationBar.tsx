@@ -23,10 +23,11 @@ interface Props {
 
 type Popover = 'tools' | 'colors' | 'more' | null;
 
-const cardCls = 'absolute bottom-[calc(100%+8px)] z-2 rounded-xl border border-subtle bg-glass p-2 shadow-e3 backdrop-blur-lg';
+const cardCls = 'absolute bottom-[calc(100%+8px)] z-2 rounded-xl border border-subtle bg-surface-main p-2 shadow-e3';
 
-const triggerCls = 'flex h-11.5 items-center justify-center rounded-md transition-colors duration-(--duration-fast) ease-out';
-const disabledCls = 'pointer-events-none opacity-40';
+const triggerCls = 'flex h-13 flex-col items-center justify-center gap-0.5 rounded-md transition-colors duration-(--duration-fast) ease-out';
+const disabledCls = 'pointer-events-none opacity-45';
+const labelCls = 'text-micro font-semibold leading-none';
 
 export default function MobileAnnotationBar({
   activeTool, activeColor, canUndo, canRedo, canClear, saving,
@@ -77,10 +78,10 @@ export default function MobileAnnotationBar({
               onClick={() => { onToolClick(t); close(); }}
               title={toolLabel(t)}
               aria-label={toolLabel(t)}
-              className={`flex h-11.5 w-11.5 items-center justify-center rounded-md [&>svg]:h-5 [&>svg]:w-5 ${activeTool === t ? 'bg-accent-muted text-green-600' : 'text-muted'}`}
+              className={`flex h-14 w-15 flex-col items-center justify-center gap-1 rounded-md [&>svg]:h-5 [&>svg]:w-5 ${activeTool === t ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
             >
               {TOOL_ICONS[t]}
-              <span className="sr-only">{toolLabel(t)}</span>
+              <span className={labelCls}>{toolLabel(t)}</span>
             </button>
           ))}
         </div>
@@ -88,17 +89,20 @@ export default function MobileAnnotationBar({
 
       {/* Color palette popover */}
       {open === 'colors' && (
-        <div role="menu" aria-label={t('annot.colors')} className={`${cardCls} left-15.5 flex items-center gap-2`}>
+        <div role="menu" aria-label={t('annot.colors')} className={`${cardCls} inset-x-2 flex items-center justify-around`}>
           {PRESET_COLORS.map(c => (
             <button
               key={c.value}
               onClick={() => { onColorChange(c.value); close(); }}
               title={colorLabel(c.name)}
               aria-label={colorLabel(c.name)}
-              className={`h-8.5 w-8.5 shrink-0 rounded-full border-2 ${activeColor === c.value ? 'border-primary ring-2 ring-surface-app' : 'border-transparent'}`}
-              // eslint-disable-next-line shadcn/no-inline-styles -- preset swatch colour from data
-              style={{ backgroundColor: c.value }}
+              className="flex size-11 shrink-0 items-center justify-center"
             >
+              <span
+                className={`size-8.5 rounded-full border-2 ${activeColor === c.value ? 'border-primary ring-2 ring-surface-app' : 'border-transparent'}`}
+                // eslint-disable-next-line shadcn/no-inline-styles -- preset swatch colour from data
+                style={{ backgroundColor: c.value }}
+              />
               <span className="sr-only">{colorLabel(c.name)}</span>
             </button>
           ))}
@@ -107,7 +111,7 @@ export default function MobileAnnotationBar({
 
       {/* Overflow menu popover */}
       {open === 'more' && (
-        <div role="menu" aria-label={t('annot.moreActions')} className={`${cardCls} right-2 min-w-40`}>
+        <div role="menu" aria-label={t('annot.moreActions')} className={`${cardCls} right-2 min-w-56`}>
           <button
             onClick={() => { onClear(); close(); }}
             disabled={!canClear}
@@ -121,6 +125,7 @@ export default function MobileAnnotationBar({
             </svg>
             <span className="text-body font-semibold">{t('annot.clearPage')}</span>
           </button>
+          {!canClear && <p className="m-0 px-3 pb-2 text-caption text-secondary">{t('reader.nothingToClear')}</p>}
         </div>
       )}
 
@@ -132,7 +137,7 @@ export default function MobileAnnotationBar({
           title={drawing ? t('annot.drawingTapScroll') : t('annot.scrollingTapDraw')}
           aria-label={drawing ? t('annot.drawingModeAria') : t('annot.scrollModeAria')}
           aria-pressed={drawing}
-          className={`${triggerCls} gap-1 px-2.5 text-small font-bold [&>svg]:h-5 [&>svg]:w-5 ${drawing ? 'bg-green-600 text-accent-contrast' : 'bg-transparent text-muted ring-1 ring-inset ring-subtle'}`}
+          className={`${triggerCls} px-3 text-small font-bold [&>svg]:h-5 [&>svg]:w-5 ${drawing ? 'bg-green-600 text-accent-contrast' : 'bg-transparent text-secondary ring-1 ring-inset ring-default'}`}
         >
           {drawing ? (
             // pencil
@@ -148,7 +153,7 @@ export default function MobileAnnotationBar({
               <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
             </svg>
           )}
-          <span>{drawing ? t('annot.draw') : t('annot.move')}</span>
+          <span className={labelCls}>{drawing ? t('annot.draw') : t('annot.move')}</span>
         </button>
 
         {/* Tool selector — shows active tool + chevron */}
@@ -157,13 +162,10 @@ export default function MobileAnnotationBar({
           title={t('annot.tools')}
           aria-label={t('annot.tools')}
           aria-expanded={open === 'tools'}
-          className={`${triggerCls} gap-0.5 px-2 text-green-600 [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-13 px-1 text-green-600 [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           {TOOL_ICONS[activeTool]}
-          <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 8l5 5 5-5" />
-          </svg>
-          <span className="sr-only">{t('annot.tools')}</span>
+          <span className={labelCls}>{toolLabel(activeTool)}</span>
         </button>
 
         {/* Color selector — shows current color dot */}
@@ -172,14 +174,14 @@ export default function MobileAnnotationBar({
           title={t('annot.color')}
           aria-label={t('annot.color')}
           aria-expanded={open === 'colors'}
-          className={`${triggerCls} w-11.5 ${open === 'colors' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-12 px-1 text-secondary ${open === 'colors' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           <span
-            className="h-5.5 w-5.5 rounded-full ring-1 ring-inset ring-default"
+            className="h-5 w-5 rounded-full ring-1 ring-inset ring-default"
             // eslint-disable-next-line shadcn/no-inline-styles -- user-picked colour
             style={{ backgroundColor: activeColor }}
           />
-          <span className="sr-only">{t('annot.color')}</span>
+          <span className={labelCls}>{t('annot.color')}</span>
         </button>
 
         <button
@@ -188,12 +190,12 @@ export default function MobileAnnotationBar({
           suppressHydrationWarning
           title={t('annot.undo')}
           aria-disabled={!canUndo}
-          className={`${triggerCls} w-11.5 text-muted ${!canUndo ? disabledCls : ''}`}
+          className={`${triggerCls} min-w-12 px-1 text-secondary ${!canUndo ? disabledCls : ''}`}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg data-mirror className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
           </svg>
-          <span className="sr-only">{t('annot.undo')}</span>
+          <span className={labelCls}>{t('annot.undo')}</span>
         </button>
 
         <button
@@ -202,12 +204,12 @@ export default function MobileAnnotationBar({
           suppressHydrationWarning
           title={t('annot.redo')}
           aria-disabled={!canRedo}
-          className={`${triggerCls} w-11.5 text-muted ${!canRedo ? disabledCls : ''}`}
+          className={`${triggerCls} min-w-12 px-1 text-secondary ${!canRedo ? disabledCls : ''}`}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg data-mirror className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
           </svg>
-          <span className="sr-only">{t('annot.redo')}</span>
+          <span className={labelCls}>{t('annot.redo')}</span>
         </button>
 
         <button
@@ -215,12 +217,12 @@ export default function MobileAnnotationBar({
           title={t('annot.more')}
           aria-label={t('annot.moreActions')}
           aria-expanded={open === 'more'}
-          className={`${triggerCls} w-11.5 text-muted ${open === 'more' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-12 px-1 text-secondary ${open === 'more' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M5 12h.01M12 12h.01M19 12h.01" />
           </svg>
-          <span className="sr-only">{t('annot.moreActions')}</span>
+          <span className={labelCls}>{t('annot.more')}</span>
         </button>
       </div>
       </div>

@@ -77,11 +77,13 @@ export default function ReaderNav({
               onClick={onOpenSurah}
               title={t('share.openSurahList')}
               aria-haspopup="dialog"
-              aria-label={`${t('share.openSurahList')}: ${surah}, ${juz}`}
+              aria-label={`${t('share.openSurahList')}: ${surah}, ${t('reader.pageNum', { n: currentPage })}, ${juz}`}
               className={styles.surahCapsule}
             >
-              <span className="truncate text-small font-bold text-primary">{surah}</span>
-              <span className="shrink-0 text-caption text-secondary">{juz}</span>
+              <span className="flex flex-col items-start min-w-0 leading-tight">
+                <span className="truncate max-w-full text-small font-bold text-primary">{surah}</span>
+                <span className="text-meta text-secondary whitespace-nowrap">{t('reader.pageNum', { n: currentPage })}{locale === 'ar' ? '، ' : ' · '}{juz}</span>
+              </span>
               <svg width="16" height="16" className="shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M6 9l6 6 6-6" />
               </svg>

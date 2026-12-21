@@ -1,27 +1,25 @@
 'use client';
 
 import { rotateInviteCode, deleteCircle, inviteByEmail, setMembershipStatus, materializeSession, setSessionCanceled, rescheduleSession, assignSubstitutes, removeSubstitution } from '@/lib/tracker/actions';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
+import { RowActions } from './ui';
 import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import QueryFallback from '@/components/QueryFallback';
 import { useClientValue } from '@/hooks/useClientValue';
 import { useNow } from '@/hooks/useNow';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { fmtDay, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import type { Circle, Membership, MemberWithProfile, Session } from '@/types';
 import { displayName } from '@/lib/displayName';
 import { getManageSlots } from '@/lib/tracker/reads';
-import { useSynced, ActionButton, SectionTitle, EmptyState, Avatar, Chevron, DateChip, StatusDot, TabBar, TimeSelect, vt, vtName } from './ui';
+import { useSynced, ActionButton, SectionTitle, EmptyState, Avatar, Icon, Chevron, DateChip, StatusDot, TabBar, TimeSelect, vt, vtName } from './ui';
 import { SubAssignForm, CoveredBy } from './subs';
 import { sessionCue } from '@/lib/agenda';
-
-// Stdlib formatter — time-of-day only; the DateChip carries the date.
-function fmtTime(iso: string, locale: string) {
-  return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-}
 
 interface AgendaItem {
   key: string;
@@ -37,6 +35,7 @@ interface AgendaItem {
   substituteName?: string | null;
 }
 
+/** A session's actions: in the row on desktop, behind a "…" button on a phone so each row stays one line. */
 /**
  * Teacher's circle dashboard (D2/D5). Roster of 1:1 students (pending vs active).
  * Sessions live in the Manage-sessions tab, fetched a week at a time.
@@ -46,11 +45,14 @@ export default function TeacherCircle({
   teacher,
   initialStudents,
   nextSlots,
+  toReview,
 }: {
   circle: Circle;
   teacher?: MemberWithProfile;
   initialStudents: MemberWithProfile[];
   /** 0014 G1: each active student's next instant, computed server-side in one query (G3). */
+  /** Logs waiting for the teacher's review, by membership id. */
+  toReview?: Record<string, number>;
   nextSlots?: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }>;
 }) {
   const { t, locale, fmtNum } = useI18n();
@@ -110,8 +112,7 @@ export default function TeacherCircle({
   const [manageRows, setManageRows] = useSynced<AgendaItem[]>(weekRows);
   const loadingWeek = tab === 'manage' && !manageQ.data;
 
-  const weekLabel = new Date(weekAnchor + manageWeek * 7 * DAY_MS)
-    .toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  const weekLabel = fmtDay(new Date(weekAnchor + manageWeek * 7 * DAY_MS).toISOString(), locale);
   function exitSelectMode() {
     setPickerOpen(false);
     setPendingSub(null);
@@ -219,15 +220,7 @@ export default function TeacherCircle({
       async () => rescheduleSession(await ensureSessionId(item), newIso, movedFrom),
     );
   }
-  // Invite panel lives in the desktop left column; on mobile it moves into Settings.
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023px)');
-    const apply = () => setIsMobile(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
+  const isMobile = useIsMobile();
 
   async function handleRotate() {
     setCode(await rotateInviteCode(circle.id));
@@ -273,9 +266,9 @@ export default function TeacherCircle({
     );
   }
 
-  // Invite panel — rendered in the left column on desktop, inside Settings on mobile.
+  // Invite panel: the left column on desktop, under the roster on a phone.
   const invitePanel = (
-    <div className="card flex flex-col gap-4 p-4">
+    <div className={`card flex flex-col p-4 ${inviteOpen ? 'gap-4' : ''}`}>
       {/* One green CTA for the whole invite component — expands link + email. */}
       <button onClick={() => setInviteOpen((o) => !o)}
               className="btn btn-primary btn-lg flex items-center justify-center gap-2"
@@ -290,7 +283,7 @@ export default function TeacherCircle({
             <span className="text-xs font-semibold uppercase tracking-wider text-muted">
               {t('tracker.inviteLink')}
             </span>
-            <code className="text-xs font-mono break-all text-green-600 bg-accent-muted py-3 px-3 rounded-md border border-dashed border-accent-border">
+            <code dir="ltr" className="text-xs font-mono break-all text-green-600 bg-accent-muted py-3 px-3 rounded-md border border-dashed border-accent-border">
               {inviteLink}
             </code>
             <div className="flex gap-2">
@@ -309,15 +302,18 @@ export default function TeacherCircle({
             </span>
             <input value={email} onChange={(e) => setEmail(e.target.value)} type="email"
                    onKeyDown={(e) => e.key === 'Enter' && handleInvite()}
-                   placeholder={t('tracker.inviteByEmail')} className="input" />
+                   aria-label={t('tracker.inviteByEmail')} placeholder="student@example.com" dir="ltr" className="input" />
             <ActionButton onClick={handleInvite} disabled={!email.trim()} className="btn btn-outline">
-              {t('common.create')}
+              {t('tracker.sendInvite')}
             </ActionButton>
           </div>
         </div>
       </div>
     </div>
   );
+
+  // Students with work to review come first; the rest keep the order they joined in.
+  const roster = [...students].sort((a, b) => Math.sign(toReview?.[b.id] ?? 0) - Math.sign(toReview?.[a.id] ?? 0));
 
   return (
     <div className="flex flex-col gap-6">
@@ -327,27 +323,27 @@ export default function TeacherCircle({
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)_280px] items-start">
+      <div className="grid grid-cols-1 gap-3 lg:gap-5 lg:grid-cols-[280px_minmax(0,1fr)_280px] items-start">
         {/* Left: circle identity + KPIs (mirrors the student profile column) */}
-        <aside className="flex flex-col gap-3 self-start">
-          <div className="card flex flex-col items-center text-center gap-2 p-4">
+        <aside className="hidden lg:flex flex-col gap-3 self-start">
+          <div className="card hidden lg:flex flex-col items-center text-center gap-2 p-4">
             <Avatar seed={circle.name} size={64} />
             <h1 className="font-bold tracking-tight truncate max-w-full text-primary text-heading-m">
               {circle.name}
             </h1>
             {teacher && (
               <span className="text-xs truncate max-w-full text-muted">
-                {t('tracker.roleTeacher')} · {displayName(teacher)}
+                {t('tracker.roleTeacher')}: <bdi>{displayName(teacher)}</bdi>
               </span>
             )}
           </div>
 
-          {/* Invite lives here on desktop; on mobile it moves into the Settings tab. */}
+          {/* On a phone the app bar and switcher already name the circle, and the invite follows the roster. */}
           {!isMobile && invitePanel}
         </aside>
 
         {/* Main column */}
-        <div className="flex flex-col gap-6 min-w-0">
+        <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
           <TabBar
             tabs={[
               { key: 'roster', label: t('tracker.roster') },
@@ -361,24 +357,33 @@ export default function TeacherCircle({
           {/* Roster + agenda share the main tab (sessions stay inline, not their own tab) */}
           {tab === 'roster' && (<>
           <div className="flex flex-col gap-2">
-            <SectionTitle trailing={<span className="badge badge-muted">{fmtNum(students.length)}</span>}>
-              {t('tracker.roster')}
-            </SectionTitle>
+            <div className="hidden lg:block">
+              <SectionTitle trailing={<span className="badge badge-muted">{fmtNum(students.length)}</span>}>
+                {t('tracker.roster')}
+              </SectionTitle>
+            </div>
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {students.map((m) => {
+            <div className="grid gap-2 lg:gap-3 sm:grid-cols-2">
+              {roster.map((m) => {
                 const active = m.status === 'active';
                 // Active students only: "in N min" the hour before, "Now" during the
                 // block, then it moves on to their next slot.
                 const next = nextSlots?.[m.id];
                 const cue = active && next && now ? sessionCue(next.slots, next.minutes, now) : null;
+                const upcoming = !cue && active && next?.slots.find((s) => !s.canceled && (!now || new Date(s.scheduled_at) > now))?.scheduled_at;
+                const review = toReview?.[m.id] ?? 0;
                 const header = (
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <Avatar seed={displayName(m)} size={40} />
                     <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                       <span className="text-sm font-semibold truncate text-primary">
-                        {displayName(m)}
+                        <bdi>{displayName(m)}</bdi>
                       </span>
+                      {upcoming && (
+                        <span className="text-xs text-secondary">
+                          {t('tracker.nextAt', { when: `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` })}
+                        </span>
+                      )}
                       {/* Active is the default/expected state — no dot needed. Only flag
                           pending/blocked, which need teacher attention. */}
                       {cue && (
@@ -388,16 +393,18 @@ export default function TeacherCircle({
                         </span>
                       )}
                       {m.status !== 'active' && (
-                        <span className="flex items-center gap-1.5 text-xs text-muted">
-                          <StatusDot color={m.status === 'pending' ? 'var(--warning)' : 'var(--text-muted)'} />
-                          {t(`tracker.${m.status}`)}
+                        <span className="text-xs text-secondary">
+                          {t(m.status === 'pending' ? 'tracker.invitePending' : `tracker.${m.status}`)}
                         </span>
                       )}
                     </div>
+                    {review > 0 && (
+                      <span className="badge shrink-0 text-micro bg-warning-muted text-warning-strong">{t('tracker.toReview', { n: review })}</span>
+                    )}
                   </div>
                 );
                 return (
-                  <div key={m.id} className={`card flex flex-col gap-3 p-4${active ? '' : ' opacity-75'}`}
+                  <div key={m.id} className={`card flex flex-col gap-3 p-4 max-lg:py-3${m.status === 'blocked' ? ' opacity-75' : ''}`}
                        // eslint-disable-next-line shadcn/no-inline-styles -- per-member view-transition name
                        style={{ viewTransitionName: vtName('member', m.id) }}>
                     {active ? (
@@ -427,6 +434,8 @@ export default function TeacherCircle({
             </div>
           </div>
 
+          {isMobile && invitePanel}
+
           {/* Sessions themselves live in the Manage-sessions tab (reschedule,
               cancel, substitute) — the roster tab is roster only. */}
           </>)}
@@ -438,10 +447,10 @@ export default function TeacherCircle({
               {/* The button lives on the title row and morphs in place: its slot
                   animates wide and the email picker cross-fades in where it was. */}
               <div className="flex flex-wrap items-center gap-2">
-                <SectionTitle>{t('subs.manageTitle')}</SectionTitle>
-                <div className={`flex justify-end min-w-0 ms-auto transition-all duration-480 ease-out ${pickerOpen ? 'flex-auto max-w-105' : 'flex-none max-w-50'}`}>
+                <div className="hidden lg:block"><SectionTitle>{t('subs.manageTitle')}</SectionTitle></div>
+                <div className={`flex justify-end min-w-0 ms-auto max-lg:w-full max-lg:max-w-none transition-all duration-480 ease-out ${pickerOpen ? 'flex-auto max-w-105' : 'flex-none max-w-50'}`}>
                   {!pickerOpen ? (
-                    <button onClick={() => setPickerOpen(true)} className="btn btn-primary btn-sm shrink-0 animate-fade-in-scale">
+                    <button onClick={() => setPickerOpen(true)} className="btn btn-outline btn-sm shrink-0 max-lg:w-full animate-fade-in-scale">
                       {t('subs.selectMode')}
                     </button>
                   ) : !pendingSub ? (
@@ -464,8 +473,25 @@ export default function TeacherCircle({
                   )}
                 </div>
               </div>
+              {/* Week pager. Chevrons already mirror themselves in RTL, so prev
+                  is always the leading arrow whichever way the page reads. */}
+              <div className="flex items-center justify-between lg:justify-center gap-3">
+                <button onClick={() => setManageWeek((w) => Math.max(0, w - 1))}
+                        disabled={manageWeek === 0 || loadingWeek}
+                        aria-label={t('subs.prevWeek')} className="btn btn-ghost btn-icon btn-sm">
+                  <span className="flex rotate-180"><Chevron /></span>
+                </button>
+                <span className="text-small font-semibold text-primary min-w-24 text-center">
+                  {t('subs.weekOf', { date: weekLabel })}
+                </span>
+                <button onClick={() => setManageWeek((w) => w + 1)}
+                        disabled={!hasNextWeek || loadingWeek}
+                        aria-label={t('subs.nextWeek')} className="btn btn-ghost btn-icon btn-sm">
+                  <Chevron />
+                </button>
+              </div>
               {!manageQ.data ? (
-                <QueryFallback q={manageQ} skeleton={<EmptyState>{t('common.loading')}</EmptyState>} />
+                <QueryFallback q={manageQ} skeleton={<div aria-busy className="flex flex-col gap-2">{[0, 1, 2].map((i) => <div key={i} className="h-18 rounded-lg bg-neutral-100 animate-pulse" />)}</div>} />
               ) : manageRows.length === 0 ? (
                 <EmptyState>{t('sessions.none')}</EmptyState>
               ) : (<>
@@ -478,18 +504,18 @@ export default function TeacherCircle({
                     <div className="flex flex-wrap items-center gap-2">
                       {selectMode && !item.canceled && (
                         <input type="checkbox" checked={selected.has(item.key)} onChange={() => toggleSelected(item.key)}
-                               aria-label={t('subs.assign')} className="size-4 accent-accent" />
+                               aria-label={t('subs.assign')} className="size-4 max-lg:size-6 accent-accent" />
                       )}
                       <DateChip iso={item.scheduled_at} locale={locale} />
                       <div className="flex flex-col gap-0.5 flex-1 min-w-35">
                         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-primary">
-                          {item.student}
+                          <bdi>{item.student}</bdi>
                           {item.movedFrom && <span className="badge badge-muted text-micro">{t('sessions.rescheduled')}</span>}
                           {item.canceled && <span className="badge badge-muted text-micro">{t('sessions.canceled')}</span>}
                         </span>
-                        <span className="text-xs text-muted">{fmtTime(item.scheduled_at, locale)}</span>
+                        <span className="text-xs text-secondary first-letter:uppercase">{fmtRelativeDay(item.scheduled_at, locale, now ?? new Date(item.scheduled_at))} · {fmtTime(item.scheduled_at, locale)}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 ms-auto">
+                      <RowActions>
                       {item.isAdhoc && <span className="badge shrink-0 text-micro">{t('sessions.adhoc')}</span>}
                       {/* One sub per instant: the chip IS the control — ✕ clears
                           it (the reclaim), and an empty row offers assign. */}
@@ -508,9 +534,9 @@ export default function TeacherCircle({
                         </button>
                       )}
                       <ActionButton onClick={() => handleCancelAgenda(item)} className="btn btn-ghost btn-xs shrink-0">
-                        {item.canceled ? t('sessions.reinstate') : t('sessions.cancel')}
+                        {item.canceled ? t('sessions.reinstate') : t('sessions.cancelSession')}
                       </ActionButton>
-                      </div>
+                      </RowActions>
                     </div>
                     {manageKey === item.key && !item.canceled && !subName(item) && (
                       <div className="border-t border-subtle pt-2">
@@ -534,32 +560,11 @@ export default function TeacherCircle({
                   );
                 })}
               </>)}
-
-              {/* Week pager. Chevrons already mirror themselves in RTL, so prev
-                  is always the leading arrow whichever way the page reads. */}
-              <div className="flex items-center justify-center gap-3 mt-1">
-                <button onClick={() => setManageWeek((w) => Math.max(0, w - 1))}
-                        disabled={manageWeek === 0 || loadingWeek}
-                        aria-label={t('subs.prevWeek')} className="btn btn-ghost btn-icon btn-sm">
-                  <span className="flex rotate-180"><Chevron /></span>
-                </button>
-                <span className="text-xs text-muted min-w-24 text-center">
-                  {loadingWeek ? t('common.loading') : t('subs.weekOf', { date: weekLabel })}
-                </span>
-                <button onClick={() => setManageWeek((w) => w + 1)}
-                        disabled={!hasNextWeek || loadingWeek}
-                        aria-label={t('subs.nextWeek')} className="btn btn-ghost btn-icon btn-sm">
-                  <Chevron />
-                </button>
-              </div>
             </div>
           )}
 
           {tab === 'settings' && (<>
-            {/* Mobile: invite panel joins Settings (it lives in the left column on desktop). */}
-            {isMobile && invitePanel}
             <div className="card flex flex-col gap-3 p-4">
-              <SectionTitle>{t('common.settings')}</SectionTitle>
               <div className="flex items-center justify-between gap-4 flex-wrap">
                 <div className="flex flex-col gap-0.5 min-w-0">
                   <span className="text-sm font-semibold text-primary">
@@ -569,7 +574,7 @@ export default function TeacherCircle({
                     {t('tracker.deleteCircleConfirm')}
                   </span>
                 </div>
-                <ActionButton onClick={handleDelete} className="btn btn-danger-ghost btn-sm shrink-0">
+                <ActionButton onClick={handleDelete} className="btn btn-outline btn-sm shrink-0 text-danger border-danger max-lg:w-full max-lg:min-h-11">
                   {t('tracker.deleteCircle')}
                 </ActionButton>
               </div>

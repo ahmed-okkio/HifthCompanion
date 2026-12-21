@@ -19,6 +19,7 @@ import { NumberStepper } from '@/components/ui';
 import { createWird, updateWird } from '@/lib/services/wird';
 import { dailyRate, portionSizes, projectedFinishDays } from '@/lib/wirdRate';
 import { TOTAL_PAGES, getAyahsOnPage, getSurahName } from '@/lib/quran';
+import { fmtDate } from '@/lib/i18n/dates';
 import { surahPages } from '@/lib/wirdRead';
 import { ScopePicker, type Preset, type ScopeValue } from './ScopePicker';
 
@@ -102,7 +103,7 @@ export default function WirdForm({
   const maxSize = Math.max(...sizes);
   const dailyLabel =
     minSize === maxSize
-      ? t('wird.dailyPortion', { n: minSize })
+      ? t(minSize === 1 ? 'wird.dailyPortionOne' : 'wird.dailyPortion', { n: minSize })
       : t('wird.dailyPortionRange', { min: minSize, max: maxSize });
 
   // Pages in one pass. For 'memorized' and 'surahs' the range is server-derived
@@ -133,10 +134,7 @@ export default function WirdForm({
     : scope.page_end - firstPage + 1;
 
   const finishDays = passPages > 0 ? projectedFinishDays(passPages, rate) : 0;
-  const finishDate = new Date(openedAt + finishDays * 86_400_000).toLocaleDateString(
-    locale === 'ar' ? 'ar' : 'en',
-    { year: 'numeric', month: 'long', day: 'numeric' },
-  );
+  const finishDate = fmtDate(new Date(openedAt + finishDays * 86_400_000).toISOString(), locale);
   const projectionLabel =
     finishDays > 0 ? t('wird.projectedFinish', { days: finishDays, date: finishDate }) : '';
 
@@ -175,13 +173,13 @@ export default function WirdForm({
       aria-label={t(editing ? 'wird.editWird' : 'wird.newWird')}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
       onClick={onClose}
-      className="fixed inset-0 z-(--z-overlay) bg-overlay flex items-center justify-center p-4"
+      className="fixed inset-0 z-(--z-overlay) bg-overlay flex items-end lg:items-center justify-center lg:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-surface-main rounded-xl shadow-e3 w-full max-w-120 max-h-[88vh] flex flex-col overflow-hidden"
+        className="bg-surface-main rounded-t-xl lg:rounded-xl shadow-e3 w-full max-lg:animate-sheet-up max-w-120 max-h-[92dvh] flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between pt-5 px-6 pb-3 shrink-0">
+        <div className="flex items-center justify-between pt-5 max-lg:pt-3 px-6 max-lg:px-4 pb-3 shrink-0">
           <h2 className="text-heading-m font-bold text-primary m-0">
             {t(editing ? 'wird.editWird' : 'wird.newWird')}
           </h2>
@@ -189,7 +187,7 @@ export default function WirdForm({
             type="button"
             onClick={onClose}
             aria-label={t('wird.cancel')}
-            className="btn btn-ghost btn-icon btn-sm"
+            className="btn btn-ghost btn-icon btn-sm max-lg:-me-2"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -198,7 +196,7 @@ export default function WirdForm({
           </button>
         </div>
 
-        <div className="thin-scroll overflow-y-auto px-6 pb-6 flex flex-col gap-5">
+        <div className="thin-scroll overflow-y-auto overscroll-contain px-6 max-lg:px-4 pb-6 flex flex-col gap-5">
           {/* Name */}
           <label className="flex flex-col gap-1 text-xs font-semibold text-secondary">
             {t('wird.formName')}
@@ -220,7 +218,7 @@ export default function WirdForm({
           />
 
           {showStart && (
-            <div className="flex flex-col items-start gap-1">
+            <div className="flex flex-col items-start max-lg:items-stretch gap-1">
               <NumberStepper
                 label={t('wird.startFrom')}
                 value={firstPage}
@@ -241,7 +239,7 @@ export default function WirdForm({
             <span className="text-xs font-semibold text-secondary">
               {t('wird.formRate')}
             </span>
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-wrap items-end gap-3 max-lg:grid max-lg:grid-cols-2">
               <NumberStepper
                 label={t('wird.ratePages')}
                 value={pagesPerPeriod}
@@ -255,7 +253,7 @@ export default function WirdForm({
               <label className="flex flex-col gap-1 text-xs text-secondary">
                 {t('wird.ratePeriod')}
                 <select
-                  className="input h-10 w-auto"
+                  className="input h-10 w-auto max-lg:h-11 max-lg:w-full"
                   value={periodDays}
                   onChange={(e) => {
                     const d = Number(e.target.value);
@@ -275,30 +273,35 @@ export default function WirdForm({
 
           {/* Projected finish + slow-rate consequence (K1/K9) */}
           {projectionLabel && (
-            <p className="text-sm text-secondary leading-normal">
+            <p className="text-sm text-secondary leading-normal max-lg:hidden">
               {projectionLabel}
             </p>
           )}
 
+          {endBeforeStart && (
+            <p className="text-sm text-danger leading-normal" role="alert">{t('wird.errorEndBeforeStart')}</p>
+          )}
           {error && (
             <p className="text-sm text-danger leading-normal" role="alert">
               {error}
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn btn-ghost btn-lg">
-              {t('wird.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={submit}
-              disabled={endBeforeStart}
-              className={`btn btn-primary btn-lg ${endBeforeStart ? 'opacity-60' : ''}`}
-            >
-              {t(editing ? 'wird.saveChanges' : 'wird.create')}
-            </button>
-          </div>
+        </div>
+        {/* Outside the scrolling fields, so saving never needs a scroll. */}
+        <div className="flex-none flex flex-wrap items-center justify-end gap-2 px-6 max-lg:px-4 py-4 max-lg:pt-3 border-t border-subtle pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+          {projectionLabel && <p className="lg:hidden basis-full m-0 text-small text-secondary">{projectionLabel}</p>}
+          <button type="button" onClick={onClose} className="btn btn-ghost btn-lg max-lg:hidden">
+            {t('wird.cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={endBeforeStart}
+            className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13"
+          >
+            {t(editing ? 'wird.saveChanges' : 'wird.create')}
+          </button>
         </div>
       </div>
     </div>

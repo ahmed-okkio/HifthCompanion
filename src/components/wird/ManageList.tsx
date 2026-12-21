@@ -9,7 +9,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/query/keys';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@/components/I18nProvider';
 import {
@@ -25,6 +25,8 @@ import PortionSheet, { type PortionChoice, type PortionEdit } from './PortionShe
 import type { WirdScopeSource } from '@/types';
 import { localDate } from '@/lib/localDate';
 import { getSurahName } from '@/lib/quran';
+import { fmtDay } from '@/lib/i18n/dates';
+import { Icon, Chevron } from '@/components/tracker/ui';
 
 export interface ManageRow extends WirdEdit {
   scope_source: WirdScopeSource;
@@ -40,16 +42,22 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
   const { t } = useI18n();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<WirdEdit | null>(null);
+  const [creating, setCreating] = useState(false);
 
   return (
     <main className="w-full max-w-140 mx-auto pt-5 px-4 pb-8">
-      <div className="flex items-center justify-between mb-5">
-        <h1 className="m-0 text-heading-m font-bold text-primary">
+      <div className="flex items-center justify-between gap-2 mb-5 max-lg:mb-4">
+        <h1 className="m-0 text-heading-m font-bold text-primary hidden lg:block">
           {t('wird.manageTitle')}
         </h1>
-        <Link href="/wird" className="btn btn-ghost">
-          {t('wird.back')}
-        </Link>
+        <div className="flex gap-2 max-lg:w-full">
+          <Link href="/wird" className="btn btn-ghost hidden lg:inline-flex">
+            {t('wird.back')}
+          </Link>
+          <button type="button" onClick={() => setCreating(true)} className="btn btn-primary btn-lg max-lg:w-full">
+            <Icon name="plus" size={18} />{t('wird.newWird')}
+          </button>
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -62,6 +70,15 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
         </ul>
       )}
 
+      {creating && (
+        <WirdForm
+          open
+          onClose={() => setCreating(false)}
+          onCreated={() => { setCreating(false); void qc.invalidateQueries({ queryKey: qk.wird }); }}
+          canUseMemorized={memorizedPages.length > 0}
+          memorizedPages={memorizedPages}
+        />
+      )}
       {editing && (
         <WirdForm
           key={editing.id}
@@ -74,6 +91,34 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
         />
       )}
     </main>
+  );
+}
+
+/** Edit and delete behind a "…" button, so a stray tap can't reach Delete. */
+export function RowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('keydown', onKey); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative -me-2 -mt-2">
+      <button type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
+              onClick={() => setOpen((o) => !o)} className="btn btn-ghost btn-icon">
+        <Icon name="more" size={20} />
+      </button>
+      {open && (
+        <div role="menu" onClick={() => setOpen(false)}
+             className="absolute end-0 top-full min-w-40 p-1 bg-surface-main border border-default rounded-md shadow-e3 z-(--z-popover)">
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -94,7 +139,7 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
       : row.scope_source === 'surahs'
         ? (row.surahs ?? []).map((s) => getSurahName(s, locale)).join(' · ')
         : t('wird.scopePages', { range: `${fmtNum(row.page_start)}–${fmtNum(row.page_end)}` });
-  const rateText = `${fmtNum(row.pages_per_period)} ${t('wird.ratePages')} · ${t(`wird.period${row.period_days}` as 'wird.period1')}`;
+  const rateText = `${t(row.pages_per_period === 1 ? 'wird.ratePageOne' : 'wird.ratePageCount', { n: row.pages_per_period })} ${t(`wird.per${row.period_days}` as 'wird.per1')}`;
 
   async function loadHistory() {
     setEntries(await listCycleEntries(row.id));
@@ -143,27 +188,28 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
   const fmtDate = (iso: string) =>
     iso === todayISO()
       ? t('wird.entryToday')
-      : new Date(iso).toLocaleDateString(locale === 'ar' ? 'ar' : 'en', { month: 'short', day: 'numeric' });
+      : fmtDay(iso, locale);
 
   return (
     <li className="card p-4">
-      <div className="flex items-center gap-3">
+      <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <div className="text-body font-bold text-primary truncate">
+          <div dir="auto" className="text-body font-bold text-primary truncate">
             {row.name}
           </div>
-          <div className="mt-1 text-small text-muted">
-            {scopeText} · {rateText}
-          </div>
+          <div className="mt-1 text-small text-secondary">{scopeText}</div>
+          <div className="text-small text-secondary">{rateText}</div>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={onEdit}>{t('wird.editAction')}</button>
-        <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={onDelete}>
-          {t('wird.deleteAction')}
-        </button>
+        <RowMenu label={`${t('common.moreActions')}: ${row.name}`}>
+          <button type="button" role="menuitem" className="menu-item" onClick={onEdit}>{t('wird.editAction')}</button>
+          <button type="button" role="menuitem" className="menu-item menu-item-danger" disabled={busy} onClick={onDelete}>
+            {t('wird.deleteAction')}
+          </button>
+        </RowMenu>
       </div>
 
       <div className="mt-3">
-        <WirdHeatmap doneDates={added ? [...row.doneDates, added.date] : row.doneDates} />
+        <WirdHeatmap weeks={5} doneDates={added ? [...row.doneDates, added.date] : row.doneDates} />
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-3">
@@ -171,12 +217,12 @@ function Row({ row, onEdit, onChanged }: { row: ManageRow; onEdit: () => void; o
           type="button"
           onClick={toggleHistory}
           aria-expanded={open}
-          className="border-none bg-transparent cursor-pointer p-0 text-small font-semibold text-secondary"
+          className="btn btn-ghost btn-sm -ms-3 gap-2"
         >
-          {open ? '▾ ' : '▸ '}{t('wird.history')}
+          <Chevron open={open} />{t('wird.history')}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={added !== null} onClick={() => setAdding(true)}>
-          {t('wird.addDay')}
+        <button type="button" className="btn btn-outline btn-sm gap-1.5" disabled={added !== null} onClick={() => setAdding(true)}>
+          <Icon name="plus" size={16} />{t('wird.addDay')}
         </button>
       </div>
 

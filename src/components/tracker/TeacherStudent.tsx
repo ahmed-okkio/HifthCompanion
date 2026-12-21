@@ -1,8 +1,10 @@
 'use client';
 
 import { setMembershipStatus, createAdhocSession, materializeSession, rescheduleSession, setSchedule, setSessionAttendance, setSessionCanceled, prescribeHomework, editDeadline, deleteHomework, gradeLog, logAndReview, assignSubstitutes, removeSubstitution, scheduleExam, gradeExam, deleteExam, rescheduleExam } from '@/lib/tracker/actions';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNow } from '@/hooks/useNow';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { fmtDate, fmtDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import type {
@@ -20,9 +22,9 @@ import {
 } from '@/lib/homework';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
-  SectionTitle, EmptyState, Avatar, StatCard, Ring, StatusDot, DateChip, TabBar,
+  SectionTitle, EmptyState, Avatar, StatCard, Ring, StatusDot, DateChip, TabBar, RowActions, DateField,
   SurahCombobox, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Chevron, Icon, TimeSelect, GradeButtons, GradeMark,
-  ActionButton, isPending, vt, vtName,
+  ActionButton, FormSheet, pageRange, isPending, vt, vtName,
 } from './ui';
 import { attendanceStats } from '@/lib/analytics';
 import { isLive } from '@/lib/agenda';
@@ -69,10 +71,6 @@ export function upsertByInstant(rows: Session[], row: Session): Session[] {
     ? rows.map((r, j) => (j === at ? { ...r, ...row } : r))
     : [...rows, row];
   return next.sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
-}
-
-function fmtTime(iso: string, locale: string) {
-  return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 /**
@@ -125,14 +123,7 @@ export default function TeacherStudent({
   // Homework/logs live here too, so the KPI + Agenda counts move with them.
   const homeworkState = useHomeworkState(initialHomework, logs, circle.teacher_statuses);
   // Annotations live in the desktop profile column; below lg they become a tab.
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023px)');
-    const apply = () => setIsMobile(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
+  const isMobile = useIsMobile();
 
   // Deactivate lives here (student profile) only, grey + confirm-gated, so it
   // can't be hit by accident from the roster. Redirects back to the circle.
@@ -151,7 +142,7 @@ export default function TeacherStudent({
 
   return (
     <AttributionProvider teacherId={circle.teacher_id} names={actorNames ?? {}}>
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_280px] gap-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_280px] gap-3 lg:gap-5">
       {/* Left sidebar — profile identity + KPIs + Mushaf (Pr1); stacks on top on mobile (Pr2) */}
       <StudentProfileCard
         name={displayName(member)} circleName={circle.name} defaultSetId={defaultSetId}
@@ -160,7 +151,7 @@ export default function TeacherStudent({
       />
 
       {/* Right column — the feed: tabs + panels, unchanged */}
-      <div className="flex flex-col gap-5 min-w-0">
+      <div className="flex flex-col gap-4 lg:gap-5 min-w-0">
         <TabBar
           tabs={[
             { key: 'agenda', label: t('agenda.title') },
@@ -286,6 +277,41 @@ export function StudentProfileCard({
 }) {
   const { t, fmtNum } = useI18n();
   const att = useMemo(() => attendanceStats(attendance), [attendance]);
+  const isMobile = useIsMobile();
+
+  // Phone: who this is on one line and the numbers on the next, so the work starts on the first screen.
+  if (isMobile) {
+    const since = wirdSummary?.days_since_last;
+    const stats: [label: string, value: string][] = [];
+    if (memorized) {
+      stats.push([t('analytics.juz'), `${fmtNum(memorized.juz)} / ${fmtNum(TOTAL_JUZ)}`]);
+      if (!wirdSummary) stats.push([t('analytics.surahs'), fmtNum(memorized.surahs)]);
+    }
+    stats.push([t('stats.attendance'), att.marked === 0 ? '–' : `${fmtNum(Math.round(att.rate * 100))}${t('analytics.percent')}`]);
+    if (wirdSummary) stats.push([t('stats.lastWird'), since == null ? t('wird.summaryNever')
+      : since === 0 ? t('wird.summaryToday') : since === 1 ? t('wird.summaryYesterday') : t('wird.summaryDaysAgo', { n: since })]);
+    return (
+      <aside className="order-first card flex flex-col p-0">
+        <div className="flex items-center gap-3 py-3 px-4">
+          <Avatar seed={name} size={44} />
+          <div className="flex flex-col min-w-0 flex-1">
+            <h1 className="m-0 font-bold text-primary text-heading-m truncate"><bdi>{name}</bdi></h1>
+            <span className="text-xs text-secondary truncate"><bdi>{circleName}</bdi></span>
+          </div>
+          <MushafButton setId={defaultSetId} />
+        </div>
+        <dl className="m-0 flex border-t border-subtle">
+          {stats.map(([label, value], i) => (
+            <div key={label} className={`flex flex-1 flex-col-reverse items-center justify-end min-w-0 py-2 px-1 text-center ${i > 0 ? 'border-s border-subtle' : ''}`}>
+              <dt className="text-meta text-secondary">{label}</dt>
+              <dd className="m-0 text-small font-bold text-primary whitespace-nowrap">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </aside>
+    );
+  }
+
   return (
     <aside className="order-first lg:order-none flex flex-col gap-3 self-start">
       <div className="card flex flex-col items-center text-center gap-2 p-6">
@@ -386,7 +412,7 @@ function AttendanceLine({ marked, rate }: { marked: number; rate: number }) {
   }
   const [key, color] =
     rate >= 0.85 ? ['analytics.attGood', 'var(--success)'] as const
-    : rate >= 0.6 ? ['analytics.attFair', 'var(--warning)'] as const
+    : rate >= 0.6 ? ['analytics.attFair', 'var(--warning-strong)'] as const
     : ['analytics.attLow', 'var(--danger)'] as const;
   return (
     <div className="flex items-center justify-between text-xs">
@@ -394,7 +420,7 @@ function AttendanceLine({ marked, rate }: { marked: number; rate: number }) {
       {/* eslint-disable-next-line shadcn/no-inline-styles -- colour from status data */}
       <span className="flex items-center gap-1.5 font-semibold" style={{ color }}>
         <StatusDot color={color} />
-        {t(key)} · {fmtNum(Math.round(rate * 100))}%
+        {t(key)} ({fmtNum(Math.round(rate * 100))}{t('analytics.percent')})
       </span>
     </div>
   );
@@ -667,7 +693,7 @@ function StudentSessions({
           <DateChip iso={slot.scheduled_at} locale={locale} />
           <div className="flex flex-col gap-0.5 flex-1 min-w-35">
             <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-primary">
-              {fmtNum(new Date(slot.scheduled_at).toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' }))}
+              {fmtWeekday(slot.scheduled_at, locale)}
               {s?.is_adhoc && <span className="badge text-micro">{t('sessions.adhoc')}</span>}
               {moved && <span className="badge badge-muted text-micro">{t('sessions.rescheduled')}</span>}
               {canceled && <span className="badge badge-muted text-micro">{t('sessions.canceled')}</span>}
@@ -678,12 +704,12 @@ function StudentSessions({
               {canceled && subForSlot(slot.scheduled_at) && <CoveredBy name={subForSlot(slot.scheduled_at)!} />}
             </span>
             <span className="flex items-center gap-2 text-xs text-muted">
-              {fmtNum(fmtTime(slot.scheduled_at, locale))}
+              {fmtDay(slot.scheduled_at, locale)} · {fmtTime(slot.scheduled_at, locale)}
               {/* E4/E5: who marked attendance (student self-write → null → nothing). */}
               {s?.attendance_status && <Attribution actorId={s.marked_by} />}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 ms-auto">
+          <RowActions>
           {/* One sub per instant: chip + ✕ to clear, assign when empty. */}
           {!canceled && (subForSlot(slot.scheduled_at) ? (
             <CoveredBy name={subForSlot(slot.scheduled_at)!} onRemove={() => reclaimSub(slot.scheduled_at)} />
@@ -701,10 +727,10 @@ function StudentSessions({
           )}
           {cancelable && (
             <ActionButton onClick={() => handleCancel(slot)} className="btn btn-ghost btn-xs shrink-0">
-              {canceled ? t('sessions.reinstate') : t('sessions.cancel')}
+              {canceled ? t('sessions.reinstate') : t('sessions.cancelSession')}
             </ActionButton>
           )}
-          </div>
+          </RowActions>
         </div>
         {assignKey === slot.scheduled_at && !canceled && !subForSlot(slot.scheduled_at) && (
           <div className="border-t border-subtle pt-2">
@@ -725,11 +751,11 @@ function StudentSessions({
           </div>
         )}
         {attendance && !canceled && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 max-lg:grid max-lg:grid-cols-4 max-lg:gap-2 max-lg:border-t max-lg:border-subtle max-lg:pt-3">
             {ATT_STATUSES.map((st) => {
               const on = s?.attendance_status === st;
               return (
-                <ActionButton key={st} onClick={() => handleAttendance(slot, st)} className={on ? 'btn btn-primary btn-xs' : 'btn btn-ghost btn-xs'}>
+                <ActionButton key={st} onClick={() => handleAttendance(slot, st)} aria-pressed={on} className={`btn btn-xs max-lg:px-1 ${on ? 'btn-primary' : 'btn-outline'}`}>
                   {t(`att.${st}`)}
                 </ActionButton>
               );
@@ -771,7 +797,7 @@ function StudentSessions({
           {dayLabels.map((label, d) => {
             const on = weekdays.includes(d);
             return (
-              <button key={d} onClick={() => toggleDay(d)} className={`btn btn-sm min-w-13 rounded-full px-4 ${on ? 'btn-primary' : 'btn-ghost'}`}>
+              <button key={d} onClick={() => toggleDay(d)} aria-pressed={on} className={`btn btn-sm min-w-13 rounded-full px-4 ${on ? 'btn-primary' : 'btn-outline'}`}>
                 {label}
               </button>
             );
@@ -786,7 +812,7 @@ function StudentSessions({
             <span className="text-xs font-medium text-muted">{t('sessions.length')}</span>
             <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input min-h-10 w-27.5">
               {SESSION_LENGTHS.map((m) => (
-                <option key={m} value={m}>{t('sessions.minutes').replace('{n}', fmtNum(m))}</option>
+                <option key={m} value={m}>{t('sessions.minutes', { n: m })}</option>
               ))}
             </select>
           </label>
@@ -906,6 +932,8 @@ function PagedHistory({
       if (!el) return;
       const scroller = el.closest('main');
       const top = el.getBoundingClientRect().top;
+      // Below lg the page itself scrolls: <main> has no fixed bottom to fill, so show a set number.
+      if (window.matchMedia('(max-width: 1023px)').matches) return setPerPage(6);
       const bottom = scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
       const CARD_H = 88; // approx slot card + gap
       const avail = bottom - top - 44; // reserve room for the pager row
@@ -947,6 +975,13 @@ const STATUS_KEY = {
   completed: 'homework.statusCompleted',
   missed: 'homework.statusMissed',
 } as const satisfies Record<HomeworkStatus, string>;
+
+const FEED_SECTIONS = [
+  ['review', 'homework.groupReview'],
+  ['open', 'homework.groupOpen'],
+  ['past', 'homework.groupPast'],
+] as const;
+type FeedSection = (typeof FEED_SECTIONS)[number][0];
 
 export type Entry =
   | { kind: 'surah'; surah: number; ayah_start: number | null; ayah_end: number | null }
@@ -1003,6 +1038,7 @@ export function HomeworkPanel({
   const selfSubmissions = useMemo(() => logRows.filter((l) => !l.homework_id), [logRows]);
   const [type, setType] = useState<LogType>('memorization');
   const [entries, setEntries] = useState<Entry[]>([]);
+  const draft = useRef<(() => Entry[]) | null>(null);
   const [deadline, setDeadline] = useState(defaultDeadline);
   const [instructions, setInstructions] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1013,9 +1049,11 @@ export function HomeworkPanel({
   const [shown, setShown] = useState(PER_PAGE);
 
   async function handlePrescribe() {
-    if (busy || entries.length === 0) return;
+    // Nothing added yet: the portion on screen is the prescription.
+    const picked = entries.length ? entries : draft.current?.() ?? [];
+    if (busy || picked.length === 0) return;
     setBusy(true);
-    const draft = { membershipId, type, entries, deadline: deadline || null, instructions: instructions || null };
+    const sent = { membershipId, type, entries: picked, deadline: deadline || null, instructions: instructions || null };
     // Collapse now (P7) — the prescription rows can't be faked (their ids drive
     // grading), but nothing about closing the form needs the server's answer.
     setEntries([]);
@@ -1023,12 +1061,12 @@ export function HomeworkPanel({
     setDeadline(defaultDeadline);
     setPrescribing(false);
     try {
-      const rows = await prescribeHomework(draft);
+      const rows = await prescribeHomework(sent);
       vt(() => setItems((p) => [...rows, ...p]));
     } catch (e) {
-      setEntries(draft.entries);
-      setInstructions(draft.instructions ?? '');
-      setDeadline(draft.deadline ?? '');
+      setEntries(sent.entries);
+      setInstructions(sent.instructions ?? '');
+      setDeadline(sent.deadline ?? '');
       setPrescribing(true);
       // Rethrow: the form is back, but ActionButton still owes the teacher the
       // truth. Swallowing here is what let a refused write flash "Saved".
@@ -1081,78 +1119,97 @@ export function HomeworkPanel({
     }
   }
 
-  // Unified review feed: prescription groups + self-submissions in one list,
-  // newest first. Each entry carries a sort timestamp (a group uses its newest
+  // Unified review feed: prescription groups + self-submissions in one list, what
+  // waits on the teacher first, then work still out, then the rest; newest first in each. Each entry carries a sort timestamp (a group uses its newest
   // row's created_at). Self-submissions are no longer a separate section.
   const feed = useMemo(() => {
+    const sectionOf = (hs: Homework[]): FeedSection =>
+      hs.some((h) => logsByHomework.get(h.id)?.some((l) => !l.reviewed_at)) ? 'review'
+        : aggregateStatus(hs.map((h) => homeworkStatus(h, linkedCount.get(h.id) ?? 0, today()))) === 'completed' ? 'past'
+        : 'open';
     const groups = groupHomework(items).map((group) => ({
       kind: 'rx' as const,
+      section: sectionOf(group.items),
       key: `rx-${group.key}`,
       ts: group.items.reduce((m, h) => (h.created_at > m ? h.created_at : m), group.items[0].created_at),
       group,
     }));
-    const subs = selfSubmissions.map((l) => ({ kind: 'sub' as const, key: `sub-${l.id}`, ts: l.created_at, log: l }));
-    return [...groups, ...subs].sort((a, b) => b.ts.localeCompare(a.ts));
-  }, [items, selfSubmissions]);
+    const subs = selfSubmissions.map((l) => ({ kind: 'sub' as const, section: (l.reviewed_at ? 'past' : 'review') as FeedSection, key: `sub-${l.id}`, ts: l.created_at, log: l }));
+    const rank = (s: FeedSection) => FEED_SECTIONS.findIndex(([k]) => k === s);
+    return [...groups, ...subs].sort((a, b) => rank(a.section) - rank(b.section) || b.ts.localeCompare(a.ts));
+  }, [items, selfSubmissions, logsByHomework, linkedCount]);
 
   return (
     <div className="flex flex-col gap-2">
       {/* Prescribe form collapsed behind a button; review is the default surface (P6/P7). */}
       {canPrescribe && !prescribing && (
-        <button onClick={() => setPrescribing(true)} className="btn btn-primary btn-lg self-center">
+        <button onClick={() => setPrescribing(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
           {t('homework.prescribe')}
         </button>
       )}
       {canPrescribe && prescribing && (
-      <div className="card flex flex-col gap-3 p-4 animate-fade-in-scale origin-top">
-        <div className="flex flex-wrap gap-2 items-end">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted">{t('log.type')}</span>
-            <select value={type} onChange={(e) => setType(e.target.value as LogType)} className="input min-h-10">
+      <FormSheet title={t('homework.prescribe')} onClose={() => setPrescribing(false)} footer={
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            <ActionButton onClick={handlePrescribe} disabled={busy} className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13">
+              {t('homework.prescribe')}
+            </ActionButton>
+            <button onClick={() => setPrescribing(false)} className="btn btn-ghost btn-lg max-lg:hidden">
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      }>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-secondary">{t('log.type')}</span>
+            <select value={type} onChange={(e) => setType(e.target.value as LogType)} className="input min-h-11 w-full">
               {LOG_TYPES.map((lt) => <option key={lt} value={lt}>{t(`logType.${lt}`)}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted">{t('homework.deadline')}</span>
-            <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="input min-h-10" />
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-secondary">{t('homework.deadline')}</span>
+            <DateField value={deadline} onChange={setDeadline} />
           </label>
         </div>
 
         {/* Surah picker — one or more surahs, each whole or narrowed to an ayah range (H1) */}
-        <SurahPicker entries={entries} onChange={setEntries} locale={locale} />
+        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} />
 
-        <input value={instructions} onChange={(e) => setInstructions(e.target.value)}
-               placeholder={t('homework.instructions')} className="input" />
-        <div className="flex gap-2">
-          <ActionButton onClick={handlePrescribe} disabled={busy || entries.length === 0} className="btn btn-primary btn-lg">
-            {t('homework.prescribe')}
-          </ActionButton>
-          <button onClick={() => setPrescribing(false)} className="btn btn-ghost btn-lg">
-            {t('common.cancel')}
-          </button>
-        </div>
-      </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-secondary">{t('homework.instructionsOptional')}</span>
+          <input value={instructions} onChange={(e) => setInstructions(e.target.value)}
+                 placeholder={t('homework.instructionsPlaceholder')} className="input" />
+        </label>
+      </FormSheet>
       )}
 
       {/* Unified review feed — prescriptions + self-submissions, newest first,
           paginated. Every entry is collapsed until selected (H3/H4/G2). */}
-      <SectionTitle>{t('grade.reviewFeed')}</SectionTitle>
       {feed.length === 0 && <EmptyState>{t('grade.noSubmissions')}</EmptyState>}
-      {feed.slice(0, shown).map((entry) =>
-        entry.kind === 'rx' ? (
-          <PrescriptionCard
-            key={entry.key} group={entry.group} locale={locale}
-            linkedCount={linkedCount} logsByHomework={logsByHomework}
-            teacherStatuses={teacherStatuses} onGraded={onGraded} onEditDeadline={handleEditDeadline}
-            onDelete={handleDeleteHomework} onMark={handleMark}
-            canPrescribe={canPrescribe} setId={setId}
-          />
-        ) : (
-          <div key={entry.key} className="card py-3 px-4">
-            <GradeableLog log={entry.log} statuses={teacherStatuses} onGraded={onGraded} />
+      {FEED_SECTIONS.map(([section, titleKey]) => {
+        const rows = feed.slice(0, shown).filter((e) => e.section === section);
+        return rows.length > 0 && (
+          <div key={section} className="flex flex-col gap-2 mt-2">
+            <SectionTitle>{t(titleKey)}</SectionTitle>
+            {rows.map((entry) =>
+              entry.kind === 'rx' ? (
+                <PrescriptionCard
+                  key={entry.key} group={entry.group} locale={locale}
+                  linkedCount={linkedCount} logsByHomework={logsByHomework}
+                  teacherStatuses={teacherStatuses} onGraded={onGraded} onEditDeadline={handleEditDeadline}
+                  onDelete={handleDeleteHomework} onMark={handleMark}
+                  canPrescribe={canPrescribe} setId={setId}
+                />
+              ) : (
+                <div key={entry.key} className="card py-3 px-4">
+                  <GradeableLog log={entry.log} statuses={teacherStatuses} onGraded={onGraded} />
+                </div>
+              ),
+            )}
           </div>
-        ),
-      )}
+        );
+      })}
       {feed.length > shown && (
         <button onClick={() => setShown((n) => n + PER_PAGE)} className="btn btn-ghost self-center">
           {t('grade.loadMore')}
@@ -1184,6 +1241,8 @@ function PrescriptionCard({
   const [open, setOpen] = useState(false);
   const status = aggregateStatus(group.items.map((h) => homeworkStatus(h, linkedCount.get(h.id) ?? 0, today())));
   const ids = group.items.map((h) => h.id);
+  const entryName = (h: Homework) =>
+    fmtNum(homeworkEntryLabel(h, locale, t('homework.juz')) ?? pageRange(t, h.page_start, h.page_end));
   const instr = group.items.find((h) => h.instructions)?.instructions;
 
   return (
@@ -1192,16 +1251,20 @@ function PrescriptionCard({
       style={{ viewTransitionName: vtName('hw', group.key) }}>
       <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0">
         <span className="text-sm font-medium text-primary">
-          {`${t(group.items[0].type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${homeworkTarget(group.items, locale, t('homework.juz'))}`}
+          {`${t(group.items[0].type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${fmtNum(homeworkTarget(group.items, locale, t('homework.juz')))}`}
         </span>
         <span className="flex items-center gap-2 shrink-0">
           {/* eslint-disable-next-line shadcn/no-inline-styles -- status colours from data map */}
-          <span className="badge text-micro" style={{ ...HOMEWORK_STATUS_STYLE[status] }}>{t(STATUS_KEY[status])}</span>
+          <span className="badge text-micro" style={{ ...HOMEWORK_STATUS_STYLE[status] }}>
+            {group.items[0].deadline && status !== 'completed'
+              ? t(status === 'missed' ? 'homework.missedOn' : 'homework.dueOn', { date: fmtDay(group.items[0].deadline, locale) })
+              : t(STATUS_KEY[status])}
+          </span>
           <Chevron open={open} />
         </span>
       </button>
       {open && (<>
-        {instr && <span className="text-xs text-secondary">{instr}</span>}
+        {instr && <span dir="auto" className="text-small text-secondary">{instr}</span>}
         {canPrescribe ? (
           <label className="flex items-center gap-2 text-xs text-muted">
             {t('homework.deadline')}
@@ -1210,7 +1273,7 @@ function PrescriptionCard({
           </label>
         ) : group.items[0].deadline && (
           <span className="text-xs text-muted">
-            {t('homework.deadline')}: {group.items[0].deadline}
+            {t('homework.deadline')}: {fmtDate(group.items[0].deadline, locale)}
           </span>
         )}
         {group.items.map((h) => {
@@ -1223,7 +1286,7 @@ function PrescriptionCard({
                   {t('homework.prescribedLabel')}
                 </span>
                 <span className="text-sm font-medium text-primary">
-                  {homeworkEntryLabel(h, locale, t('homework.juz')) ?? `${t('log.pageRange')} ${fmtNum(h.page_start)}–${fmtNum(h.page_end)}`}
+                  {entryName(h)}
                   {h.surah && h.ayah_start == null ? ` ${t('homework.whole')}` : ''}
                 </span>
                 <MushafLink
@@ -1232,7 +1295,7 @@ function PrescriptionCard({
                   /* The ROW id, not the group's: marking copies this entry's own scope.
                      gradeable — a teacher or covering sub marks the work from the mushaf. */
                   task={{ kind: 'homework', id: h.id, gradeable: true,
-                          label: homeworkEntryLabel(h, locale, t('homework.juz')) ?? `${t('log.pageRange')} ${fmtNum(h.page_start)}–${fmtNum(h.page_end)}` }}
+                          label: entryName(h) }}
                 />
               </div>
               {/* Student submissions logged against it — indented under a subhead */}
@@ -1302,11 +1365,13 @@ function TeacherMark({ statuses, onMark }: {
 // --- Surah picker: build the list of surah entries for a prescription (H1) ----
 
 export function SurahPicker({
-  entries, onChange, locale,
+  entries, onChange, locale, draft,
 }: {
   entries: Entry[];
   onChange: (e: Entry[]) => void;
   locale: 'en' | 'ar';
+  /** Filled with a reader of the portion on screen, so a form can submit it without an Add tap. */
+  draft?: React.RefObject<(() => Entry[]) | null>;
 }) {
   const { t, fmtNum } = useI18n();
   const [mode, setMode] = useState<'surah' | 'juz'>('surah');
@@ -1336,39 +1401,41 @@ export function SurahPicker({
     setEndText(String(AYAH_COUNTS[s] ?? 1));
   };
 
-  function add() {
+  function add(): Entry[] {
     const a = coerce(startText, 1);
     const b = coerce(endText, max);
     const lo = Math.min(a, b);
     const hi = Math.max(a, b);
     // Full range → store null (whole surah) so cards/chips render "whole" (P5).
     const whole = lo === 1 && hi === max;
-    onChange([...entries, whole
+    return [whole
       ? { kind: 'surah', surah, ayah_start: null, ayah_end: null }
-      : { kind: 'surah', surah, ayah_start: lo, ayah_end: hi }]);
+      : { kind: 'surah', surah, ayah_start: lo, ayah_end: hi }];
   }
 
-  function addSurahRange() {
+  function addSurahRange(): Entry[] {
     const lo = Math.min(surahStart, surahEnd);
     const hi = Math.max(surahStart, surahEnd);
     const rangeEntries: Entry[] = [];
     for (let s = lo; s <= hi; s++) {
       rangeEntries.push({ kind: 'surah', surah: s, ayah_start: null, ayah_end: null });
     }
-    onChange([...entries, ...rangeEntries]);
+    return rangeEntries;
   }
 
-  function addJuzRange() {
+  function addJuzRange(): Entry[] {
     const lo = Math.min(juz, juzEnd);
     const hi = Math.max(juz, juzEnd);
     const rangeEntries: Entry[] = [];
     for (let j = lo; j <= hi; j++) {
       rangeEntries.push({ kind: 'juz', juz: j });
     }
-    onChange([...entries, ...rangeEntries]);
+    return rangeEntries;
   }
-  const addEntry = mode === 'juz' ? (isRange ? addJuzRange : () => onChange([...entries, { kind: 'juz', juz }])) : (isRange ? addSurahRange : add);
-  const addLabel = t('common.add');
+  const build = mode === 'juz' ? (isRange ? addJuzRange : (): Entry[] => [{ kind: 'juz', juz }]) : (isRange ? addSurahRange : add);
+  const addEntry = () => onChange([...entries, ...build()]);
+  useImperativeHandle(draft, () => build);
+  const addLabel = t('homework.addPortion');
 
   return (
     <div className="flex flex-col gap-4">
@@ -1382,49 +1449,49 @@ export function SurahPicker({
       />
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-3 items-end">
+        <div className="flex flex-wrap gap-3 items-end max-lg:grid max-lg:grid-cols-2">
           {mode === 'juz' ? (isRange ? (<>
-            <label className="flex flex-col gap-1.5 w-22.5">
-              <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'من جزء' : 'From juz'}</span>
+            <label className="flex flex-col gap-1.5 w-22.5 max-lg:w-full">
+              <span className="text-xs font-medium text-secondary">{t('homework.fromJuz')}</span>
               <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juz}
                      onChange={(e) => setJuz(Math.max(1, Math.min(TOTAL_JUZ, Number(e.target.value) || 1)))}
                      className="input min-h-11 w-full" />
             </label>
-            <label className="flex flex-col gap-1.5 w-22.5">
-              <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'إلى جزء' : 'To juz'}</span>
+            <label className="flex flex-col gap-1.5 w-22.5 max-lg:w-full">
+              <span className="text-xs font-medium text-secondary">{t('homework.toJuz')}</span>
               <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juzEnd}
                      onChange={(e) => setJuzEnd(Math.max(1, Math.min(TOTAL_JUZ, Number(e.target.value) || 1)))}
                      className="input min-h-11 w-full" />
             </label>
           </>) : (
-            <label className="flex flex-col gap-1.5 w-30">
+            <label className="flex flex-col gap-1.5 w-30 max-lg:w-full max-lg:col-span-2">
               <span className="text-xs font-medium text-secondary">{t('homework.juz')}</span>
               <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juz}
                      onChange={(e) => setJuz(Math.max(1, Math.min(TOTAL_JUZ, Number(e.target.value) || 1)))}
                      className="input min-h-11 w-full" />
             </label>
           )) : (isRange ? (<>
-            <label className="flex flex-col gap-1.5 flex-1 min-w-40">
-              <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'من سورة' : 'From surah'}</span>
+            <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
+              <span className="text-xs font-medium text-secondary">{t('homework.fromSurah')}</span>
               <SurahCombobox fluid value={surahStart} onChange={setSurahStart} locale={locale} placeholder={t('homework.searchSurah')} />
             </label>
-            <label className="flex flex-col gap-1.5 flex-1 min-w-40">
-              <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'إلى سورة' : 'To surah'}</span>
+            <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
+              <span className="text-xs font-medium text-secondary">{t('homework.toSurah')}</span>
               <SurahCombobox fluid value={surahEnd} onChange={setSurahEnd} locale={locale} placeholder={t('homework.searchSurah')} />
             </label>
           </>) : (<>
-            <label className="flex flex-col gap-1.5 flex-1 min-w-40">
+            <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
               <span className="text-xs font-medium text-secondary">{t('homework.modeSurah')}</span>
               <SurahCombobox fluid value={surah} onChange={pickSurah} locale={locale} placeholder={t('homework.searchSurah')} />
             </label>
-            <label className="flex flex-col gap-1.5 w-19">
+            <label className="flex flex-col gap-1.5 w-19 max-lg:w-full">
               <span className="text-xs font-medium text-secondary">{t('log.ayahFrom')}</span>
               <input type="number" inputMode="numeric" min={1} max={max} value={startText}
                      onChange={(e) => setStartText(e.target.value)}
                      onBlur={() => setStartText(String(coerce(startText, 1)))}
                      className="input min-h-11 w-full" />
             </label>
-            <label className="flex flex-col gap-1.5 w-19">
+            <label className="flex flex-col gap-1.5 w-19 max-lg:w-full">
               <span className="text-xs font-medium text-secondary">{t('log.ayahTo')}</span>
               <input type="number" inputMode="numeric" min={1} max={max} value={endText}
                      onChange={(e) => setEndText(e.target.value)}
@@ -1432,13 +1499,13 @@ export function SurahPicker({
                      className="input min-h-11 w-full" />
             </label>
           </>))}
-          <button type="button" onClick={() => setIsRange((v) => !v)} aria-pressed={isRange}
-                  className={isRange ? 'btn btn-primary btn-lg shrink-0' : 'btn btn-outline btn-lg shrink-0'}>
-            {locale === 'ar' ? 'نطاق' : 'Range'}
-          </button>
         </div>
-        <button type="button" onClick={addEntry} className="btn btn-dashed w-full gap-2 font-semibold">
-          <span className="text-heading-m leading-none font-medium" aria-hidden>+</span>
+        <label className="flex items-center gap-2.5 min-h-11 lg:min-h-0 text-small text-secondary cursor-pointer">
+          <input type="checkbox" checked={isRange} onChange={(e) => setIsRange(e.target.checked)} className="size-5 accent-accent" />
+          {t(mode === 'juz' ? 'homework.severalJuz' : 'homework.several')}
+        </label>
+        <button type="button" onClick={addEntry} className="btn btn-dashed w-full gap-2 font-semibold text-green-600">
+          <Icon name="plus" size={18} />
           {addLabel}
         </button>
       </div>
@@ -1446,13 +1513,13 @@ export function SurahPicker({
       {entries.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {entries.map((e, i) => (
-            <span key={i} className="flex items-center gap-2 pt-2 pr-2 pb-2 pl-3 rounded-full bg-accent-muted text-accent text-small font-medium">
+            <span key={i} className="flex items-center gap-2 ps-3 max-lg:min-h-11 rounded-full bg-accent-muted text-green-600 text-small font-medium">
               {e.kind === 'juz'
                 ? `${t('homework.juz')} ${fmtNum(e.juz)}`
                 : `${getSurahName(e.surah, locale)}${e.ayah_start ? ` ${fmtNum(e.ayah_start)}–${fmtNum(e.ayah_end!)}` : ` ${t('homework.whole')}`}`}
               <button onClick={() => onChange(entries.filter((_, j) => j !== i))} aria-label={t('memorization.remove')}
-                      className="flex items-center justify-center w-4.5 h-4.5 rounded-full text-muted text-caption leading-none cursor-pointer">
-                ×
+                      className="flex items-center justify-center size-8 max-lg:size-11 rounded-full border-0 bg-transparent cursor-pointer">
+                <Icon name="x" size={16} />
               </button>
             </span>
           ))}
@@ -1550,26 +1617,27 @@ function ExamsPanel({
   return (
     <div className="flex flex-col gap-2">
       {!scheduling && (
-        <button onClick={() => setScheduling(true)} className="btn btn-primary btn-lg self-center">
+        <button onClick={() => setScheduling(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
           {t('exam.schedule')}
         </button>
       )}
       {scheduling && (
-        <div className="card flex flex-col gap-3 p-4 animate-fade-in-scale origin-top">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted">{t('exam.date')}</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input min-h-10" />
-          </label>
-          <ExamCoveragePicker onChange={setEntries} locale={locale} />
+        <FormSheet title={t('exam.schedule')} onClose={() => setScheduling(false)} footer={
           <div className="flex gap-2">
-            <ActionButton onClick={handleSchedule} disabled={busy || !date || entries.length === 0} className="btn btn-primary btn-lg">
+            <ActionButton onClick={handleSchedule} disabled={busy || !date || entries.length === 0} className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13">
               {t('exam.schedule')}
             </ActionButton>
-            <button onClick={() => setScheduling(false)} className="btn btn-ghost btn-lg">
+            <button onClick={() => setScheduling(false)} className="btn btn-ghost btn-lg max-lg:hidden">
               {t('common.cancel')}
             </button>
           </div>
-        </div>
+        }>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-secondary">{t('exam.date')}</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input min-h-11" />
+          </label>
+          <ExamCoveragePicker onChange={setEntries} locale={locale} />
+        </FormSheet>
       )}
 
       <SectionTitle>{t('exam.title')}</SectionTitle>
@@ -1637,7 +1705,7 @@ function ExamCoveragePicker({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex-1 min-w-0">
           <SegmentedControl
             options={[
@@ -1648,52 +1716,52 @@ function ExamCoveragePicker({
             onChange={(k) => { setMode(k as 'surah' | 'juz'); setIsRange(false); }}
           />
         </div>
-        <button type="button" onClick={() => setIsRange((v) => !v)} aria-pressed={isRange}
-                className={isRange ? 'btn btn-primary shrink-0' : 'btn btn-outline shrink-0'}>
-          {locale === 'ar' ? 'نطاق' : 'Range'}
-        </button>
+        <label className="flex items-center gap-2.5 min-h-11 lg:min-h-0 text-small text-secondary cursor-pointer">
+          <input type="checkbox" checked={isRange} onChange={(e) => setIsRange(e.target.checked)} className="size-5 accent-accent" />
+          {t(mode === 'juz' ? 'homework.severalJuz' : 'homework.several')}
+        </label>
       </div>
 
-      <div className="flex flex-wrap gap-3 items-end">
+      <div className="flex flex-wrap gap-3 items-end max-lg:grid max-lg:grid-cols-2">
         {mode === 'juz' ? (isRange ? (<>
-          <label className="flex flex-col gap-1.5 w-22.5">
-            <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'من جزء' : 'From juz'}</span>
+          <label className="flex flex-col gap-1.5 w-22.5 max-lg:w-full">
+            <span className="text-xs font-medium text-secondary">{t('homework.fromJuz')}</span>
             <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juz}
                    onChange={(e) => setJuz(clampJuz(Number(e.target.value)))} className="input min-h-11 w-full" />
           </label>
-          <label className="flex flex-col gap-1.5 w-22.5">
-            <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'إلى جزء' : 'To juz'}</span>
+          <label className="flex flex-col gap-1.5 w-22.5 max-lg:w-full">
+            <span className="text-xs font-medium text-secondary">{t('homework.toJuz')}</span>
             <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juzEnd}
                    onChange={(e) => setJuzEnd(clampJuz(Number(e.target.value)))} className="input min-h-11 w-full" />
           </label>
         </>) : (
-          <label className="flex flex-col gap-1.5 w-30">
+          <label className="flex flex-col gap-1.5 w-30 max-lg:w-full max-lg:col-span-2">
             <span className="text-xs font-medium text-secondary">{t('homework.juz')}</span>
             <input type="number" inputMode="numeric" min={1} max={TOTAL_JUZ} value={juz}
                    onChange={(e) => setJuz(clampJuz(Number(e.target.value)))} className="input min-h-11 w-full" />
           </label>
         )) : (isRange ? (<>
-          <label className="flex flex-col gap-1.5 flex-1 min-w-40">
-            <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'من سورة' : 'From surah'}</span>
+          <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
+            <span className="text-xs font-medium text-secondary">{t('homework.fromSurah')}</span>
             <SurahCombobox fluid value={surah} onChange={setSurah} locale={locale} placeholder={t('homework.searchSurah')} />
           </label>
-          <label className="flex flex-col gap-1.5 flex-1 min-w-40">
-            <span className="text-xs font-medium text-secondary">{locale === 'ar' ? 'إلى سورة' : 'To surah'}</span>
+          <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
+            <span className="text-xs font-medium text-secondary">{t('homework.toSurah')}</span>
             <SurahCombobox fluid value={surahEnd} onChange={setSurahEnd} locale={locale} placeholder={t('homework.searchSurah')} />
           </label>
         </>) : (<>
-          <label className="flex flex-col gap-1.5 flex-1 min-w-40">
+          <label className="flex flex-col gap-1.5 flex-1 min-w-40 max-lg:col-span-2">
             <span className="text-xs font-medium text-secondary">{t('homework.modeSurah')}</span>
             <SurahCombobox fluid value={surah} onChange={pickSurah} locale={locale} placeholder={t('homework.searchSurah')} />
           </label>
-          <label className="flex flex-col gap-1.5 w-19">
+          <label className="flex flex-col gap-1.5 w-19 max-lg:w-full">
             <span className="text-xs font-medium text-secondary">{t('log.ayahFrom')}</span>
             <input type="number" inputMode="numeric" min={1} max={max} value={startText}
                    onChange={(e) => setStartText(e.target.value)}
                    onBlur={() => setStartText(String(coerce(startText, 1)))}
                    className="input min-h-11 w-full" />
           </label>
-          <label className="flex flex-col gap-1.5 w-19">
+          <label className="flex flex-col gap-1.5 w-19 max-lg:w-full">
             <span className="text-xs font-medium text-secondary">{t('log.ayahTo')}</span>
             <input type="number" inputMode="numeric" min={1} max={max} value={endText}
                    onChange={(e) => setEndText(e.target.value)}
@@ -1779,11 +1847,11 @@ export function ExamCard({
       // eslint-disable-next-line shadcn/no-inline-styles -- per-exam view-transition name
       style={{ viewTransitionName: vtName('exam', exam.id) }}>
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 text-start bg-transparent border-none cursor-pointer p-0">
-        <DateChip iso={exam.scheduled_date} locale={locale} />
+        <DateChip iso={`${exam.scheduled_date}T00:00`} locale={locale} />
         <span className="flex flex-col gap-0.5 min-w-0 flex-1">
           <span className="text-sm font-medium truncate text-primary">{target}</span>
           <span className="text-xs text-muted">
-            {fmtNum(new Date(exam.scheduled_date).toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' }))}
+            {fmtWeekday(exam.scheduled_date, locale)} {fmtDay(exam.scheduled_date, locale)}
           </span>
         </span>
         {/* eslint-disable-next-line shadcn/no-inline-styles -- status colours from data map */}
@@ -1844,6 +1912,13 @@ export function ExamCard({
 
 // --- A single student log with an inline grader (G1-G4) -----------------------
 
+/** "Memorization · Al-Mulk 1–30": what a log covers, by name when the surah is known. */
+export function LogTitle({ log: l }: { log: ProgressLog }) {
+  const { t, locale, fmtNum } = useI18n();
+  const ayahs = l.ayah_start ? ` ${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : '';
+  return <>{t(`logType.${l.log_type}`)} · {l.surah ? `${getSurahName(l.surah, locale)}${ayahs}` : pageRange(t, l.page_start, l.page_end)}</>;
+}
+
 // Exported for SubStudent (0013 C4): it already takes the grade labels as a
 // prop, so the covering sub can render the identical control from the RPC's
 // teacher_statuses without ever reading `circle`.
@@ -1856,7 +1931,7 @@ export function GradeableLog({
   // Top divider only when stacked among sibling logs; standalone cards omit it.
   divided?: boolean;
 }) {
-  const { t, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   const [status, setStatus] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1879,19 +1954,19 @@ export function GradeableLog({
     <div className={`flex flex-col gap-1 ${divided ? 'border-t border-subtle pt-2' : ''}`}>
       <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0">
         <span className="text-sm font-medium text-primary">
-          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`}
-          {l.surah && l.ayah_start ? ` · ${fmtNum(l.surah)}:${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : ''}
+          <LogTitle log={l} />
+          <span className="block text-xs font-normal text-muted">{pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}</span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {!l.reviewed_at && <span className="badge text-micro bg-accent-muted text-accent">{t('grade.needsReview')}</span>}
-          <span className="text-xs text-muted">{fmtNum(l.log_date)}</span>
+          {!l.reviewed_at && <span className="badge text-micro bg-warning-muted text-warning-strong">{t('grade.needsReview')}</span>}
+          {l.reviewed_at && l.teacher_status && !open && <span className="text-xs"><GradeMark label={l.teacher_status} statuses={statuses} /></span>}
           <Chevron open={open} />
         </span>
       </button>
 
       {open && (<>
-      {l.student_status && <div className="text-xs text-secondary">{l.student_status}</div>}
-      {l.student_notes && <div className="text-xs text-secondary">{l.student_notes}</div>}
+      {l.student_status && <div dir="auto" className="text-xs text-secondary">{l.student_status}</div>}
+      {l.student_notes && <div dir="auto" className="text-xs text-secondary">{l.student_notes}</div>}
 
       {l.reviewed_at ? (
         // Locked/graded — mirrors the student-side treatment (G4).
@@ -1907,7 +1982,7 @@ export function GradeableLog({
         <div className="flex flex-col gap-2 mt-1">
           <GradeButtons statuses={statuses} value={status} onPick={setStatus} disabled={busy} />
           <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t('grade.comment')} className="input input-sm min-h-8" />
-          <ActionButton onClick={handleGrade} disabled={busy || !status} className="btn btn-primary btn-sm self-start">
+          <ActionButton onClick={handleGrade} disabled={busy || !status} className="btn btn-primary btn-sm self-start max-lg:self-stretch">
             {t('grade.markReviewed')}
           </ActionButton>
         </div>

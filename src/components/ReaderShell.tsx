@@ -438,11 +438,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               <div id="mobile-panel-buttons" className="lg:hidden flex gap-2 mb-4 empty:hidden *:flex-1 [&>[data-testid=sets-card-button]]:order-first [&>[data-testid=share-card-button]]:order-last" />
               <div id="sets-card-portal" className="lg:mb-4 lg:empty:mb-0" />
               {children}
-              <footer
-                className="lg:hidden w-full text-center text-caption tracking-wider uppercase border-t mt-6 py-3 text-muted border-subtle bg-surface-app"
-              >
-                HifthCompanion © 2026
-              </footer>
             </div>
           </>
         )}

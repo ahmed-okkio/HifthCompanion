@@ -33,7 +33,11 @@ function PageBehind({ dim = false }: { dim?: boolean }) {
   );
 }
 
-const Ring = 'ring-[3px] ring-[#ff9500] ring-offset-2 ring-offset-white animate-pulse';
+const Ring = 'ring-[3px] ring-[#ff9500] ring-offset-2 ring-offset-white';
+
+function Glyph({ d }: { d: string }) {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+}
 
 function ShareIcon({ className = '' }: { className?: string }) {
   return (
@@ -55,14 +59,14 @@ export function IosStepShare() {
       <PageBehind />
       <div className="absolute inset-x-0 bottom-0 bg-white/95 border-t border-[#d1d1d6] px-3 pt-2 pb-5">
         <div className="rounded-xl bg-[#e9e9ee] text-center text-[11px] py-1.5 mb-2">
-          🔒 hifth-companion.vercel.app
+          hifth-companion.vercel.app
         </div>
         <div className="flex justify-between items-center px-2 text-[#007aff] text-lg">
-          <span>‹</span>
-          <span className="opacity-30">›</span>
+          <Glyph d="M15 5l-7 7 7 7" />
+          <span className="opacity-30"><Glyph d="M9 5l7 7-7 7" /></span>
           <span className={`rounded-md p-1 ${Ring}`}><ShareIcon /></span>
-          <span>📖</span>
-          <span>⧉</span>
+          <Glyph d="M3 5h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z" />
+          <Glyph d="M8 8V4h12v12h-4M4 8h12v12H4z" />
         </div>
       </div>
     </Phone>
@@ -85,7 +89,7 @@ export function IosStepAddToHome() {
         <div className="rounded-xl bg-white text-[12px] divide-y divide-[#e5e5ea]">
           {rows.map(r => <div key={r} className="px-3 py-2">{r}</div>)}
           <div className={`px-3 py-2 flex justify-between items-center rounded-lg font-medium ${Ring}`}>
-            Add to Home Screen <span className="text-base leading-none">⊞</span>
+            Add to Home Screen <Glyph d="M4 4h16v16H4zM12 8v8M8 12h8" />
           </div>
         </div>
       </div>
@@ -98,7 +102,7 @@ export function IosStepConfirm() {
     <Phone>
       <div className="flex justify-between items-center px-3 py-3 text-[12px] bg-[#f9f9f9] border-b border-[#d1d1d6]">
         <span className="text-[#007aff]">Cancel</span>
-        <span className="font-semibold text-[11px] whitespace-nowrap">Add to Home Screen</span>
+        <span className="font-semibold text-[10px] whitespace-nowrap">Add to Home Screen</span>
         <span className={`text-[#007aff] font-semibold rounded-md px-1.5 ${Ring}`}>Add</span>
       </div>
       <div className="m-3 rounded-xl bg-white p-3 flex gap-3 items-center">

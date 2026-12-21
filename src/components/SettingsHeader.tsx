@@ -11,7 +11,8 @@ import type { MessageKey } from '@/lib/i18n/dictionaries';
 
 export default function SettingsHeader() {
   const { t } = useI18n();
-  return <PageHeader title={t('common.settings')} subtitle={t('settings.subtitle')} />;
+  // The phone app bar already says "Settings".
+  return <div className="hidden lg:block"><PageHeader title={t('common.settings')} subtitle={t('settings.subtitle')} /></div>;
 }
 
 /** An uppercase section label above a card. */

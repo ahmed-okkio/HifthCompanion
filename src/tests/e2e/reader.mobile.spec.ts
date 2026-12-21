@@ -26,8 +26,13 @@ function listenForErrors(page: Page) {
   });
 }
 
+// The Google-hosted Arabic font (surah names) fails CORS preflight under the suite-wide x-e2e-test header.
+const stubFonts = (page: Page) => page.route('https://fonts.gstatic.com/**', (r) =>
+    r.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } }));
+
 test.describe('Mobile reader layout (Pixel 5)', () => {
   test.beforeEach(async ({ page }) => {
+    await stubFonts(page);
     await page.goto('/reader/1');
     await page.waitForLoadState('networkidle');
   });
@@ -131,7 +136,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/reader/294');
     const capsule = page.getByRole('button', { name: 'Open surah list' });
-    await expect(capsule).toHaveText('Al-KahfJuz 15');
+    await expect(capsule).toHaveText('Al-KahfPage 294 · Juz 15');
     await expect(page.getByTitle('Click to jump to page')).toBeHidden();
     for (const width of [768, 1000, 360]) { // tablets too: one row, nothing pushed off-screen
       await page.setViewportSize({ width, height: 780 });
@@ -389,7 +394,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
 test.describe('Mobile share view (Pixel 5)', () => {
   // 0016 M7: the share view reads the set client-side; a covering substitute gets the read-only view.
-  test.beforeEach(async ({ page }) => { await seedShare(page.request, 'readonly', 'test-set'); await actAsSubstitute(page); });
+  test.beforeEach(async ({ page }) => { await stubFonts(page); await seedShare(page.request, 'readonly', 'test-set'); await actAsSubstitute(page); });
 
   // (e) Share view loads at mobile width, surah control present, no horizontal overflow
   test('(e) share view loads at mobile width with surah control', async ({ page }) => {

@@ -55,7 +55,7 @@ const isAction = (req: Request) => req.method() === 'POST' && 'next-action' in r
 
 // An enabled Done disc = an outstanding wird's control (done cards are disabled).
 const outstandingDone = (page: Page) =>
-  page.locator('button[aria-label="Done"]:not([disabled])');
+  page.locator('button[aria-label="Mark as read"]:not([disabled])');
 
 test.describe('Wird daily screen', () => {
   test('O5: completing a wird advances the position and clears the card', async ({ page }) => {
@@ -216,6 +216,25 @@ test.describe('Wird daily screen', () => {
     await expect(page.getByText('Waiting since yesterday')).toHaveCount(1);
   });
 
+  test('undo: marking the last wird read by mistake can be taken back', async ({ page }) => {
+    guardConsole(page);
+    await reset(page, [seedWird('w-undo', 'Undo wird', 10)]);
+
+    await page.goto('/wird');
+    await streamSettled(page);
+    await outstandingDone(page).click();
+    await expect(page.getByRole('heading', { name: 'All done today' })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('10 pages to go')).toBeVisible();
+
+    // The entry is gone on the server too, not just on screen.
+    await page.waitForLoadState('networkidle');
+    await page.reload();
+    await streamSettled(page);
+    await expect(outstandingDone(page)).toBeEnabled();
+    await expect(page.getByText('10 pages to go')).toBeVisible();
+  });
+
   test('create: New wird works again after a create, with a fresh form', async ({ page }) => {
     guardConsole(page);
     await reset(page, [seedWird('w-first', 'First wird', 10)]);
@@ -224,11 +243,11 @@ test.describe('Wird daily screen', () => {
     await streamSettled(page);
     const dialog = page.getByRole('dialog', { name: 'New wird' });
     for (const name of ['Second wird', 'Third wird']) {
-      await page.getByRole('button', { name: 'Options' }).click();
+      await page.getByRole('button', { name: 'Manage' }).click();
       await page.getByRole('menuitem', { name: 'New wird' }).click();
       await expect(dialog.getByLabel('Name')).toHaveValue(''); // not the last create's name
-      // The modal scrim covers the Options gear: a tap there hits the dialog, not the gear.
-      const gear = await page.getByRole('button', { name: 'Options' }).boundingBox();
+      // The modal scrim covers the Manage button: a tap there hits the dialog, not the gear.
+      const gear = await page.getByRole('button', { name: 'Manage' }).boundingBox();
       expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role=dialog]'),
         [gear!.x + gear!.width / 2, gear!.y + gear!.height / 2])).toBe(true);
       await dialog.getByLabel('Name').fill(name);
@@ -247,8 +266,8 @@ test.describe('Wird daily screen', () => {
     await page.getByRole('button', { name: 'New wird' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'New wird' });
     await dialog.getByLabel('Name').fill('Night surahs');
-    await dialog.getByRole('button', { name: 'Sūras' }).click();
-    const add = dialog.getByPlaceholder('Add a sūra…');
+    await dialog.getByRole('button', { name: 'Surahs' }).click();
+    const add = dialog.getByPlaceholder('Add a surah…');
     for (const q of ['114', '67', '1']) {
       await add.fill(q);
       await add.press('Enter');
@@ -299,12 +318,12 @@ test.describe('Wird daily screen', () => {
     const start = dialog.getByRole('spinbutton', { name: 'Start from page' });
     const stepper = dialog.locator('label').filter({ hasText: 'Start from page' });
     await start.fill('2');
-    await stepper.getByRole('button', { name: '+' }).click();
+    await stepper.getByRole('button', { name: 'Increase' }).click();
     await expect(start).toHaveValue('3');
-    await stepper.getByRole('button', { name: '+' }).click();
+    await stepper.getByRole('button', { name: 'Increase' }).click();
     await expect(start).toHaveValue('604');
     await expect(dialog.getByTestId('start-page-content')).toHaveText('Al-Ikhlaas 1–4 · Al-Falaq 1–5 · An-Naas 1–6');
-    await stepper.getByRole('button', { name: '−' }).click();
+    await stepper.getByRole('button', { name: 'Decrease' }).click();
     await expect(start).toHaveValue('3');
     await dialog.getByRole('button', { name: 'Create' }).click();
 
@@ -357,7 +376,7 @@ test.describe('Wird daily screen', () => {
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
       // Both controls fully on screen, not clipped below the fold.
       await expect(outstandingDone(page)).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole('button', { name: 'Options' })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: 'Manage' })).toBeInViewport({ ratio: 1 });
     }
 
     // Android PWA after pull-to-refresh: dvh resolves taller than the visible
@@ -368,10 +387,10 @@ test.describe('Wird daily screen', () => {
     await page.addStyleTag({ content: '.min-h-dvh { min-height: calc(100dvh + 46px); }' });
     await expect(page.getByText('10 pages to go')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
-    await expect(page.getByRole('button', { name: 'Options' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Manage' })).toBeInViewport({ ratio: 1 });
 
     // Outcome, not just presence: the options menu opens and Done completes.
-    await page.getByRole('button', { name: 'Options' }).click();
+    await page.getByRole('button', { name: 'Manage' }).click();
     await expect(page.getByRole('menu')).toBeVisible();
     await page.keyboard.press('Escape');
     await outstandingDone(page).click();
@@ -585,7 +604,7 @@ test.describe('Wird pen editor', () => {
 
     await page.goto('/wird/manage');
     await streamSettled(page);
-    await page.getByRole('button', { name: '+ Add a day' }).click();
+    await page.getByRole('button', { name: 'Log a past day' }).click();
     const sheet = page.getByTestId('portion-sheet');
     await expect(sheet.getByRole('heading', { name: 'Log a past day' })).toBeVisible();
     const written = page.waitForResponse((r) => isAction(r.request()), { timeout: 20000 });

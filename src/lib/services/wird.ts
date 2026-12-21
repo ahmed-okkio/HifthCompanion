@@ -149,6 +149,17 @@ export async function deleteWirdEntry(entryId: string): Promise<void> {
 }
 
 /**
+ * Take back today's Done: hard-delete today's entries, which re-opens the portion.
+ * shortcut: a read that crossed into the next pass also loses the old pass's tail;
+ * reopen that pass here if it ever matters.
+ */
+export async function undoWirdToday(wirdId: string): Promise<void> {
+  const supabase = await createClientAction();
+  const { error } = await supabase.from('wird_entry').delete().eq('wird_id', wirdId).eq('entry_date', await todayLocal());
+  if (error) throw error;
+}
+
+/**
  * Edit a wird's name, scope and rate. Name and rate change in place. A scope
  * change restarts the current pass on the new range (cycle_seq bumps, position
  * resets to the new start) — past entries are untouched (E6), they simply no longer count toward the new cycle's position.

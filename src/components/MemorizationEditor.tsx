@@ -5,7 +5,7 @@ import { useI18n } from '@/components/I18nProvider';
 import type { MemorizedRange } from '@/types';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_SURAHS, getSurahName } from '@/lib/quran';
 import { juzToRanges, normalize, subtractRanges } from '@/lib/memorization';
-import { SectionTitle, SurahCombobox, NumberStepper, Chevron } from '@/components/tracker/ui';
+import { SectionTitle, SurahCombobox, NumberStepper, Chevron, Icon } from '@/components/tracker/ui';
 
 /**
  * Three-step memorization editor (PRD 0008, revised UX).
@@ -146,9 +146,12 @@ export default function MemorizationEditor({
   };
 
   const shift = (rtl ? step : -step) * 100;
+  // Panes sit side by side; the two off screen take no height, so a short step leaves no gap.
+  const pane = (i: number) => `shrink-0 basis-full min-w-0 ${step === i ? '' : 'h-0 overflow-hidden'}`;
 
   return (
     <div className="flex flex-col gap-5">
+      <span className="-mb-3 text-caption font-semibold text-secondary">{t('onboarding.step', { n: step + 1, total: LAST_STEP + 1 })}</span>
       {/* Clip the sliding panes horizontally, but leave the bottom open so an
           open combobox dropdown can overflow downward instead of being cut. */}
       <div className="[clip-path:inset(0_0_-1000px_0)]">
@@ -158,7 +161,7 @@ export default function MemorizationEditor({
           style={{ transform: `translateX(${shift}%)` }}
         >
           {/* ── Step 1: fully-memorized juz ──────────────────────────────── */}
-          <div className="shrink-0 basis-full min-w-0" aria-hidden={step !== 0}>
+          <div className={pane(0)} inert={step !== 0}>
             <div className="flex flex-col gap-2">
               <h2 className="text-body font-bold text-primary">
                 {t('memorization.step1Title')}
@@ -179,7 +182,7 @@ export default function MemorizationEditor({
                       aria-pressed={on}
                       tabIndex={step === 0 ? 0 : -1}
                       className={`flex items-center justify-center aspect-square rounded-md text-body font-bold cursor-pointer border transition-all duration-(--duration-fast) ease-out ${
-                        on ? 'border-accent bg-accent text-accent-contrast' : 'border-default text-muted'
+                        on ? 'border-green-600 bg-green-600 text-accent-contrast' : 'border-default text-secondary'
                       }`}
                     >
                       {fmtNum(j)}
@@ -223,7 +226,7 @@ export default function MemorizationEditor({
           </div>
 
           {/* ── Step 2: add extra surah/ayah ranges ──────────────────────── */}
-          <div className="shrink-0 basis-full min-w-0" aria-hidden={step !== 1}>
+          <div className={pane(1)} inert={step !== 1}>
             <div className="flex flex-col gap-2">
               <h2 className="text-body font-bold text-primary">
                 {t('memorization.step2Title')}
@@ -231,7 +234,7 @@ export default function MemorizationEditor({
               <p className="text-body text-secondary">
                 {t('memorization.step2Hint')}
               </p>
-              <div className="flex flex-wrap items-end gap-2 mt-1">
+              <div className="flex flex-wrap items-end gap-2 mt-1 max-lg:grid max-lg:grid-cols-2 max-lg:*:first:col-span-2 max-lg:*:last:col-span-2">
                 <SurahCombobox
                   value={surah}
                   onChange={pickSurah}
@@ -246,7 +249,7 @@ export default function MemorizationEditor({
                   onClick={addExtra}
                   disabled={!surah}
                   tabIndex={step === 1 ? 0 : -1}
-                  className={`btn btn-primary ${surah ? 'opacity-100' : 'opacity-50'}`}
+                  className="btn btn-primary"
                 >
                   {t('memorization.add')}
                 </button>
@@ -257,16 +260,16 @@ export default function MemorizationEditor({
                   {extras.map((r, i) => (
                     <span
                       key={`${r.surah}-${r.from}-${r.to}`}
-                      className="badge gap-2 pl-3 pr-2 py-1.5 text-small font-medium bg-accent-muted text-accent"
+                      className="badge gap-1 ps-3 pe-1 text-small font-medium bg-accent-muted text-green-600"
                     >
                       {extraLabel(r)}
                       <button
                         type="button"
                         aria-label={t('memorization.remove')}
                         onClick={() => removeExtra(i)}
-                        className="flex items-center justify-center size-4.5 rounded-full text-muted text-caption leading-none"
+                        className="flex items-center justify-center size-8 max-lg:size-11 rounded-full"
                       >
-                        ×
+                        <Icon name="x" size={16} />
                       </button>
                     </span>
                   ))}
@@ -276,7 +279,7 @@ export default function MemorizationEditor({
           </div>
 
           {/* ── Step 3: weakest surahs ───────────────────────────────────── */}
-          <div className="shrink-0 basis-full min-w-0" aria-hidden={step !== 2}>
+          <div className={pane(2)} inert={step !== 2}>
             <div className="flex flex-col gap-2">
               <h2 className="text-body font-bold text-primary">
                 {t('memorization.step3Title')}
@@ -290,7 +293,7 @@ export default function MemorizationEditor({
                 </p>
               ) : (
                 <>
-                  <div className="mt-1 max-w-60">
+                  <div className="mt-1 lg:max-w-60">
                     <SurahCombobox
                       value={0}
                       onChange={(s) => s && addWeak(s)}
@@ -305,16 +308,16 @@ export default function MemorizationEditor({
                       {[...weakest].sort((a, b) => a - b).map((s) => (
                         <span
                           key={s}
-                          className="badge gap-2 pl-3 pr-2 py-1.5 text-small font-medium bg-danger-muted text-danger"
+                          className="badge gap-1 ps-3 pe-1 text-small font-medium bg-danger-muted text-danger"
                         >
                           {getSurahName(s, locale)}
                           <button
                             type="button"
                             aria-label={t('memorization.remove')}
                             onClick={() => removeWeak(s)}
-                            className="flex items-center justify-center size-4.5 rounded-full text-muted text-caption leading-none"
+                            className="flex items-center justify-center size-8 max-lg:size-11 rounded-full"
                           >
-                            ×
+                            <Icon name="x" size={16} />
                           </button>
                         </span>
                       ))}

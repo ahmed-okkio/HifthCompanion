@@ -7,16 +7,16 @@
  * stacking order: AppHeader full-width on top, then a 72px NavRail BELOW it on
  * the left (sticky), with content to its right. Mirrors ReaderShell so the rail
  * never overlaps the header.
- *   - mobile: a hamburger in the header opens MobileNavDrawer
+ *   - mobile: MobileTabBar at the bottom, and the header names the page
  *
  * The reader keeps its own ReaderShell layout; this is only for the simpler
  * scrolling pages.
  */
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import AppHeader, { type Crumb } from './AppHeader';
 import NavRail from './NavRail';
-import MobileNavDrawer from './MobileNavDrawer';
+import MobileTabBar from './MobileTabBar';
 import InstallBanner from './InstallBanner';
 import NotifyBanner from './NotifyBanner';
 
@@ -37,14 +37,11 @@ export default function AppShell({
   secondRail?: ReactNode;
   children: ReactNode;
 }) {
-  const [navOpen, setNavOpen] = useState(false);
-
   return (
-    <div className="app-shell flex flex-col min-h-dvh overflow-x-hidden bg-surface-app">
+    <div className="app-shell flex flex-col min-h-dvh overflow-x-clip lg:overflow-x-hidden bg-surface-app">
       {/* Header on top, full width (sticky) */}
       <AppHeader
         breadcrumb={breadcrumb}
-        onOpenNav={() => setNavOpen(true)}
         right={
           <>
             {actions}
@@ -70,11 +67,12 @@ export default function AppShell({
         {secondRail && <div className="flex-shrink-0 relative z-20">{secondRail}</div>}
         {/* flex-col so a full-height page child (h-full / flex-1) resolves its
             height on mobile, where the shell's height comes from flex-growth in
-            a min-h-dvh column, not a definite height. */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">{children}</div>
+            a min-h-dvh column, not a definite height. clip, not hidden, on mobile:
+            hidden would make a scroll container and kill the pages' sticky tabs. */}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-clip lg:overflow-hidden">{children}</div>
       </div>
 
-      <MobileNavDrawer open={navOpen} onOpenChange={setNavOpen} />
+      <MobileTabBar />
     </div>
   );
 }

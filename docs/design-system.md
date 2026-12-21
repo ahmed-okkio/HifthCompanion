@@ -23,18 +23,20 @@ exists.
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `--green-600` | `#0F8A67` | primary brand green (`--accent`, `--accent-solid`, `--text-accent`) |
-| `--green-700` | `#0D7A5B` | hover (`--accent-hover`) |
-| `--green-800` | `#0B694E` | pressed |
-| `--teal-600` | `#0D9488` | `.btn-primary` gradient second stop |
+| `--green-600` | `#0B7556` | primary brand green, 5.7:1 on white so it can carry text (`--accent`, `--accent-solid`, `--text-accent`) |
+| `--green-700` | `#0A6549` | hover (`--accent-hover`) |
+| `--green-800` | `#08523B` | pressed |
+| `--teal-600` | `#0B7A6E` | `.btn-primary` gradient second stop |
 | `--green-soft` | `#ECFDF5` | soft green background (active states) |
 
 **Status**
 
 | Token | Value |
 |-------|-------|
-| `--success` | `#10B981` |
-| `--danger-500` | `#EF4444` (alias `--danger`) |
+| `--success` | `#047857` (text-safe) |
+| `--danger-500` | `#EF4444` (mark red) |
+| `--danger` | `#C81E1E` (text-safe) |
+| `--warning-strong` | `#92400E` (warning text) |
 | `--warning` | `#F59E0B` |
 | `--blue-500` | `#3B82F6` |
 | `--purple-500` | `#8B5CF6` |
@@ -58,7 +60,7 @@ exists.
 |-------|-----------|
 | `--text-primary` | `--neutral-900` |
 | `--text-secondary` | `--neutral-600` |
-| `--text-muted` | `--neutral-500` |
+| `--text-muted` | `#5B6473` (6:1 on white; `--neutral-500` fails on the app background) |
 | `--text-accent` | `--green-600` |
 | `--accent-contrast` | `#FFFFFF` — text/icon color on any accent/solid fill |
 
@@ -227,3 +229,10 @@ From the audit (PRD 0012); see the PRD for full context.
   re-point the aliases, no component changes — but that is future work, not shipped here.
 - No bulk migration of the existing inline `style={{}}` uses; they migrate per-feature as
   files are touched.
+
+### Phone (below lg)
+
+- Type steps one size larger (`--type-body-size` 16px … `--type-micro-size` 12px) and controls at least 44px.
+- Navigation is the bottom `MobileTabBar` (`--tab-bar-h`) plus an app bar with the page title; pages hide their own h1.
+- Forms open as bottom sheets (`FormSheet` in `tracker/ui.tsx`, `--animate-sheet-up`).
+- The wird `.btn-circle` becomes a full-width labelled button; desktop keeps the 72px disc.

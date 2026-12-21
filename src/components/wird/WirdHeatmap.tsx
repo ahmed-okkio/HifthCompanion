@@ -37,7 +37,7 @@ export default function WirdHeatmap({ doneDates, weeks = 16 }: { doneDates: stri
       <span
         key={`l${row}`}
         aria-hidden
-        className="text-micro font-semibold text-muted text-end self-center leading-none"
+        className="text-caption font-semibold text-secondary text-end self-center leading-none"
       >
         {dayLabel(row)}
       </span>,
@@ -53,18 +53,28 @@ export default function WirdHeatmap({ doneDates, weeks = 16 }: { doneDates: stri
           title={iso}
           data-done={filled || undefined}
           // out-of-range future days: hold the slot, draw nothing
-          className={`aspect-square min-w-0 rounded-xs ${filled ? 'bg-green-600' : 'bg-neutral-200'} ${future ? 'opacity-0' : ''}`}
+          className={`min-w-0 rounded-xs ${filled ? 'bg-green-600' : 'bg-neutral-200'} ${future ? 'opacity-0' : ''}`}
         />,
       );
     }
   }
 
+  const month = localISO(new Date(today.getTime() - 29 * DAY_MS));
+  const recent = [...done].filter((d) => d >= month && d <= todayIso).length;
+
   return (
     <div aria-label={t('wird.history')}>
+      <div className="flex items-center justify-between gap-3 mb-2 text-caption text-secondary">
+        <span>{t('wird.read7', { n: recent })}</span>
+        <span aria-hidden className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-xs bg-green-600" />{t('wird.heatRead')}
+        </span>
+      </div>
       <div
-        className="grid auto-rows-fr gap-1 items-stretch"
+        aria-hidden
+        className="grid gap-1 items-stretch"
         // eslint-disable-next-line shadcn/no-inline-styles -- column count from weeks prop
-        style={{ gridTemplateColumns: `14px repeat(${weeks}, 1fr)` }}
+        style={{ gridTemplateColumns: `14px repeat(${weeks}, 1fr)`, gridAutoRows: "1.25rem" }}
       >
         {items}
       </div>

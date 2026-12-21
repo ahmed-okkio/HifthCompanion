@@ -678,6 +678,15 @@ export class MockSupabaseClient {
     if (fn === 'covering_sessions') {
       return await this.from('covering').select('*').eq('substitute_user_id', this.userId);
     }
+    if (fn === 'circle_roster') {
+      const { data: members } = await this.from('membership').select('*').eq('circle_id', args?._circle) as unknown as { data: Row[] };
+      const { data: profiles } = await this.from('profiles').select('*') as unknown as { data: Row[] };
+      const data = members.filter((m) => m.status === 'active').map((m) => {
+        const p = profiles.find((x) => x.id === m.user_id);
+        return { user_id: m.user_id, role: m.role, first_name: p?.first_name ?? null, last_name: p?.last_name ?? null };
+      });
+      return { data, error: null };
+    }
     if (fn === 'user_id_by_email') {
       // Mock: resolve any known e2e identity by email (teacher/student fixtures).
       const email = (args?._email ?? '').toLowerCase();

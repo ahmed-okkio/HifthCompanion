@@ -96,12 +96,22 @@ export default function PushToggle() {
     }
   }
 
+  if (!enabled && Notification.permission === 'denied') {
+    return (
+      <div className="flex flex-col gap-1 pb-3 mb-1 border-b border-subtle">
+        <span className="text-sm font-medium text-primary">{t('push.label')}</span>
+        <span className="text-small text-secondary">{t('push.blockedHelp')}</span>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2 pb-3 mb-1 border-b border-subtle">
+      <span className="text-sm font-medium text-primary">{t('push.label')}</span>
       <button
         onClick={enabled ? disable : enable}
         disabled={busy}
-        className="btn btn-ghost btn-lg self-start"
+        className="btn btn-outline btn-lg self-start"
       >
         {enabled ? t('push.disable') : t('push.enable')}
       </button>

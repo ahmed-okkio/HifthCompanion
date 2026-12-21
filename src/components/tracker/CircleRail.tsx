@@ -60,16 +60,18 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
   // reveals together on first open (rail doesn't pop in before the content). Latches
   // true, so between-circle nav keeps the rail real (content skeleton covers that).
   const { ready } = useCircleReady();
+  // Inside a student the app bar's back arrow leads to the circle; the switcher only takes space.
+  const onStudent = !!pathname?.includes('/student/');
   if (!ready) return <RailSkeleton count={circles.length || 3} />;
 
   return (
     <nav
       aria-label={t('tracker.title')}
-      className="flex justify-center w-full p-3 lg:h-full lg:w-auto lg:items-stretch lg:p-0 overflow-visible"
+      className={`${onStudent ? 'hidden lg:flex' : 'flex'} justify-center w-full lg:h-full lg:w-auto lg:items-stretch overflow-visible`}
     >
       {/* Horizontal strip on mobile, vertical column on desktop. */}
       <div
-        className="thin-scroll flex flex-row lg:flex-col items-center gap-2 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-visible rounded-2xl lg:rounded-none border lg:border-y-0 lg:border-s-0 py-2 px-3 bg-surface-main border-subtle shadow-e1"
+        className="no-scrollbar flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-2 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-visible border-b lg:border-b-0 lg:border-e py-2 px-2 lg:px-3 bg-surface-main border-subtle lg:shadow-e1"
       >
       {circles.map((c) => {
         const active = c.id === selected;
@@ -89,20 +91,14 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
             onMouseLeave={() => setHovered(null)}
             onFocus={() => setHovered(c.id)}
             onBlur={() => setHovered(null)}
-            className={`relative flex-shrink-0 rounded-full transition-transform duration-150 ease-out hover:scale-110 focus-visible:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-green-600 border-0 bg-transparent cursor-pointer p-0${c.pending ? ' opacity-55' : ''}${active ? ' ring-2 ring-green-600 ring-offset-2 ring-offset-surface-app' : ''}`}
+            className={`group relative flex-shrink-0 flex flex-col items-center gap-1.5 max-lg:w-24 max-lg:pt-1 border-0 bg-transparent cursor-pointer p-0 rounded-md lg:rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 lg:focus-visible:ring-offset-2`}
           >
+            <span className={`relative rounded-full transition-transform duration-150 ease-out lg:group-hover:scale-110${c.pending ? ' opacity-55' : ''}${active ? ' ring-2 ring-green-600 ring-offset-2 ring-offset-surface-main' : ''}`}>
             {active && (
-              <>
-                {/* desktop: bar on the inline-start edge; mobile: bar on top of the avatar */}
-                <span
-                  aria-hidden
-                  className="hidden lg:block absolute -start-3 top-1/2 -translate-y-1/2 w-0.75 h-7 rounded-sm bg-green-600"
-                />
-                <span
-                  aria-hidden
-                  className="lg:hidden absolute -top-2.5 left-1/2 -translate-x-1/2 w-7 h-0.75 rounded-sm bg-green-600"
-                />
-              </>
+              <span
+                aria-hidden
+                className="hidden lg:block absolute -start-3 top-1/2 -translate-y-1/2 w-0.75 h-7 rounded-sm bg-green-600"
+              />
             )}
             {c.covering ? (
               <span
@@ -121,6 +117,11 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
                 <Icon name="cap" size={11} />
               </span>
             )}
+            </span>
+            {/* No hover on a phone, so the name is written out. */}
+            <span aria-hidden dir="auto" className={`lg:hidden w-full truncate text-center text-meta leading-tight ${active ? 'font-semibold text-green-600' : 'text-secondary'}`}>
+              {c.covering ? label : c.name}
+            </span>
             <Tooltip show={hovered === c.id} label={label} />
           </button>
         );
@@ -136,9 +137,12 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
         onMouseLeave={() => setHovered(null)}
         onFocus={() => setHovered('__create__')}
         onBlur={() => setHovered(null)}
-        className="relative flex flex-shrink-0 items-center justify-center rounded-full bg-transparent transition duration-150 ease-out hover:scale-110 focus-visible:scale-110 hover:bg-green-soft hover:border-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-green-600 size-11 border border-dashed border-strong cursor-pointer text-green-600"
+        className="group relative flex-shrink-0 flex flex-col items-center gap-1.5 max-lg:w-24 max-lg:pt-1 p-0 border-0 bg-transparent rounded-md lg:rounded-full cursor-pointer text-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
       >
-        <Icon name="plus" size={18} />
+        <span className="flex items-center justify-center size-11 rounded-full border border-dashed border-strong transition duration-150 ease-out lg:group-hover:scale-110 lg:group-hover:bg-green-soft lg:group-hover:border-solid">
+          <Icon name="plus" size={18} />
+        </span>
+        <span aria-hidden className="lg:hidden text-meta leading-tight text-secondary">{t('common.add')}</span>
         <Tooltip show={hovered === '__create__'} label={t('tracker.createCircle')} />
       </button>
       </div>
@@ -156,9 +160,9 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
 /** Skeleton rail — same column geometry as the real rail, shimmer dots for circles. */
 function RailSkeleton({ count }: { count: number }) {
   return (
-    <nav className="flex justify-center w-full p-3 lg:h-full lg:w-auto lg:items-stretch lg:p-0" aria-hidden>
+    <nav className="flex justify-center w-full lg:h-full lg:w-auto lg:items-stretch" aria-hidden>
       <div
-        className="flex flex-row lg:flex-col items-center gap-2 w-full lg:w-auto lg:h-full rounded-2xl lg:rounded-none border lg:border-y-0 lg:border-s-0 py-2 px-3 bg-surface-main border-subtle shadow-e1"
+        className="flex flex-row lg:flex-col items-center gap-2 w-full lg:w-auto lg:h-full max-lg:min-h-22 border-b lg:border-b-0 lg:border-e py-2 px-4 lg:px-3 bg-surface-main border-subtle lg:shadow-e1"
       >
         {Array.from({ length: Math.min(count, 6) }, (_, i) => (
           <Sk key={i} w={44} h={44} r={22} />

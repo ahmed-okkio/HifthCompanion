@@ -25,20 +25,20 @@ export default function SettingsPage() {
   }, [signedOut]);
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-8 sm:py-10 animate-fade-in w-full overflow-y-auto h-full">
-      <div className="flex flex-col gap-8">
+    <main className="max-w-2xl mx-auto px-4 py-4 lg:py-10 animate-fade-in w-full lg:overflow-y-auto lg:h-full">
+      <div className="flex flex-col gap-6 lg:gap-8">
         <SettingsHeader />
         {!d ? (
           <QueryFallback q={q} skeleton={<div className="flex flex-col gap-8">{[0, 1].map((i) => <Sk key={i} h={220} r={16} />)}</div>} />
         ) : (
           <>
-            <SettingsSection labelKey="settings.sectionHifth">
-              <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
-            </SettingsSection>
             <SettingsSection labelKey="settings.sectionNotifications">
-              <EmailPrefsSection key={JSON.stringify(d.emailPrefs)} initial={d.emailPrefs} />
               <PushToggle />
               <WirdReminderRow key={`${d.reminder}-${d.hasWirds}`} initial={d.reminder} hasWirds={d.hasWirds} />
+              <EmailPrefsSection key={JSON.stringify(d.emailPrefs)} initial={d.emailPrefs} />
+            </SettingsSection>
+            <SettingsSection labelKey="settings.sectionHifth">
+              <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
             </SettingsSection>
           </>
         )}

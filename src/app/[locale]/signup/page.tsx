@@ -4,6 +4,7 @@ import { useClientValue } from '@/hooks/useClientValue';
 import { createClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import AuthBrand from '@/components/AuthBrand';
+import PasswordInput from '@/components/PasswordInput';
 import { useI18n } from '@/components/I18nProvider';
 import { safeNext } from '@/lib/nextParam';
 
@@ -23,7 +24,7 @@ export default function SignupPage() {
   const ready = !!firstName.trim() && !!lastName.trim() && !!email && !!password;
 
   async function handleSignup() {
-    if (!ready) return;
+    if (!ready) { setMessage(t('auth.fillIn')); setIsError(true); return; }
     setLoading(true);
     setMessage('');
     const next = safeNext(new URLSearchParams(location.search).get('next'));
@@ -54,41 +55,44 @@ export default function SignupPage() {
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-secondary">
+                <label htmlFor="first-name" className="block text-xs font-semibold mb-1.5 text-secondary">
                   {t('auth.firstName')}
                 </label>
                 <input
                   type="text"
+                  id="first-name"
                   autoComplete="given-name"
                   value={firstName}
                   onChange={e => setFirstName(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSignup()}
-                  placeholder="Omar"
+                  placeholder={t('auth.firstNameHint')}
                   className="input"
                   autoFocus
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1.5 text-secondary">
+                <label htmlFor="last-name" className="block text-xs font-semibold mb-1.5 text-secondary">
                   {t('auth.lastName')}
                 </label>
                 <input
                   type="text"
+                  id="last-name"
                   autoComplete="family-name"
                   value={lastName}
                   onChange={e => setLastName(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSignup()}
-                  placeholder="Ahmed"
+                  placeholder={t('auth.lastNameHint')}
                   className="input"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1.5 text-secondary">
+              <label htmlFor="email" className="block text-xs font-semibold mb-1.5 text-secondary">
                 {t('auth.email')}
               </label>
               <input
+                id="email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -101,18 +105,11 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1.5 text-secondary">
+              <label htmlFor="password" className="block text-xs font-semibold mb-1.5 text-secondary">
                 {t('auth.password')}
               </label>
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSignup()}
-                placeholder="••••••••"
-                className="input"
-              />
+              <PasswordInput id="password" autoComplete="new-password" describedBy="password-rule" value={password} onChange={setPassword} onEnter={handleSignup} />
+              <p id="password-rule" className="mt-1.5 mb-0 text-xs text-secondary">{t('auth.passwordRule')}</p>
             </div>
 
             {message && (
@@ -123,7 +120,7 @@ export default function SignupPage() {
 
             <button
               onClick={handleSignup}
-              disabled={loading || !ready}
+              disabled={loading}
               className="btn btn-primary w-full min-h-11 text-body mt-1"
             >
               {loading ? (
@@ -140,7 +137,7 @@ export default function SignupPage() {
         <p className="text-center mt-5 text-sm text-muted">
           {t('auth.haveAccount')}{' '}
           <Link href={`/login${search}`}
-                className="font-semibold hover:underline text-green-600">
+                className="inline-flex items-center min-h-11 font-semibold hover:underline text-green-600">
             {t('auth.logInLink')}
           </Link>
         </p>

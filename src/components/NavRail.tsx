@@ -160,6 +160,22 @@ export function isRailItemActive(item: RailItemDef, pathname: string): boolean {
   return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(p));
 }
 
+/**
+ * Where a rail item leads: "Circles" goes straight to the last-viewed circle and "My Mushaf"
+ * to the last-read page, so each is a single navigation (one skeleton). /tracker would redirect
+ * to a circle: a double hop that flashes the index skeleton, then blank, then the circle's.
+ * Re-read every render, so each open / pathname change sees the latest value.
+ */
+export function useRailHref() {
+  const lastCircle = useClientValue(() => localStorage.getItem(LAST_CIRCLE_KEY), null);
+  const lastReaderPage = useClientValue(() => localStorage.getItem(LAST_READER_PAGE_KEY), null);
+  return (item: RailItemDef) => {
+    if (item.id === 'circles' && lastCircle) return `/tracker/${lastCircle}`;
+    if (item.id === 'surahs' && lastReaderPage) return `/reader/${lastReaderPage}`;
+    return item.href;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // NavRail component
 // ---------------------------------------------------------------------------
@@ -181,17 +197,7 @@ export default function NavRail({ activeView }: NavRailProps) {
   const routeActiveId = RAIL_ITEMS.find((i) => isRailItemActive(i, pathname))?.id;
   const activeId = pending ?? routeActiveId;
 
-  // Send "Circles" straight to the last-viewed circle so it's a single navigation
-  // (one skeleton). Hitting /tracker instead redirects to a circle — a double hop
-  // that flashes the index skeleton, then blank, then the circle skeleton.
-  // Re-read every render, so each open / pathname change sees the latest value.
-  const lastCircle = useClientValue(() => localStorage.getItem(LAST_CIRCLE_KEY), null);
-  const lastReaderPage = useClientValue(() => localStorage.getItem(LAST_READER_PAGE_KEY), null);
-  const hrefFor = (item: RailItemDef) => {
-    if (item.id === 'circles' && lastCircle) return `/tracker/${lastCircle}`;
-    if (item.id === 'surahs' && lastReaderPage) return `/reader/${lastReaderPage}`;
-    return item.href;
-  };
+  const hrefFor = useRailHref();
 
   const resolveActive = (item: RailItemDef) =>
     activeView !== undefined ? item.id === activeView : item.id === activeId;

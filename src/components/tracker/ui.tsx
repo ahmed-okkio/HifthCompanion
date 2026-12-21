@@ -14,6 +14,9 @@ import type { StatusConfig } from '@/types';
 import { TOTAL_SURAHS, getSurahName } from '@/lib/quran';
 import { useI18n } from '@/components/I18nProvider';
 import { localizeDigits, isLocale } from '@/lib/i18n/config';
+import type { MessageKey } from '@/lib/i18n/dictionaries';
+import { fmtDate, fmtWeekday } from '@/lib/i18n/dates';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import Link from 'next/link';
 
 // Promoted to the shared ui/ folder (first reused outside tracker); re-exported
@@ -46,9 +49,9 @@ export function MushafLink({ page, setId, task }: {
   return (
     <Link
       href={`${setId ? `/share/${setId}` : '/reader'}/${page}${query}`}
-      className="inline-flex items-center gap-1 self-start text-xs text-green-600 no-underline"
+      className="btn btn-outline btn-sm self-start no-underline"
     >
-      <Icon name="book" size={13} />
+      <Icon name="book" size={16} />
       {t('homework.openInMushaf')}
     </Link>
   );
@@ -56,11 +59,76 @@ export function MushafLink({ page, setId, task }: {
 
 /** Badge palette per homework status — open/completed/missed at a glance. */
 export const HOMEWORK_STATUS_STYLE: Record<HomeworkStatus, CSSProperties> = {
-  // Flat, no pill: the "Due" status was being read as a clickable "Open" button.
-  open: { background: 'transparent', color: 'var(--text-muted)', padding: 0, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em' },
+  // Neutral, not accent: a green "Due" was being read as a clickable "Open" button.
+  open: { background: 'var(--neutral-hover)', color: 'var(--text-secondary)' },
   completed: { background: 'rgba(16,185,129,0.12)', color: 'var(--success)' },
   missed: { background: 'var(--danger-muted)', color: 'var(--danger)' },
 };
+
+/** "page 17" / "pages 17–20", digits localized by `t`. */
+export function pageRange(t: (k: MessageKey, v?: Record<string, string | number>) => string, start: number, end: number) {
+  return start === end ? t('wird.pageRangeOne', { range: start }) : t('wird.pageRange', { range: `${start}–${end}` });
+}
+
+/**
+ * A form that interrupts a list: a card in place on desktop; below `lg` a bottom sheet with
+ * its own title, close button and a submit row that stays reachable while the fields scroll.
+ */
+export function FormSheet({ title, onClose, footer, children }: {
+  title: string;
+  onClose: () => void;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+  const isMobile = useIsMobile();
+  const sheet = useRef<HTMLDivElement>(null);
+  // Focus moves into the sheet when it opens and returns to what opened it.
+  useEffect(() => {
+    if (!isMobile) return;
+    const opener = document.activeElement as HTMLElement | null;
+    sheet.current?.focus();
+    return () => opener?.focus?.();
+  }, [isMobile]);
+
+  if (!isMobile) {
+    return (
+      <div className="card flex flex-col gap-4 p-4 animate-fade-in-scale origin-top">
+        {children}
+        {footer}
+      </div>
+    );
+  }
+  return createPortal(
+    <div
+      className="fixed inset-0 z-100 flex flex-col justify-end"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+        if (e.key !== 'Tab' || !sheet.current) return;
+        const els = sheet.current.querySelectorAll<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input, select, textarea, a[href]');
+        const edge = e.shiftKey ? els[0] : els[els.length - 1];
+        if (document.activeElement === edge || document.activeElement === sheet.current && e.shiftKey) {
+          e.preventDefault();
+          (e.shiftKey ? els[els.length - 1] : els[0])?.focus();
+        }
+      }}
+    >
+      <div aria-hidden className="absolute inset-0 bg-overlay touch-none" onClick={onClose} />
+      <div
+        ref={sheet} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+        className="relative flex flex-col max-h-[92dvh] bg-surface-main rounded-t-xl shadow-e3 outline-none animate-sheet-up"
+      >
+        <div className="flex items-center justify-between gap-3 ps-4 pe-2 py-2 border-b border-subtle">
+          <h2 className="m-0 text-heading-m font-bold text-primary">{title}</h2>
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="btn btn-ghost btn-icon"><Icon name="x" size={20} /></button>
+        </div>
+        <div className="flex flex-col gap-4 p-4 pb-8 overflow-y-auto overscroll-contain">{children}</div>
+        <div className="flex-none p-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] border-t border-subtle">{footer}</div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 /** Page hero: large title + optional subtitle, the same altitude the reader
  *  uses for section intros. */
@@ -103,7 +171,7 @@ export function SectionTitle({
   return (
     <div className="flex items-center gap-2">
       <h2
-        className="text-xs font-semibold uppercase tracking-wider text-muted"
+        className="text-xs font-semibold uppercase tracking-wider text-muted max-lg:text-body max-lg:normal-case max-lg:tracking-normal max-lg:text-primary"
       >
         {children}
       </h2>
@@ -216,10 +284,10 @@ export function DateChip({ iso, locale }: { iso: string; locale: string }) {
   return (
     <span
       aria-hidden
-      className="flex flex-col items-center justify-center shrink-0 w-11.5 h-11.5 rounded-md bg-accent-muted text-green-600"
+      className="flex flex-col items-center justify-center shrink-0 min-w-11.5 px-1 h-11.5 max-lg:h-13 rounded-md bg-accent-muted text-green-600"
     >
       <span className="text-micro font-semibold uppercase leading-snug">
-        {d.toLocaleDateString(locale, { weekday: 'short' })}
+        {fmtWeekday(iso, locale, 'short')}
       </span>
       <span className="text-heading-m font-bold leading-none">{localizeDigits(d.getDate(), isLocale(locale) ? locale : 'en')}</span>
     </span>
@@ -354,7 +422,7 @@ export function SurahCombobox({
   return (
     <div ref={wrap} className={`relative max-w-full ${fluid ? 'w-full' : 'w-50'}`}>
       <input
-        className="input input-sm min-h-10 w-full pe-8"
+        className="input input-sm min-h-10 max-lg:min-h-11 w-full pe-8"
         value={open ? query : value ? `${fmtNum(value)}. ${getSurahName(value, locale)}` : ''}
         placeholder={placeholder}
         onFocus={() => {
@@ -475,7 +543,8 @@ export function StatusDot({ color }: { color: string }) {
   );
 }
 
-/** Right-pointing chevron used to mark a row as navigable. Flips under RTL.
+/** Right-pointing chevron used to mark a row as navigable. Flips under RTL (not while open:
+ *  a mirrored quarter turn would point it up).
  *  Pass `open` to rotate it down as a collapse/expand affordance. */
 export function Chevron({ open, color = 'var(--text-muted)' }: { open?: boolean; color?: string } = {}) {
   return (
@@ -488,7 +557,7 @@ export function Chevron({ open, color = 'var(--text-muted)' }: { open?: boolean;
       strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 rtl:-scale-x-100 transition-transform duration-150 ease-out${open ? ' rotate-90' : ''}`}
+      className={`shrink-0 transition-transform duration-150 ease-out ${open ? 'rotate-90' : 'rtl:-scale-x-100'}`}
       // eslint-disable-next-line shadcn/no-inline-styles -- colour comes from props
       style={{ color }}
     >
@@ -596,6 +665,7 @@ const ICON_PATHS: Record<string, ReactNode> = {
   ),
   folder: <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  more: <path strokeWidth="3" d="M5 12h.01M12 12h.01M19 12h.01" />,
   cap: (
     <>
       <path d="M21.42 10.42 12 15 2.58 10.42 12 5.83z" />
@@ -668,7 +738,8 @@ export function TabBar({
   };
   const edgeBtn = 'absolute top-0 bottom-0.5 z-10 flex w-10 items-center cursor-pointer text-muted from-surface-app from-40% to-transparent';
   return (
-    <div className="relative">
+    // Below lg the page itself scrolls, so the tabs stick to the top of the screen.
+    <div className="relative max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:px-4 max-lg:bg-surface-app">
       <div ref={railRef} onScroll={measure} className="flex gap-0 overflow-x-auto overflow-y-hidden shadow-tab-rail no-scrollbar" role="tablist">
         {tabs.map((t) => {
           const isActive = t.key === active;
@@ -678,7 +749,7 @@ export function TabBar({
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelect(t.key)}
-              className={`btn btn-ghost shrink-0 min-h-10.5 text-body border-b-2 rounded-none py-2 px-5 whitespace-nowrap ${isActive ? 'font-semibold text-green-600 border-b-accent' : 'font-normal text-muted border-b-transparent'}`}
+              className={`btn btn-ghost shrink-0 min-h-10.5 max-lg:min-h-12 max-lg:grow text-body border-b-2 rounded-none py-2 px-5 max-lg:px-2.5 whitespace-nowrap ${isActive ? 'font-semibold text-green-600 border-b-accent' : 'font-normal text-secondary border-b-transparent'}`}
             >
               {t.label}
             </button>
@@ -905,5 +976,37 @@ export function GradeButtons({ statuses, value, onPick, disabled }: {
       {btn(pass, 'check', t('grade.pass'), 'btn-primary')}
       {btn(fail, 'x', t('grade.fail'), 'btn-outline border-danger bg-danger-muted text-danger')}
     </div>
+  );
+}
+
+/** Row actions: inline on desktop, behind a "…" button on a phone. */
+export function RowActions({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (<>
+    <button type="button" aria-label={t('subs.rowActions')} aria-expanded={open} onClick={() => setOpen((o) => !o)}
+            className="lg:hidden btn btn-ghost btn-icon -me-2">
+      <Icon name="more" size={20} />
+    </button>
+    <div className={`${open ? 'flex' : 'hidden lg:flex'} flex-wrap items-center gap-2 ms-auto max-lg:w-full max-lg:border-t max-lg:border-subtle max-lg:pt-2`}>
+      {children}
+    </div>
+  </>);
+}
+
+/** A native date input that shows its value the way the rest of the app writes dates.
+ *  shortcut: phone only (desktop keeps the native segments for keyboard editing). */
+export function DateField({ value, onChange, className = '' }: { value: string; onChange: (v: string) => void; className?: string }) {
+  const { locale } = useI18n();
+  return (
+    <span className="relative block">
+      <input type="date" value={value} onChange={(e) => onChange(e.target.value)}
+             className={`input min-h-11 w-full ${value ? 'max-lg:text-transparent' : ''} ${className}`} />
+      {value && (
+        <span aria-hidden className="lg:hidden absolute inset-y-0 start-3.5 flex items-center pointer-events-none text-body text-primary">
+          {fmtDate(value, locale)}
+        </span>
+      )}
+    </span>
   );
 }

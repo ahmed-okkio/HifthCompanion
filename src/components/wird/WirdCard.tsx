@@ -2,7 +2,7 @@
 
 /**
  * WirdCard — one wird, one card (H7). The 72px Done disc is the primary control
- * (H8/H10); a small pen beside "Start at" opens PortionSheet to log a different
+ * (H8/H10), a full-width "Mark as read" button below lg; a small pen beside "Start at" opens PortionSheet to log a different
  * range (read more, started elsewhere) or a past day the user forgot. The card
  * has two layouts:
  *   - outstanding: name, scope, the portion's opening ref as the largest
@@ -45,7 +45,7 @@ function CheckGlyph() {
 // onExit lets WirdPager orchestrate the M6 card exit (J2–J7): WirdCard owns the
 // server write and the disc bounce, then hands off so the pager can slide the
 // slide out, close the gap, and refresh once travel ends.
-export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?: (id: string, nextRef?: string) => void }) {
+export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData; onStart?: (card: WirdCardData) => void; onExit?: (id: string, nextRef: string | undefined, saved: Promise<unknown>) => void }) {
   const { t, fmtNum, locale } = useI18n();
   const qc = useQueryClient();
   const [error, setError] = useState(false);
@@ -74,6 +74,7 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
     // await. The card exit is handed to the pager only once the disc bounce has
     // played (onAnimationEnd below), so the nice tap animation isn't cut off by
     // the slide. On failure we refetch to restore the true state (I11).
+    onStart?.(card);
     setBouncing(true); // J1: disc squash-and-stretch on the tap
     setError(false);
     setJustDone(true);
@@ -124,7 +125,7 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
       {stale && (
         <div className={`flex-none flex items-center justify-center gap-3 py-1.5 px-5 text-caption font-semibold ${AMBER}`}>
           {staleText}
-          <button type="button" className="btn btn-xs btn-outline" onClick={onReadIt}>
+          <button type="button" className="btn btn-sm btn-outline bg-surface-main" onClick={onReadIt}>
             {t('wird.edit.iReadIt')}
           </button>
         </div>
@@ -139,16 +140,18 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
           </div>
         </div>
 
+        <div className="flex-1 min-h-0 flex flex-col justify-evenly">
+        <Week edit={card.edit} doneNow={done} />
         {card.doneToday ? (
           /* I2: completed state. No next-portion task shown. */
-          <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-4">
+          <div className="min-h-0 flex flex-col items-center justify-center gap-4">
             <span className="wird-fit-done font-extrabold text-accent text-center">
               {t('wird.doneToday')}
             </span>
           </div>
         ) : (
           // Re-keyed per caught-up day so the next portion slides in.
-          <div key={pending} className={`flex-1 min-h-0 flex flex-col items-center justify-center text-center${caught.length ? ' wird-alldone-enter' : ''}`}>
+          <div key={pending} className={`min-h-0 flex flex-col items-center justify-center text-center${caught.length ? ' wird-alldone-enter' : ''}`}>
             <span className="flex items-center gap-1 text-caption font-semibold uppercase tracking-label text-muted">
               {t('wird.startAt')}
               <button
@@ -165,10 +168,10 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
               </button>
             </span>
             {/* Opening reference — the largest element (H7). */}
-            <span className="wird-fit-hero block font-extrabold leading-none mt-1 truncate max-w-full">
+            <span className="wird-fit-hero block font-extrabold mt-1 truncate max-w-full">
               {fmtNum(view.opening)}
             </span>
-            <span className="block mt-1 text-small font-semibold text-secondary truncate max-w-full">
+            <span className="block mt-1 text-small max-lg:text-body font-semibold text-secondary truncate max-w-full">
               {t('wird.readTo', { ref: view.closing })}
             </span>
             <span className="block mt-1 text-caption font-medium text-muted truncate max-w-full">
@@ -177,13 +180,14 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
                 : t('wird.pageRange', { range: view.portionRange })}
             </span>
             {view.startPage && (
-              <Link href={`/reader/${view.startPage}`} className="btn btn-xs btn-outline mt-2 text-accent no-underline">
-                <Icon name="book" size={13} />
+              <Link href={`/reader/${view.startPage}`} className="wird-fit-open btn btn-outline mt-4 no-underline">
+                <Icon name="book" size={18} />
                 {t('homework.openInMushaf')}
               </Link>
             )}
           </div>
         )}
+        </div>
 
         {/* Footer: progress + pages-to-go, then the disc in the thumb zone (H7/I8). */}
         <div className="wird-fit-footer flex-none flex flex-col">
@@ -212,7 +216,7 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
           )}
 
           <div className="flex justify-center">
-            <div className="relative inline-flex">
+            <div className="relative inline-flex max-lg:w-full">
             {/* Radial burst lines, mounted only during the tap bounce so the
                 animation replays on every completion. */}
             {bouncing && (
@@ -226,7 +230,7 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
             <button
               type="button"
               className={`btn btn-circle${bouncing ? ' wird-bounce' : ''}`}
-              aria-label={t('wird.done')}
+              aria-label={t('wird.markRead')}
               data-done={done ? 'true' : undefined}
               disabled={done}
               onClick={() => onDone()}
@@ -235,11 +239,13 @@ export default function WirdCard({ card, onExit }: { card: WirdCardData; onExit?
                   setBouncing(false);
                   // Bounce done — now hand the exit to the pager so the card
                   // slides away after the tap animation has played (J1→J2).
-                  if (onExit) onExit(card.id, nextRef);
+                  if (onExit) onExit(card.id, nextRef, chain.current);
                 }
               }}
             >
               <CheckGlyph />
+              {/* The disc is a full-width button on a phone, with room for its name. */}
+              <span className="lg:hidden">{t(done ? 'wird.marked' : 'wird.markRead')}</span>
             </button>
             </div>
           </div>
@@ -272,4 +278,40 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
     pagesToGo,
     pct: len > 0 ? Math.round(((len - pagesToGo) / len) * 100) : 0,
   };
+}
+
+/** The last seven days, read or not: a phone has room for it between the name and the portion. */
+function Week({ edit, doneNow }: { edit: WirdCardData['edit']; doneNow: boolean }) {
+  const { t, locale } = useI18n();
+  const days = Array.from({ length: 7 }, (_, i) => shiftDay(edit.today, i - 6));
+  const read = (d: string) => edit.loggedDates.includes(d) || (doneNow && d === edit.today);
+  return (
+    <div className="wird-week lg:hidden flex flex-col gap-1.5">
+      <span className="flex items-center gap-1.5 text-caption font-semibold text-secondary">
+        {days.every(read) && <Star />}
+        {t('wird.lastWeek', { n: days.filter(read).length })}
+      </span>
+      <ol className="m-0 p-0 list-none grid grid-cols-7 gap-1.5">
+        {days.map((d) => (
+          <li key={d} className="flex flex-col items-center gap-1">
+            <span aria-hidden className={`flex items-center justify-center w-full max-w-8 aspect-square rounded-full ${read(d) ? 'bg-green-600 text-accent-contrast' : 'bg-neutral-100 text-muted'}${d === edit.today && read(d) ? ' ring-2 ring-home-gold ring-offset-2' : ''}`}>
+              {read(d) && <Icon name="check" size={14} />}
+            </span>
+            <span className={`text-micro ${d === edit.today ? 'font-bold text-primary' : 'text-muted'}`}>
+              {new Date(`${d}T12:00:00Z`).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en', { weekday: 'narrow', timeZone: 'UTC' })}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The logo's gold star: a full week read. */
+function Star() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden className="text-home-gold">
+      <path fill="currentColor" d="M12 2l2.4 5.6L20 6l-1.6 5.6L22 14l-5.6 1.2L16 21l-4-3.6L8 21l-.4-5.8L2 14l3.6-2.4L4 6l5.6 1.6Z" />
+    </svg>
+  );
 }

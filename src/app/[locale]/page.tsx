@@ -30,7 +30,7 @@ export default async function Home() {
       </div>
 
       {/* Hero */}
-      <section className="relative w-full max-w-280 px-6 pt-16 pb-12 sm:pt-24 flex flex-col items-center text-center">
+      <section className="relative w-full max-w-280 px-6 pt-10 pb-12 sm:pt-24 flex flex-col items-center text-center">
         {/* Logo — the high-res mark, crisp, no backdrop. */}
         <Image src="/logo.png" alt="HifthCompanion" width={112} height={112} priority className="home-rise w-[clamp(84px,16vw,112px)] h-auto mb-4" />
 
@@ -64,15 +64,21 @@ export default async function Home() {
             className="inline-flex items-center justify-center gap-2 font-bold transition-transform hover:-translate-y-0.5 h-14 px-8 rounded-md bg-linear-to-b from-green-600 to-green-700 text-accent-contrast text-base no-underline shadow-accent"
           >
             {dict['home.logIn']}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className="rtl:-scale-x-100">
               <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
+          </Link>
+          <Link
+            href="/signup"
+            className="inline-flex items-center justify-center font-bold h-14 px-8 rounded-md bg-surface-main border border-accent-border text-green-600 text-base no-underline"
+          >
+            {dict['home.createAccount']}
           </Link>
         </div>
 
         {/* Interactive showcase — the real annotator: two flush Mushaf pages with the
             reader's toolbar on top. Visitors can draw on it. */}
-        <div className="home-rise relative mt-20 sm:mt-24 w-full [animation-delay:0.2s]">
+        <div className="home-rise relative mt-12 sm:mt-24 w-full [animation-delay:0.2s]">
           <HomeReaderDemo />
         </div>
       </section>

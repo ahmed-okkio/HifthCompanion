@@ -1,7 +1,10 @@
 'use client';
 
 import { createLog, deleteLog, leaveCircle, postNote } from '@/lib/tracker/actions';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { RowMenu } from '@/components/wird/ManageList';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { fmtDate, fmtDay, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import { useI18n } from '@/components/I18nProvider';
 import type {
   Circle, Homework, LogType, Membership, ProgressLog, Recurrence, Session, StatusConfig, Exam, AgendaTask
@@ -15,8 +18,8 @@ import { recurringSlots, sectionSessions } from '@/lib/recurrence';
 import { getSurahForPage, getAyahsOnPage, getPageForAyah, juzPageBounds } from '@/lib/quran';
 import MarkedPagesList from '@/components/MarkedPagesList';
 import { wholeSurahPages } from '@/lib/homework';
-import { useSynced, ActionButton, SectionTitle, EmptyState, DateChip, NumberStepper, TabBar, PagedList, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Icon, Avatar, GradeMark, Chevron, vt, vtName } from './ui';
-import { SurahPicker, ExamCard, StudentProfileCard, type Entry } from './TeacherStudent';
+import { useSynced, ActionButton, SectionTitle, EmptyState, DateChip, NumberStepper, TabBar, PagedList, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, FormSheet, pageRange, Icon, Avatar, DateField, GradeMark, Chevron, vt, vtName } from './ui';
+import { SurahPicker, ExamCard, LogTitle, StudentProfileCard, type Entry } from './TeacherStudent';
 import type { RosterMember } from '@/lib/services/membership';
 import type { MarkedPage } from '@/lib/markedPages';
 import { displayName } from '@/lib/displayName';
@@ -32,22 +35,11 @@ const STATUS_KEY = {
   missed: 'homework.statusMissed',
 } as const satisfies Record<HomeworkStatus, string>;
 
-function fmtTime(iso: string, locale: string) {
-  return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-}
-
 /**
  * The student's own self-service view of a 1:1 membership (M6, D3/E2-E6/F1-F3/G2-G3).
  * Read-only on scheduling/attendance/prescriptions — RLS also enforces this; the
  * UI simply never renders teacher-only controls or other students.
  */
-const MOBILE_MQ = '(max-width: 1023px)';
-function subscribeMobile(cb: () => void) {
-  const mq = window.matchMedia(MOBILE_MQ);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-}
-
 // Last time the Log tab (which holds notes) was opened, per membership — drives the To-do "new notes" item.
 // ponytail: per-device localStorage; move to a server read-marker if cross-device matters.
 const notesSeenKey = (id: string) => `hifth:notesSeen:${id}`;
@@ -93,7 +85,7 @@ export default function StudentCircle({
   const { t, locale, fmtNum } = useI18n();
   const [logs, setLogs] = useSynced(initialLogs);
   // Members live in the desktop sidebar; below lg they become a tab instead.
-  const isMobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_MQ).matches, () => false);
+  const isMobile = useIsMobile();
   const [tab, setTab] = useState('todo');
   // Notes are a text-only log type: they share the Log tab + feed with progress logs.
   const [notes, setNotes] = useSynced(initialNotes);
@@ -145,17 +137,17 @@ export default function StudentCircle({
   return (
     <div className="flex flex-col gap-6">
       {/* Profile/stats col (mirrors teacher view) + feed (tabs) + schedule sidebar. */}
-      <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)_320px] items-start">
+      <div className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[280px_minmax(0,1fr)_320px] items-start">
         <StudentProfileCard
           name={displayName(roster.find((m) => m.user_id === selfUserId) ?? { user_id: selfUserId })}
           circleName={circle.name} defaultSetId={defaultSetId}
           memorized={memorized} attendance={attendance}
           markedPages={markedPages} markedDesktopOnly
         >
-          <UpcomingSessions sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy} agenda={agenda} />
+          {!isMobile && <UpcomingSessions sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy} agenda={agenda} />}
         </StudentProfileCard>
 
-        <div className="flex flex-col gap-6 min-w-0">
+        <div className="flex flex-col gap-4 lg:gap-6 min-w-0">
           <TabBar
             tabs={[
               // Mobile only: the desktop profile annotations + members sidebar become tabs.
@@ -169,14 +161,15 @@ export default function StudentCircle({
           />
 
           {/* Everything waiting on the student: homework (E2/E3/E4/E6), exams, today's session, new notes. */}
-          {tab === 'todo' && (
-            <TodoList
+          {tab === 'todo' && (<>
+            {isMobile && <NextSession sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy} agenda={agenda} />}
+            <TodoList hideSessions={isMobile}
               homework={initialHomework} exams={initialExams} logs={logs} statuses={statuses} teacherStatuses={circle.teacher_statuses}
               sessions={initialSessions} schedule={membership.schedule} coveredBy={coveredBy}
               newNotes={newNotes} onOpenNotes={() => selectTab('log')}
               membershipId={membership.id} onCreated={addLog}
             />
-          )}
+          </>)}
 
           {tab === 'log' && (<>
             {/* Open self-submission (F1/F2/F3) — same collapse-behind-a-button +
@@ -224,10 +217,54 @@ export default function StudentCircle({
   );
 }
 
+// --- Next session (phone): when, and what the teacher plans for it ------------
+
+function NextSession({ sessions, schedule, coveredBy, agenda }: {
+  sessions: Session[]; schedule: Recurrence | null; coveredBy?: Record<string, string>; agenda: AgendaTask[];
+}) {
+  const { t, locale } = useI18n();
+  const [now] = useState(() => new Date());
+  const at = useMemo(() => {
+    const { next, upcoming } = sectionSessions(schedule, sessions, now);
+    return [next, ...upcoming].find((s) => s && !s.session?.canceled)?.scheduled_at;
+  }, [schedule, sessions, now]);
+  const sub = at && coveredBy?.[String(new Date(at).getTime())];
+  if (!at && agenda.length === 0) return null;
+  return (
+    <div className="card flex flex-col gap-3 py-3 px-4">
+      {at && (
+        <div className="flex items-center gap-3">
+          <DateChip iso={at} locale={locale} />
+          <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+            <span className="text-xs text-muted">{t('sessions.next')}</span>
+            <span className="inline-block text-body font-semibold text-primary first-letter:uppercase">
+              {t('sessions.whenAt', { day: fmtRelativeDay(at, locale, now), time: fmtTime(at, locale) })}
+            </span>
+          </div>
+          {sub && <CoveredBy name={sub} />}
+        </div>
+      )}
+      {agenda.length > 0 && (
+        <div className={`flex flex-col gap-1.5 ${at ? 'border-t border-subtle pt-3' : ''}`} data-testid="student-agenda">
+          <span className="text-xs text-muted">{t('agenda.title')}</span>
+          <ul className="m-0 p-0 list-none flex flex-col gap-1.5">
+            {agenda.map((item) => (
+              <li key={item.id} className="flex items-start gap-2.5 text-small text-primary">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
+                <bdi className="break-words min-w-0">{item.body}</bdi>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // --- Upcoming sessions (read-only, D3) ---------------------------------------
 
 function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions: Session[]; schedule: Recurrence | null; coveredBy?: Record<string, string>; agenda: AgendaTask[] }) {
-  const { t, locale } = useI18n();
+  const { t, locale, fmtNum } = useI18n();
   const [now] = useState(() => Date.now());
   const subFor = (iso: string) => coveredBy?.[String(new Date(iso).getTime())];
 
@@ -265,18 +302,18 @@ function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions:
             <div key={iso} className="card flex items-center gap-3 py-3 px-4">
               <span aria-hidden className="flex flex-col items-center justify-center shrink-0 w-11.5 h-11.5 rounded-md bg-accent-muted text-green-600">
                 <span className="text-micro font-semibold uppercase leading-snug">
-                  {d.toLocaleDateString(locale, { weekday: 'short' })}
+                  {fmtWeekday(iso, locale, 'short')}
                 </span>
                 <span className="text-small font-bold leading-none">
-                  {d.toLocaleTimeString(locale, { hour: 'numeric', hour12: true }).replace(/\s/g, '')}
+                  {fmtNum(d.getDate())}
                 </span>
               </span>
               <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                 <span className="text-sm font-semibold text-primary">
-                  {d.toLocaleDateString(locale, { weekday: 'long' })}
+                  {fmtWeekday(iso, locale)}
                 </span>
                 <span className="text-xs text-muted">
-                  {d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hour12: true })}
+                  {fmtTime(iso, locale)}
                 </span>
               </div>
               {subFor(iso) && <CoveredBy name={subFor(iso)!} />}
@@ -307,7 +344,7 @@ function UpcomingSessions({ sessions, schedule, coveredBy, agenda }: { sessions:
             <DateChip iso={nextAdhoc.scheduled_at} locale={locale} />
             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="text-sm font-semibold text-primary">
-                {new Date(nextAdhoc.scheduled_at).toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' })}
+                {fmtWeekday(nextAdhoc.scheduled_at, locale)} {fmtDay(nextAdhoc.scheduled_at, locale)}
               </span>
               <span className="text-xs text-muted">
                 {fmtTime(nextAdhoc.scheduled_at, locale)}
@@ -379,8 +416,10 @@ type TodoItem =
   | { kind: 'notes'; key: string; date: string };
 
 function TodoList({
-  homework, exams, logs, statuses, teacherStatuses, sessions, schedule, coveredBy, newNotes, onOpenNotes, membershipId, onCreated,
+  homework, exams, logs, statuses, teacherStatuses, sessions, schedule, coveredBy, newNotes, onOpenNotes, membershipId, onCreated, hideSessions,
 }: {
+  /** The phone layout shows today's session in its own card above the list. */
+  hideSessions?: boolean;
   homework: Homework[];
   exams: Exam[];
   logs: ProgressLog[];
@@ -421,16 +460,16 @@ function TodoList({
         date: g.items[0].deadline ?? g.items[0].created_at.slice(0, 10),
       })),
       ...exams.filter((e) => e.status === 'scheduled').map((exam) => ({ kind: 'exam' as const, key: `ex:${exam.id}`, date: exam.scheduled_date, exam })),
-      ...todays.map((s) => ({ kind: 'session' as const, key: `s:${s!.scheduled_at}`, date: day, at: s!.scheduled_at })),
+      ...(hideSessions ? [] : todays).map((s) => ({ kind: 'session' as const, key: `s:${s!.scheduled_at}`, date: day, at: s!.scheduled_at })),
       ...(newNotes > 0 ? [{ kind: 'notes' as const, key: 'notes', date: day }] : []),
     ];
     return list.sort((a, b) => nearestFirst(a.date, b.date, day));
-  }, [homework, exams, sessions, schedule, now, newNotes, day, linked, teacherStatuses]);
+  }, [homework, exams, sessions, schedule, now, newNotes, day, linked, teacherStatuses, hideSessions]);
   const focusId = focusExamId(exams, day);
 
   return (
     <div className="flex flex-col gap-2">
-      <SectionTitle>{t('todo.title')}</SectionTitle>
+      <div className="hidden lg:block"><SectionTitle>{t('todo.title')}</SectionTitle></div>
       {items.length === 0 && <EmptyState>{t('todo.empty')}</EmptyState>}
       <PagedList items={items} loadMoreLabel={t('grade.loadMore')}
         render={(item) => {
@@ -448,7 +487,7 @@ function TodoList({
                   <span className="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span className="text-sm font-medium text-primary">{t('todo.sessionToday')}</span>
                     <span className="text-xs text-muted">
-                      {new Date(item.at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hour12: true })}
+                      {fmtTime(item.at, locale)}
                     </span>
                   </span>
                   {sub && <CoveredBy name={sub} />}
@@ -461,6 +500,7 @@ function TodoList({
                   className="card flex items-center gap-3 py-3 px-4 text-start cursor-pointer">
                   <span className="text-sm font-medium text-primary flex-1">{t('todo.newNotes')}</span>
                   <span className="badge badge-muted">{fmtNum(newNotes)}</span>
+                  <Chevron />
                 </button>
               );
           }
@@ -485,60 +525,65 @@ function HomeworkCard({
     items.map((h) => homeworkStatus(h, doneLogCount(linked.get(h.id) ?? [], teacherStatuses), today())),
   );
   const first = items[0];
+  const entryName = (h: Homework) =>
+    homeworkEntryLabel(h, locale, t('homework.juz')) ?? pageRange(t, h.page_start, h.page_end);
 
   return (
     <div className="card flex flex-col gap-2 py-3 px-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-primary">
-          {`${t(first.type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${homeworkTarget(items, locale, t('homework.juz'))}`}
+        <span className="text-sm font-semibold text-primary">
+          {`${t(first.type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${fmtNum(homeworkTarget(items, locale, t('homework.juz')))}`}
         </span>
         {/* eslint-disable-next-line shadcn/no-inline-styles -- status colours from HOMEWORK_STATUS_STYLE map */}
-        <span className="badge text-micro" style={HOMEWORK_STATUS_STYLE[groupStatus]}>{t(STATUS_KEY[groupStatus])}</span>
+        <span className="badge shrink-0 text-micro" style={HOMEWORK_STATUS_STYLE[groupStatus]}>
+          {first.deadline && groupStatus !== 'completed'
+            ? t(groupStatus === 'missed' ? 'homework.missedOn' : 'homework.dueOn', { date: fmtDay(first.deadline, locale) })
+            : t(STATUS_KEY[groupStatus])}
+        </span>
       </div>
-      {first.instructions && <span className="text-xs text-secondary">{first.instructions}</span>}
-      {first.deadline && (
-        <span className="text-xs text-muted">{t('homework.deadline')}: {first.deadline}</span>
-      )}
+      {first.instructions && <span dir="auto" className="text-small text-secondary">{first.instructions}</span>}
 
       {/* One entry (surah row) per line; linking + status stay per row (H4) */}
       {items.map((h) => {
         const linkedLogs = linked.get(h.id) ?? [];
         const open = homeworkStatus(h, doneLogCount(linkedLogs, teacherStatuses), today()) === 'open';
         return (
-          <div key={h.id} className="flex flex-col gap-1 border-t border-subtle pt-2">
+          <div key={h.id} className={`flex flex-col gap-2 ${items.length > 1 ? 'border-t border-subtle pt-2' : ''}`}>
             {items.length > 1 && (
               <span className="text-sm text-primary">
-                {homeworkEntryLabel(h, locale, t('homework.juz')) ?? `${t('log.pageRange')} ${fmtNum(h.page_start)}–${fmtNum(h.page_end)}`}
+                {fmtNum(entryName(h))}
                 {h.surah && h.ayah_start == null ? ` ${t('homework.whole')}` : ''}
               </span>
             )}
-            <MushafLink
-              page={h.page_start}
-              /* Row id, not the group's — the student marks THIS entry done. */
-              task={{ kind: 'homework', id: h.id,
-                      label: homeworkEntryLabel(h, locale, t('homework.juz')) ?? `${t('log.pageRange')} ${fmtNum(h.page_start)}–${fmtNum(h.page_end)}` }}
-            />
             {linkedLogs.map((l) => (
               <div key={l.id} className="text-xs flex items-center gap-1 text-secondary ps-2">
-                <Icon name="check" size={13} /> p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`} · {l.log_date}
+                <Icon name="check" size={13} /> {pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}
                 {l.student_status ? ` · ${l.student_status}` : ''}
               </div>
             ))}
-            {open ? (
-              attaching === h.id ? (
-                <LogForm
-                  membershipId={membershipId} statuses={statuses}
-                  homeworkId={h.id} lockedType={h.type}
-                  initialPageStart={h.page_start} initialPageEnd={h.page_end}
-                  onCreated={(log) => { onCreated(log); setAttaching(null); }}
-                />
-              ) : (
-                <button onClick={() => setAttaching(h.id)} className="btn btn-outline btn-sm self-start">
+            <div className="flex flex-wrap items-center gap-2 max-lg:[&>.btn]:flex-1">
+              <MushafLink
+                page={h.page_start}
+                /* Row id, not the group's — the student marks THIS entry done. */
+                task={{ kind: 'homework', id: h.id, label: fmtNum(entryName(h)) }}
+              />
+              {open ? (
+                <button onClick={() => setAttaching(h.id)} className="btn btn-primary btn-sm">
                   {t('homework.linkSubmission')}
                 </button>
-              )
-            ) : (
-              <span className="text-xs text-muted">{t('homework.statusLocked')}</span>
+              ) : (
+                <span className="text-xs text-muted">{t('homework.statusLocked')}</span>
+              )}
+            </div>
+            {attaching === h.id && (
+              <LogForm
+                title={`${t('homework.linkSubmission')}: ${fmtNum(entryName(h))}`}
+                membershipId={membershipId} statuses={statuses}
+                homeworkId={h.id} lockedType={h.type}
+                initialPageStart={h.page_start} initialPageEnd={h.page_end}
+                onCreated={(log) => { onCreated(log); setAttaching(null); }}
+                onClose={() => setAttaching(null)}
+              />
             )}
           </div>
         );
@@ -580,6 +625,7 @@ function LogEntryForm({
   const [logType, setLogType] = useState<LogType | 'note'>('memorization');
   const isNote = logType === 'note';
   const [entries, setEntries] = useState<Entry[]>([]);
+  const draft = useRef<(() => Entry[]) | null>(null);
   const [status, setStatus] = useState(statuses[0]?.label ?? '');
   const [note, setNote] = useState('');
   const [logDate, setLogDate] = useState(today());
@@ -587,7 +633,9 @@ function LogEntryForm({
   const [error, setError] = useState('');
 
   async function submit() {
-    if (busy || (isNote ? !note.trim() : entries.length === 0)) return;
+    // Nothing added yet: the portion on screen is the log.
+    const picked = entries.length ? entries : draft.current?.() ?? [];
+    if (busy || (isNote ? !note.trim() : picked.length === 0)) return;
     setBusy(true);
     setError('');
     try {
@@ -600,7 +648,7 @@ function LogEntryForm({
       const type = logType as LogType;
       // One log per picked entry (mirrors prescribe writing one row per surah).
       // Written together, not one-round-trip-after-another.
-      const payloads: NewProgressLog[] = entries.map((e) => ({
+      const payloads: NewProgressLog[] = picked.map((e) => ({
         membership_id: membershipId,
         homework_id: null,
         log_date: logDate,
@@ -627,7 +675,7 @@ function LogEntryForm({
 
   if (!logging) {
     return (
-      <button onClick={() => setLogging(true)} className="btn btn-primary btn-lg self-center">
+      <button onClick={() => setLogging(true)} className="btn btn-primary btn-lg self-center max-lg:w-full">
         {t('log.new')}
       </button>
     );
@@ -636,9 +684,21 @@ function LogEntryForm({
   const labelCls = 'text-xs font-medium text-secondary';
 
   return (
-    <div className="card flex flex-col gap-5 p-4 animate-fade-in-scale origin-top">
+    <FormSheet title={t('log.new')} onClose={() => setLogging(false)} footer={
+      <div className="flex flex-col gap-2">
+        {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+        <div className="flex justify-end gap-2">
+          <button onClick={() => setLogging(false)} className="btn btn-outline btn-lg max-lg:hidden">
+            {t('common.cancel')}
+          </button>
+          <ActionButton onClick={submit} disabled={busy || (isNote && !note.trim())} className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13">
+            {t('log.submit')}
+          </ActionButton>
+        </div>
+      </div>
+    }>
       {/* Type + Date, balanced two-up. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5">
           <span className={labelCls}>{t('log.type')}</span>
           <div className="relative">
@@ -646,25 +706,19 @@ function LogEntryForm({
               <Icon name="book" size={16} />
             </span>
             <select value={logType} onChange={(e) => setLogType(e.target.value as LogType | 'note')}
-                    className="input min-h-11 w-full ps-10">
+                    className="input min-h-11 w-full ps-10 pe-2">
               {[...LOG_TYPES, 'note' as const].map((lt) => <option key={lt} value={lt}>{t(`logType.${lt}`)}</option>)}
             </select>
           </div>
         </label>
         {!isNote && <label className="flex flex-col gap-1.5">
           <span className={labelCls}>{t('log.date')}</span>
-          <div className="relative">
-            <span aria-hidden className="absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none text-muted flex">
-              <Icon name="calendar" size={16} />
-            </span>
-            <input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)}
-                   className="input min-h-11 w-full ps-10" />
-          </div>
+          <DateField value={logDate} onChange={setLogDate} />
         </label>}
       </div>
 
       {!isNote && <>
-        <SurahPicker entries={entries} onChange={setEntries} locale={locale} />
+        <SurahPicker entries={entries} onChange={setEntries} locale={locale} draft={draft} />
         <ChipRow label={t('log.selfStatus')} options={statuses.map((s) => s.label)} value={status} onChange={setStatus} />
       </>}
 
@@ -681,26 +735,18 @@ function LogEntryForm({
         </div>
       </label>
 
-      {error && <span className="text-xs text-danger">{error}</span>}
-
-      <div className="flex justify-end gap-2">
-        <button onClick={() => setLogging(false)} className="btn btn-outline btn-lg">
-          {t('common.cancel')}
-        </button>
-        <ActionButton onClick={submit} disabled={busy || (isNote ? !note.trim() : entries.length === 0)} className="btn btn-primary btn-lg">
-          {t('log.submit')}
-        </ActionButton>
-      </div>
-    </div>
+    </FormSheet>
   );
 }
 
 // --- Shared log form (homework-linked attach) --------------------------------
 
 function LogForm({
-  membershipId, statuses, onCreated, homeworkId = null, lockedType,
+  title, onClose, membershipId, statuses, onCreated, homeworkId = null, lockedType,
   initialPageStart = 1, initialPageEnd = 1,
 }: {
+  title: string;
+  onClose: () => void;
   membershipId: string;
   statuses: StatusConfig[];
   onCreated: (log: ProgressLog) => void;
@@ -770,7 +816,17 @@ function LogForm({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <FormSheet title={title} onClose={onClose} footer={
+      <div className="flex flex-col gap-2">
+        {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+        <div className="flex gap-2">
+          <ActionButton onClick={handleSubmit} disabled={busy || pageEnd < pageStart} className="btn btn-primary btn-lg max-lg:flex-1 max-lg:min-h-13">
+            {t('log.submit')}
+          </ActionButton>
+          <button onClick={onClose} className="btn btn-ghost btn-lg max-lg:hidden">{t('common.cancel')}</button>
+        </div>
+      </div>
+    }>
       {/* Type — 3 fixed enum only (F3). Hidden when linked (the card already
           names the type); the locked value still flows through via `logType`. */}
       {!lockedType && (
@@ -788,7 +844,7 @@ function LogForm({
           <NumberStepper label={t('log.from')} value={pageStart} min={1} max={604} onChange={setPageStart} />
           <NumberStepper label={t('log.to')} value={pageEnd} min={1} max={604} onChange={setPageEnd} />
         </>)}
-        <label className="flex flex-col gap-1 text-xs text-secondary">
+        <label className="flex flex-col gap-1 text-xs text-secondary max-lg:w-full">
           {t('log.date')}
           <input type="date" value={logDate} onChange={(e) => setLogDate(e.target.value)}
                  className="input input-sm min-h-10" />
@@ -816,47 +872,44 @@ function LogForm({
 
       <ChipRow label={t('log.selfStatus')} options={statuses.map((s) => s.label)} value={status} onChange={setStatus} />
 
-      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('log.note')} className="input" />
+      <label className="flex flex-col gap-1 text-xs text-secondary">
+        {t('log.note')}
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('log.notePlaceholder')} className="input" />
+      </label>
 
-      {error && <span className="text-xs text-danger">{error}</span>}
-
-      <ActionButton onClick={handleSubmit} disabled={busy || pageEnd < pageStart}
-              className="btn btn-primary btn-lg">
-        {t('log.submit')}
-      </ActionButton>
-    </div>
+    </FormSheet>
   );
 }
 
 // --- My-logs row -------------------------------------------------------------
 
 function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teacherStatuses: StatusConfig[]; onDelete: (id: string) => void }) {
-  const { t, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div className="card px-4 py-3"
       // eslint-disable-next-line shadcn/no-inline-styles -- per-log view-transition name
       style={{ viewTransitionName: vtName('log', l.id) }}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-primary">
-          {t(`logType.${l.log_type}`)} · p{fmtNum(l.page_start)}{l.page_end !== l.page_start && `–${fmtNum(l.page_end)}`}
-          {l.surah && l.ayah_start ? ` · ${fmtNum(l.surah)}:${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : ''}
-          {l.homework_id && <span className="badge badge-muted text-micro ms-2">{t('homework.assignedToYou')}</span>}
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-semibold text-primary">
+          <LogTitle log={l} />
+          {l.homework_id && <span className="badge badge-muted text-micro ms-2">{t('homework.title')}</span>}
         </span>
-        <span className="text-xs text-muted">{l.log_date}</span>
+        <span className="flex items-start gap-1 shrink-0">
+          <span className="text-xs text-muted">{fmtDate(l.log_date, locale)}</span>
+          {!l.reviewed_at && (
+            <RowMenu label={t('common.moreActions')}>
+              <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={() => onDelete(l.id)}>{t('common.delete')}</button>
+            </RowMenu>
+          )}
+        </span>
       </div>
-      {l.student_status && <div className="text-xs mt-1 text-secondary">{l.student_status}</div>}
+      <div className="text-xs mt-0.5 text-muted">{pageRange(t, l.page_start, l.page_end)}{l.student_status && <> · <bdi>{l.student_status}</bdi></>}</div>
       {l.reviewed_at ? (
         <div className="text-xs mt-1 text-green-600">
           {t('grade.reviewed')}{l.teacher_status && <> · <GradeMark label={l.teacher_status} statuses={teacherStatuses} /></>}
-          {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
+          {l.teacher_comment && <div dir="auto" className="mt-1 text-small text-secondary">{l.teacher_comment}</div>}
         </div>
-      ) : (
-        <div className="flex gap-2 mt-2">
-          <ActionButton onClick={() => onDelete(l.id)} className="btn btn-danger-ghost btn-sm">
-            {t('common.delete')}
-          </ActionButton>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

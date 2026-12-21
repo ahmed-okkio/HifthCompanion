@@ -147,7 +147,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 type="button"
                 onClick={() => onOpenChange(false)}
                 aria-label={t('reader.closeSurahList')}
-                className="btn btn-ghost btn-icon btn-sm"
+                className="btn btn-ghost btn-icon"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" aria-hidden>
                   <line x1="18" y1="6" x2="6" y2="18" />
@@ -158,7 +158,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
 
             {!showMarked && <div className="relative">
               <svg
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4.5 text-muted pointer-events-none"
+                className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4.5 text-muted pointer-events-none"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -171,16 +171,11 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder={t('reader.searchSurah')}
-                className="input input-sm w-full bg-transparent pl-11"
+                className="input input-sm w-full bg-transparent ps-11"
                 aria-label={t('reader.searchSurah')}
               />
             </div>}
           </div>
-          {!showMarked && (
-            <p className="mt-2 mx-1 mb-0 text-caption text-muted">
-              {t('reader.holdToBookmark')}
-            </p>
-          )}
         </div>
 
         {showMarked && (
@@ -224,7 +219,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                     </li>
                   );
                 })}
-                <li className="px-2 py-0.5">
+                <li className="px-2 py-0.5 flex items-center gap-1">
                   <button
                     ref={active ? activeButtonRef : undefined}
                     type="button"
@@ -237,13 +232,13 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                     onPointerLeave={cancelLongPress}
                     onPointerCancel={cancelLongPress}
                     onContextMenu={e => e.preventDefault()}
-                    className={`w-full rounded-lg px-3 text-left border cursor-pointer transition-all duration-(--duration-fast) ease-out ${isMultiSurah ? 'py-3.5' : 'py-2.5'} ${
+                    className={`flex-1 min-w-0 rounded-lg px-3 text-start border cursor-pointer transition-all duration-(--duration-fast) ease-out ${isMultiSurah ? 'py-3.5' : 'py-2.5'} ${
                       active ? 'border-accent-border bg-accent-muted' : 'border-transparent bg-surface-main'
                     }`}
                   >
                     <div className={`flex ${isMultiSurah ? 'flex-col gap-2' : 'flex-row gap-0'}`}>
                       {group.surahs.map(n => (
-                        <div key={n} className="flex items-center gap-3">
+                        <div key={n} className="flex w-full items-center gap-3">
                           <span
                             className={`inline-flex items-center justify-center min-w-7 h-7 rounded-sm px-1.5 text-caption font-bold tabular-nums shadow-e1 text-green-600 outline outline-accent-border shrink-0 ${active ? 'bg-surface-main' : 'bg-green-soft'}`}
                           >
@@ -254,11 +249,14 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                           >
                             {getSurahName(n, locale)}
                           </span>
+                          {locale !== 'ar' && (
+                            <span lang="ar" dir="rtl" className="ms-auto shrink-0 text-body font-semibold text-secondary">{getSurahName(n, 'ar')}</span>
+                          )}
                         </div>
                       ))}
                     </div>
                     <div
-                      className={`mt-1 pl-10 text-caption font-medium flex items-center gap-1.5 ${active ? 'text-accent' : 'text-muted'}`}
+                      className={`mt-1 ps-10 text-caption font-medium flex items-center gap-1.5 ${active ? 'text-accent' : 'text-muted'}`}
                     >
                       {t('reader.pageNum', { n: group.page })}{group.surahs.length > 1 ? ` · ${t('reader.surahsCount', { count: group.surahs.length })}` : ''}
                       {bookmarkedPage === group.page && (
@@ -270,6 +268,17 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                         </span>
                       )}
                     </div>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={bookmarkedPage === group.page}
+                    aria-label={`${t('reader.bookmarkPage')}: ${t('reader.pageNum', { n: group.page })}`}
+                    onClick={() => toggleBookmark(group.page)}
+                    className={`btn btn-ghost btn-icon shrink-0 ${bookmarkedPage === group.page ? 'text-green-600' : 'text-muted'}`}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill={bookmarkedPage === group.page ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1z" />
+                    </svg>
                   </button>
                 </li>
                 </Fragment>

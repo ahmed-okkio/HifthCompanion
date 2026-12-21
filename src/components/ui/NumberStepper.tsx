@@ -36,12 +36,12 @@ export function NumberStepper({
     const i = values.indexOf(clamp(value)) + delta;
     onChange(values[Math.max(0, Math.min(values.length - 1, i))]);
   };
-  const btn = 'w-8 self-stretch flex items-center justify-center text-body font-semibold text-muted bg-transparent border-none cursor-pointer transition-all duration-(--duration-fast) ease-out';
+  const btn = 'w-8 max-lg:w-11 shrink-0 self-stretch flex items-center justify-center text-heading-m font-semibold text-green-600 bg-transparent max-lg:bg-accent-muted border-none cursor-pointer transition-all duration-(--duration-fast) ease-out';
   return (
     <label className="flex flex-col gap-1 text-caption text-secondary">
       {label}
       <span
-        className="flex items-center h-10 border border-default rounded-sm bg-surface-main overflow-hidden"
+        className="flex items-center h-10 max-lg:h-11 border border-default rounded-sm bg-surface-main overflow-hidden"
       >
         <button type="button" aria-label={t('common.decrement')} tabIndex={-1} className={btn}
                 onMouseDown={(e) => e.preventDefault()}
@@ -65,7 +65,7 @@ export function NumberStepper({
             setDraft(null);
           }}
           onFocus={(e) => e.target.select()}
-          className="w-12 text-center border-none outline-none bg-transparent text-body font-semibold text-primary"
+          className="w-12 max-lg:h-full max-lg:flex-1 max-lg:min-w-12 text-center border-none outline-none bg-transparent text-body font-semibold text-primary"
         />
         <button type="button" aria-label={t('common.increment')} tabIndex={-1} className={btn}
                 onMouseDown={(e) => e.preventDefault()}

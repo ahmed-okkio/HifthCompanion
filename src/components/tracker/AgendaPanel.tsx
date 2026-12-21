@@ -13,15 +13,14 @@ import { useState, type ReactNode } from 'react';
 import { useClientValue } from '@/hooks/useClientValue';
 import { useI18n } from '@/components/I18nProvider';
 import type { AgendaTask, Exam, Homework, ProgressLog, Session } from '@/types';
+import { fmtDay, fmtWeekday } from '@/lib/i18n/dates';
 import { isStale, waitingOnYou } from '@/lib/agenda';
 import { useSynced, ActionButton, SectionTitle, EmptyState, Chevron, Icon, isPending, tempId, vt, vtName } from './ui';
 
 const DAY = 24 * 60 * 60_000;
 
-/** Short day label for the attendance row ("Mon 21 Jul"). */
-function fmtDay(iso: string, locale: string) {
-  return new Date(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
-}
+/** "Mon 21 Jul" for the attendance row. */
+const dayLabel = (iso: string, locale: string) => `${fmtWeekday(iso, locale, 'short')} ${fmtDay(iso, locale)}`;
 
 export default function AgendaPanel({
   membershipId, initial, sessionCard, context, onNavigate, hasSchedule,
@@ -114,6 +113,9 @@ export default function AgendaPanel({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* M4: derived from props already on the page — no fetch of its own (F7). What needs the teacher comes first. */}
+      {waiting && now && <WaitingBlock w={waiting} now={now} onNavigate={onNavigate} />}
+
       {noSessions ? scheduleLink : sessionCard}
 
       <div className="flex flex-col gap-2">
@@ -156,8 +158,6 @@ export default function AgendaPanel({
         )}
       </div>
 
-      {/* M4: derived from props already on the page — no fetch of its own (F7). */}
-      {waiting && now && <WaitingBlock w={waiting} now={now} onNavigate={onNavigate} />}
     </div>
   );
 }
@@ -187,7 +187,7 @@ function WaitingBlock({
 
       {w.ungraded.length > 0 && (
         <WaitingRow icon="list" onClick={onNavigate && (() => onNavigate('homework'))}>
-          {t('waiting.ungraded', { n: fmtNum(w.ungraded.length) })}
+          {t(w.ungraded.length === 1 ? 'waiting.ungradedOne' : 'waiting.ungraded', { n: fmtNum(w.ungraded.length) })}
         </WaitingRow>
       )}
 
@@ -196,7 +196,7 @@ function WaitingBlock({
           {/* The date is part of the sentence: this is the most recent session that
               still has a real row, which is not always the one the teacher thinks
               of as "last" — a canceled slot in between is skipped. */}
-          {t('waiting.attendanceUnmarked', { d: fmtDay(w.attendance.session.scheduled_at, locale) })}
+          {t('waiting.attendanceUnmarked', { d: dayLabel(w.attendance.session.scheduled_at, locale) })}
         </WaitingRow>
       )}
 
@@ -222,10 +222,11 @@ function WaitingRow({
   return (
     <button
       onClick={onClick} disabled={!onClick}
-      className={`card flex items-center gap-3 text-start px-4 py-3 text-body w-full ${onClick ? 'cursor-pointer' : 'cursor-default'} ${warn ? 'text-warning' : 'text-primary'}`}
+      className={`card flex items-center gap-3 text-start px-4 py-3 text-body w-full ${onClick ? 'cursor-pointer' : 'cursor-default'} ${warn ? 'text-warning-strong' : 'text-primary'}`}
     >
-      <Icon name={icon} size={15} />
+      <Icon name={icon} size={18} />
       <span className="flex-1 min-w-0">{children}</span>
+      {onClick && <Chevron />}
     </button>
   );
 }
@@ -246,12 +247,14 @@ function Row({
   const days = now ? Math.floor((now.getTime() - new Date(item.created_at).getTime()) / DAY) : 0;
 
   return (
-    <div className={`card flex items-center gap-3 px-4 py-3${isDone || isPending(item.id) ? ' opacity-60' : ''}`}
+    <div className={`card flex items-center gap-3 px-4 py-3 max-lg:py-1${isDone || isPending(item.id) ? ' opacity-60' : ''}`}
          // eslint-disable-next-line shadcn/no-inline-styles -- per-item view-transition name
          style={{ viewTransitionName: vtName('agenda', item.id) }}>
       <ActionButton onClick={() => onToggle(item, !isDone)} aria-pressed={isDone} aria-label={t('agenda.toggle')}
-              className={`flex items-center justify-center shrink-0 size-5 rounded-sm cursor-pointer border-2 text-accent-contrast ${isDone ? 'border-accent bg-accent' : 'border-default bg-transparent'}`}>
-        {isDone && <Icon name="check" size={13} />}
+              className="flex items-center justify-center shrink-0 size-5 max-lg:size-11 max-lg:-ms-3 border-0 bg-transparent p-0 cursor-pointer">
+        <span className={`flex items-center justify-center size-5 max-lg:size-6 rounded-sm border-2 text-accent-contrast ${isDone ? 'border-accent bg-accent' : 'border-strong bg-transparent'}`}>
+          {isDone && <Icon name="check" size={13} />}
+        </span>
       </ActionButton>
 
       {editing ? (
@@ -264,19 +267,18 @@ function Row({
           }}
         />
       ) : (
-        <button onClick={() => setEditing(true)} className={`text-start flex-1 min-w-0 bg-transparent border-0 p-0 cursor-text text-body text-primary${isDone ? ' line-through' : ''}`}>
+        <button dir="auto" onClick={() => setEditing(true)} className={`flex flex-col justify-center text-start max-lg:min-h-11 flex-1 min-w-0 bg-transparent border-0 p-0 cursor-text text-body text-primary${isDone ? ' line-through' : ''}`}>
           {item.body}
+          {!isDone && days > 0 && (
+            <span className={`text-caption ${stale ? 'text-warning-strong font-semibold' : 'text-muted font-normal'}`}>
+              {days === 1 ? t('agenda.ageOne') : t('agenda.ageDays', { n: fmtNum(days) })}
+            </span>
+          )}
         </button>
       )}
 
-      {!isDone && days > 0 && (
-        <span className={`text-caption shrink-0 ${stale ? 'text-warning font-semibold' : 'text-muted font-normal'}`}>
-          {t('agenda.ageDays', { n: fmtNum(days) })}
-        </span>
-      )}
-
-      <ActionButton onClick={() => onToggle(item, true)} aria-label={t('agenda.dismiss')} className="btn btn-ghost btn-icon btn-sm shrink-0 text-body text-muted">
-        ×
+      <ActionButton onClick={() => onToggle(item, true)} aria-label={t('agenda.dismiss')} className="btn btn-ghost btn-icon lg:btn-sm shrink-0 text-muted max-lg:-me-3">
+        <Icon name="x" size={16} />
       </ActionButton>
     </div>
   );

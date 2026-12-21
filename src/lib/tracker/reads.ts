@@ -173,7 +173,7 @@ export async function loadRail(sb: Supa): Promise<{ circles: RailCircle[]; first
 export type CircleView =
   | { kind: 'notFound' }
   | { kind: 'teacher'; circle: Circle; teacher?: MemberWithProfile; students: MemberWithProfile[];
-      nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }> }
+      toReview: Record<string, number>; nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }> }
   | { kind: 'pending'; membershipId: string; circleName: string; teacherName: string }
   | { kind: 'student'; circle: Circle; membership: Membership; sessions: Session[]; logs: ProgressLog[]; homework: Homework[];
       notes: NoteWithAuthor[]; exams: Exam[]; roster: RosterMember[]; selfUserId: string; memorized: ReturnType<typeof rangesTotals>;
@@ -188,7 +188,13 @@ export async function loadCircle(sb: Supa, circleId: string): Promise<CircleView
     const students = members.filter((m) => m.role === 'student');
     // 0014 G1/G3: one query for the whole roster, next slot + a few upcoming derived in memory.
     const active = students.filter((m) => m.status === 'active');
-    const rosterSessions = await getSessionsForMemberships(sb, active.map((m) => m.id));
+    const ids = active.map((m) => m.id);
+    const [rosterSessions, unreviewed] = await Promise.all([
+      getSessionsForMemberships(sb, ids),
+      ids.length ? sb.from('progress_log').select('membership_id').in('membership_id', ids).is('reviewed_at', null) : null,
+    ]);
+    const toReview: Record<string, number> = {};
+    for (const l of ((unreviewed && ok(unreviewed)) ?? []) as { membership_id: string }[]) toReview[l.membership_id] = (toReview[l.membership_id] ?? 0) + 1;
     const nowDate = floatingNow();
     const nextSlots: Extract<CircleView, { kind: 'teacher' }>['nextSlots'] = {};
     for (const m of active) {
@@ -197,7 +203,7 @@ export async function loadCircle(sb: Supa, circleId: string): Promise<CircleView
         .map((x) => ({ scheduled_at: x.scheduled_at, canceled: x.session?.canceled ?? false }));
       if (slots.length) nextSlots[m.id] = { slots, minutes: m.schedule?.minutes ?? 60 };
     }
-    return { kind: 'teacher', circle, teacher: members.find((m) => m.role === 'teacher'), students, nextSlots };
+    return { kind: 'teacher', circle, teacher: members.find((m) => m.role === 'teacher'), students, nextSlots, toReview };
   }
 
   // Student self-view. Left/deactivated = not theirs to open, same as never joined.

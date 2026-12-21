@@ -14,15 +14,16 @@ import { guarded } from '@/lib/query/guarded';
 import { qk } from '@/lib/query/keys';
 import { PUSH_CHANGED, readPushStatus, type PushStatus } from '@/lib/push/client';
 import { REMINDER_TIMES, formatReminderTime } from '@/lib/wirdReminder';
+import { Icon } from '@/components/tracker/ui';
 import { AMBER } from '@/components/wird/WirdCard';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 
 // The reminder drives the wird screen (M2 gap) and is shown on settings (qk.me).
 const save = guarded(qk.wird, guarded(qk.me, saveWirdReminderTime));
 
-const BAR: Record<Exclude<PushStatus, 'on'>, MessageKey> = {
+const BAR: Record<Exclude<PushStatus, 'on'>, MessageKey | null> = {
   off: 'wird.reminder.pushOff',
-  denied: 'wird.reminder.pushDenied',
+  denied: null, // the device row above already says it is blocked, and how to fix it
   ios: 'wird.reminder.iosNotInstalled',
   unsupported: 'wird.reminder.unsupported',
 };
@@ -66,15 +67,15 @@ export default function WirdReminderRow({ initial, hasWirds }: {
     }
   }
 
-  const showBar = hasWirds && value !== '' && push !== null && push !== 'on';
+  const showBar = hasWirds && value !== '' && push !== null && push !== 'on' && BAR[push] !== null;
 
   return (
     <div
       data-testid="wird-reminder-row"
-      className="flex flex-col py-3 border-t border-subtle mt-3"
+      className="flex flex-col py-3 border-b border-subtle mb-3"
     >
       <div
-        className={`flex items-center justify-between gap-4 ${hasWirds ? '' : 'opacity-35'}`}
+        className={`flex items-center justify-between gap-4 ${hasWirds ? '' : 'opacity-60'}`}
       >
         <div className="flex flex-col gap-1 min-w-0">
           <label htmlFor="wird-reminder" className="text-sm font-medium text-primary">
@@ -106,9 +107,10 @@ export default function WirdReminderRow({ initial, hasWirds }: {
       {showBar && (
         <span
           role="status"
-          className={`mt-2 px-3 py-2 rounded-sm text-caption font-medium ${AMBER}`}
+          className={`mt-2 px-3 py-2 rounded-sm text-caption font-medium flex items-start gap-2 ${AMBER}`}
         >
-          {t(BAR[push])}
+          <Icon name="alert" size={16} />
+          <span>{t(BAR[push]!)}</span>
         </span>
       )}
       {saving && (

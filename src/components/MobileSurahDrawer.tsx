@@ -211,7 +211,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                       <button
                         type="button"
                         onClick={() => { onOpenChange(false); void goToPage(start); }}
-                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 cursor-pointer text-meta font-bold text-green-600 transition-colors duration-(--duration-fast) active:bg-neutral-100 hover:bg-neutral-50"
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 min-h-11 cursor-pointer text-meta font-bold text-green-600 transition-colors duration-(--duration-fast) active:bg-neutral-100 hover:bg-neutral-50"
                       >
                         <span>{t('reader.juz', { n: j })}</span>
                         <span className="tabular-nums font-semibold text-muted">{t('reader.pageNum', { n: start })}</span>

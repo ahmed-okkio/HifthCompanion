@@ -73,7 +73,7 @@ test.describe('Annotations', () => {
     await expect(page.locator('[data-canvas-ready="true"]')).toBeVisible();
 
     // Select highlighter tool
-    await page.click('button[title="Highlighter"]', { force: true });
+    await page.click('button[title^="Highlighter"]', { force: true });
 
     // Opacity slider should be visible
     await expect(page.locator('text=Opacity')).toBeVisible();

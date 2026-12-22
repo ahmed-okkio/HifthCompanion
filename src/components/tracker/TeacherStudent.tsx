@@ -28,6 +28,7 @@ import { useSynced,
   SurahCombobox, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Chevron, Icon, TimeSelect, GradeButtons, GradeMark,
   ActionButton, FormSheet, pageRange, isPending, vt, vtName,
 } from './ui';
+import StudentSwitcher from './StudentSwitcher';
 import { attendanceStats } from '@/lib/analytics';
 import { isLive } from '@/lib/agenda';
 import AgendaPanel from './AgendaPanel';
@@ -143,10 +144,11 @@ export default function TeacherStudent({
 
   return (
     <AttributionProvider teacherId={circle.teacher_id} names={actorNames ?? {}}>
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-3 lg:gap-5 lg:w-full lg:max-w-265 lg:mx-auto">
-      <Link href={`/tracker/${circle.id}`} className="hidden lg:inline-flex lg:col-span-2 justify-self-start btn btn-ghost btn-sm -ms-3 -mb-2 no-underline">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[210px_280px_minmax(0,1fr)] gap-3 lg:gap-5 lg:w-full lg:max-w-265 xl:max-w-310 lg:mx-auto">
+      <Link href={`/tracker/${circle.id}`} className="hidden lg:inline-flex lg:col-span-2 xl:col-span-3 justify-self-start btn btn-ghost btn-sm -ms-3 -mb-2 no-underline">
         <span className="inline-flex rtl:-scale-x-100"><Icon name="back" size={16} /></span><bdi>{circle.name}</bdi>
       </Link>
+      <StudentSwitcher circleId={circle.id} current={member.id} />
       {/* Left sidebar — profile identity + KPIs + Mushaf (Pr1); stacks on top on mobile (Pr2) */}
       <StudentProfileCard
         name={displayName(member)} circleName={circle.name} defaultSetId={defaultSetId}
@@ -1270,7 +1272,7 @@ function PrescriptionCard({
         <div className="card flex flex-col gap-2 py-3 px-4"
       // eslint-disable-next-line shadcn/no-inline-styles -- per-group view-transition name
       style={{ viewTransitionName: vtName('hw', group.key) }}>
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 max-lg:min-h-11">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 min-h-8 max-lg:min-h-11">
         <span className="text-sm font-medium text-primary">
           {`${t(group.items[0].type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${fmtNum(homeworkTarget(group.items, locale, t('homework.juz')))}`}
         </span>
@@ -1971,7 +1973,7 @@ export function GradeableLog({
 
   return (
     <div className={`flex flex-col gap-1 ${divided ? 'border-t border-subtle pt-2' : ''}`}>
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 max-lg:min-h-11">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between gap-2 text-start bg-transparent border-none cursor-pointer p-0 min-h-8 max-lg:min-h-11">
         <span className="text-sm font-medium text-primary">
           <LogTitle log={l} />
           <span className="block text-xs font-normal text-muted">{pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}</span>

@@ -43,15 +43,15 @@ export function pageStates({ memorized, reads, weakest, today }: {
   }));
 }
 
-/** Pages in mushaf order, joined while they touch and are equally strong. A run is as old as its
- *  oldest page. `max` splits long runs. */
-export function portions(states: Map<number, PageState>, max = Infinity): Portion[] {
+/** Pages in mushaf order, joined while they touch and are equally strong. A run is as old as
+ *  its longest-unread page that was ever read. */
+export function portions(states: Map<number, PageState>): Portion[] {
   const out: Portion[] = [];
   for (const [page, s] of [...states].sort((a, b) => a[0] - b[0])) {
     const cur = out.at(-1);
-    if (cur && cur.end === page - 1 && cur.strength === s.strength && page - cur.start < max) {
+    if (cur && cur.end === page - 1 && cur.strength === s.strength) {
       cur.end = page;
-      cur.lastRead = cur.lastRead && s.lastRead && (cur.lastRead < s.lastRead ? cur.lastRead : s.lastRead);
+      cur.lastRead = cur.lastRead && s.lastRead && s.lastRead > cur.lastRead ? cur.lastRead : s.lastRead ?? cur.lastRead;
     }
     else out.push({ start: page, end: page, ...s });
   }
@@ -60,8 +60,9 @@ export function portions(states: Map<number, PageState>, max = Infinity): Portio
 
 /** What to revise next: weak before fading, then whatever has waited longest. */
 export function reviseNext(states: Map<number, PageState>, n = 3): Portion[] {
-  return portions(states, PORTION_PAGES)
+  return portions(states)
     .filter((p) => p.strength !== 'strong')
     .sort((a, b) => Number(b.strength === 'weak') - Number(a.strength === 'weak') || (a.lastRead ?? '').localeCompare(b.lastRead ?? '') || a.start - b.start)
-    .slice(0, n);
+    .slice(0, n)
+    .map((p) => ({ ...p, end: Math.min(p.end, p.start + PORTION_PAGES - 1) }));
 }

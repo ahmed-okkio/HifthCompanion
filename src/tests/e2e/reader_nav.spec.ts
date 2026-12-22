@@ -147,3 +147,21 @@ test("leaving while a turned page's image is still loading does not crash", asyn
   });
   expect(errors).toEqual([]);
 });
+
+test('desktop keys: arrows turn the page, letters pick a tool, typing is left alone', async ({ page }) => {
+  page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(msg.text()); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/reader/5');
+  const shown = page.locator('[title="Click to jump to page"]');
+  await expect(shown).toHaveText('5');
+  await page.waitForLoadState('networkidle');
+  await page.keyboard.press('ArrowLeft');
+  await expect(shown).toHaveText('6');
+  await page.keyboard.press('ArrowRight');
+  await expect(shown).toHaveText('5');
+  await page.keyboard.press('h');
+  await expect(page.locator('aside button[title^="Highlighter"]')).toHaveClass(/bg-accent-muted/);
+  await shown.click();
+  await page.keyboard.press('p');
+  await expect(page.locator('aside button[title^="Highlighter"]')).toHaveClass(/bg-accent-muted/);
+});

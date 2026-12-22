@@ -1,8 +1,12 @@
 'use client';
 import { useRef } from 'react';
 import { type Tool, ALL_TOOLS, TOOL_ICONS, PRESET_COLORS } from '@/lib/canvasTools';
+import { useShortcuts } from '@/hooks/useShortcuts';
 import { useI18n } from '@/components/I18nProvider';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
+
+/** One key a tool, by physical position. */
+const TOOL_KEYS: Record<Tool, string> = { pen: 'P', highlighter: 'H', eraser: 'E', underline: 'U', text: 'T' };
 
 interface Props {
   activeTool: Tool;
@@ -45,6 +49,14 @@ export default function AnnotationToolbar({
   const toolLabel = (tool: Tool) => t(`tool.${tool}` as MessageKey);
   const colorLabel = (name: string) => t(`color.${name}` as MessageKey);
   const buttonRefs = useRef<Record<Tool, HTMLButtonElement | null>>({} as Record<Tool, HTMLButtonElement | null>);
+
+  useShortcuts({
+    KeyV: onMoveToggle,
+    ...Object.fromEntries(ALL_TOOLS.map((tool) => [`Key${TOOL_KEYS[tool]}`, () => { if (tool !== activeTool || moveActive) onToolClick(tool); }])),
+    'mod+KeyZ': () => { if (canUndo) onUndo(); },
+    'mod+shift+KeyZ': () => { if (canRedo) onRedo(); },
+    'mod+KeyY': () => { if (canRedo) onRedo(); },
+  });
 
   // Horizontal bar: popover drops BELOW the hovered tool button. Clamp horizontally to viewport.
   const handleMouseEnter = (t: Tool) => {
@@ -89,7 +101,8 @@ export default function AnnotationToolbar({
         <button
           type="button"
           onClick={onMoveToggle}
-          title={t('annot.move')}
+          title={`${t('annot.move')} (V)`}
+          aria-label={t('annot.move')}
           className={`${cellBase} ${moveActive ? 'bg-accent-muted text-green-600' : 'text-muted hover:bg-neutral-100'}`}
         >
           <span className={iconBox}>
@@ -106,7 +119,8 @@ export default function AnnotationToolbar({
             key={t}
             ref={el => { buttonRefs.current[t] = el; }}
             onClick={() => onToolClick(t)}
-            title={toolLabel(t)}
+            title={`${toolLabel(t)} (${TOOL_KEYS[t]})`}
+            aria-label={toolLabel(t)}
             className={`${cellBase} ${(activeTool === t && !moveActive) ? 'bg-accent-muted text-green-600' : 'text-muted hover:bg-neutral-100'}`}
             onMouseEnter={() => handleMouseEnter(t)}
             onMouseLeave={onHoverLeave}
@@ -127,7 +141,8 @@ export default function AnnotationToolbar({
           onClick={onUndo}
           disabled={!canUndo}
           suppressHydrationWarning
-          title={t('annot.undo')}
+          title={`${t('annot.undo')} (Ctrl+Z)`}
+          aria-label={t('annot.undo')}
           aria-disabled={!canUndo}
           className={`${cellBase} [&>svg]:h-6 [&>svg]:w-6 hover:bg-neutral-100 ${!canUndo ? cellDisabled : 'text-secondary'}`}
         >
@@ -141,7 +156,8 @@ export default function AnnotationToolbar({
           onClick={onRedo}
           disabled={!canRedo}
           suppressHydrationWarning
-          title={t('annot.redo')}
+          title={`${t('annot.redo')} (Ctrl+Y)`}
+          aria-label={t('annot.redo')}
           aria-disabled={!canRedo}
           className={`${cellBase} [&>svg]:h-6 [&>svg]:w-6 hover:bg-neutral-100 ${!canRedo ? cellDisabled : 'text-secondary'}`}
         >

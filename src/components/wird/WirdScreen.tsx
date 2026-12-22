@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
-import { listWirds, memorizedPages, myRanges } from '@/lib/wirdRead';
+import { loadDaily } from '@/lib/wirdRead';
 import { qk } from '@/lib/query/keys';
 import { useI18n } from '@/components/I18nProvider';
 import { Sk } from '@/components/Skeleton';
@@ -11,18 +11,9 @@ import { openingRef, closingRef } from './ref';
 import WirdPager, { type WirdCardData } from './WirdPager';
 import { portionEdit } from './PortionSheet';
 
-/** Reads the caller's wirds in the browser (RLS boundary, PRD 0016 E1). */
-async function fetchDaily() {
-  const sb = createClient();
-  const [wirds, ranges] = await Promise.all([listWirds(sb), myRanges(sb)]);
-  // Memorized scope pages, for the form's 'what I've memorized' preset (K5/D10)
-  // and its gap-skipping finish projection. 0 pages => preset unavailable.
-  return { wirds, memorizedPages: memorizedPages(ranges) };
-}
-
 export default function WirdScreen() {
   const { locale } = useI18n();
-  const q = useQuery({ queryKey: qk.wirdDaily, queryFn: fetchDaily });
+  const q = useQuery({ queryKey: qk.wirdDaily, queryFn: () => loadDaily(createClient()) });
   if (!q.data) return <QueryFallback q={q} skeleton={<WirdSkeleton />} />;
   const { wirds } = q.data;
 

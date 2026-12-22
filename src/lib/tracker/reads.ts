@@ -178,6 +178,8 @@ export async function loadRail(sb: Supa): Promise<{ circles: RailCircle[]; first
 export type RosterSignals = {
   /** Logs waiting for the teacher's review. */
   toReview: Record<string, number>;
+  /** Those logs, oldest first. */
+  reviews: ProgressLog[];
   /** Homework cards past their deadline and not done. */
   overdue: Record<string, number>;
   nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }>;
@@ -187,7 +189,7 @@ const SIGNAL_DAYS = 30;
 
 /** Three queries for the whole roster (0014 G1/G3); everything else is derived in memory. */
 async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string, Circle>): Promise<RosterSignals> {
-  const out: RosterSignals = { toReview: {}, overdue: {}, nextSlots: {} };
+  const out: RosterSignals = { toReview: {}, reviews: [], overdue: {}, nextSlots: {} };
   const ids = active.map((m) => m.id);
   if (ids.length === 0) return out;
   const nowDate = floatingNow();
@@ -195,11 +197,12 @@ async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string
   const since = addDays(today, -SIGNAL_DAYS);
   const [sessions, unreviewed, due] = await Promise.all([
     getSessionsForMemberships(sb, ids, since),
-    sb.from('progress_log').select('membership_id').in('membership_id', ids).is('reviewed_at', null),
+    sb.from('progress_log').select('*').in('membership_id', ids).is('reviewed_at', null).order('log_date', { ascending: true }),
     // shortcut: homework due over 30 days ago is not counted, widen SIGNAL_DAYS if teachers miss it.
     sb.from('homework').select('*, progress_log(teacher_status)').in('membership_id', ids).lt('deadline', today).gte('deadline', since),
   ]);
-  for (const l of (ok(unreviewed) ?? []) as { membership_id: string }[]) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
+  out.reviews = (ok(unreviewed) ?? []) as ProgressLog[];
+  for (const l of out.reviews) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
   const homework = (ok(due) ?? []) as (Homework & { progress_log: Pick<ProgressLog, 'teacher_status'>[] })[];
   for (const m of active) {
     const statuses = circles.get(m.circle_id)?.teacher_statuses ?? [];
@@ -215,20 +218,20 @@ async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string
   return out;
 }
 
-export type OverviewStudent = MemberWithProfile & { circleName: string };
+export type OverviewStudent = MemberWithProfile & { circleName: string; statuses: Circle['teacher_statuses'] };
 
 /** /tracker/overview: every active student across the circles the caller teaches. */
 export async function loadOverview(sb: Supa): Promise<{ students: OverviewStudent[]; signals: RosterSignals }> {
   const uid = await myId(sb);
   const mine = uid ? await getMyMembershipsWithCircle(sb, uid) : [];
   const circles = new Map(mine.filter((m) => m.circle.teacher_id === uid).map((m) => [m.circle_id, m.circle]));
-  if (circles.size === 0) return { students: [], signals: { toReview: {}, overdue: {}, nextSlots: {} } };
+  if (circles.size === 0) return { students: [], signals: { toReview: {}, reviews: [], overdue: {}, nextSlots: {} } };
   const active = ((ok(await sb.from('membership').select('*').in('circle_id', [...circles.keys()]).eq('status', 'active')) ?? []) as Membership[])
     .filter((m) => m.role === 'student');
   const [profiles, signals] = await Promise.all([getProfilesByIds(sb, active.map((m) => m.user_id)), rosterSignals(sb, active, circles)]);
   const students = active.map((m) => {
     const p = profiles.get(m.user_id);
-    return { ...m, first_name: p?.first_name, last_name: p?.last_name, circleName: circles.get(m.circle_id)!.name };
+    return { ...m, first_name: p?.first_name, last_name: p?.last_name, circleName: circles.get(m.circle_id)!.name, statuses: circles.get(m.circle_id)!.teacher_statuses };
   });
   return { students, signals };
 }

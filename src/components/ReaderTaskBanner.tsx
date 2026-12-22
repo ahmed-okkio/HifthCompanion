@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import { ActionButton, GradeButtons, Icon } from '@/components/tracker/ui';
 import { getHomeworkForBanner } from '@/lib/services/homework';
+import ReaderWird from '@/components/wird/ReaderWird';
 import type { ExamStatus } from '@/types';
 
 type HomeworkTask = Awaited<ReturnType<typeof getHomeworkForBanner>>;
@@ -46,6 +47,7 @@ export default function ReaderTaskBanner() {
     return () => { live = false; };
   }, [kind, id]);
 
+  if (kind === 'wird') return <ReaderWird />;
   if ((kind !== 'exam' && kind !== 'homework') || !id) return null;
 
   async function run(write: () => Promise<unknown>, done: () => void) {

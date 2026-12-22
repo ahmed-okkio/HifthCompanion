@@ -24,7 +24,7 @@ async function setupAuthenticatedReader(page: Page, setName: string) {
   await expect.poll(async () => {
     return await page.evaluate(() => Boolean(window.fabricCanvas));
   }, { timeout: 10000 }).toBeTruthy();
-  await page.click('button[title="Pen"]', { force: true });
+  await page.click('button[title^="Pen"]', { force: true });
   await expect.poll(async () => {
     return await page.evaluate(() => Boolean(window.fabricCanvas?.isDrawingMode));
   }, { timeout: 10000 }).toBeTruthy();
@@ -115,7 +115,7 @@ test.describe('Toolbar tools', () => {
     const setName = `Hl-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
-    await page.click('button[title="Highlighter"]', { force: true });
+    await page.click('button[title^="Highlighter"]', { force: true });
     await expect(page.locator('text=Opacity')).toBeVisible();
 
     await page.click('button[title="Blue"]', { force: true });
@@ -142,7 +142,7 @@ test.describe('Toolbar tools', () => {
     const setName = `Remember-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
-    await page.click('button[title="Underline"]', { force: true });
+    await page.click('button[title^="Underline"]', { force: true });
     await expect.poll(() => page.evaluate(() => window.__annotationTool)).toBe('underline');
 
     await page.reload();
@@ -159,7 +159,7 @@ test.describe('Toolbar tools', () => {
     const setName = `Ul-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
-    await page.click('button[title="Underline"]', { force: true });
+    await page.click('button[title^="Underline"]', { force: true });
     await expect.poll(async () => page.evaluate(() => {
       const c = window.fabricCanvas;
       return c != null && c.isDrawingMode === false;
@@ -178,7 +178,7 @@ test.describe('Toolbar tools', () => {
     const setName = `Txt-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
-    await page.click('button[title="Text"]', { force: true });
+    await page.click('button[title^="Text"]', { force: true });
 
     const canvas = page.locator('.upper-canvas');
     let textBox: { x: number; y: number; width: number; height: number } | null = null;
@@ -206,7 +206,7 @@ test.describe('Toolbar UX', () => {
 
     // Tools + swatches are visible, and there is no Hide/collapse affordance any more.
     await expect(page.locator('aside button[title="Red"]')).toBeVisible();
-    await expect(page.locator('aside button[title="Pen"]')).toBeVisible();
+    await expect(page.locator('aside button[title^="Pen"]')).toBeVisible();
     // No collapse/Hide affordance inside the toolbar aside any more (Notes card has its own Hide).
     await expect(page.locator('aside button:has-text("Hide")')).toHaveCount(0);
   });
@@ -403,6 +403,6 @@ test.describe('Share Links', () => {
     }
 
     // No toolbar buttons
-    await expect(page.locator('button[title="Pen"]')).not.toBeVisible();
+    await expect(page.locator('button[title^="Pen"]')).not.toBeVisible();
   });
 });

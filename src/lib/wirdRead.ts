@@ -238,3 +238,9 @@ export async function todayLocal(supabase: Supa): Promise<string> {
   const { data } = await supabase.from('profiles').select('timezone').eq('id', user.id).maybeSingle();
   return localDate(data?.timezone ?? 'UTC');
 }
+
+/** Today's wirds, plus the memorized pages the form's 'what I've memorized' preset needs (K5/D10; none => unavailable). */
+export async function loadDaily(supabase: Supa) {
+  const [wirds, ranges] = await Promise.all([listWirds(supabase), myRanges(supabase)]);
+  return { wirds, memorizedPages: memorizedPages(ranges) };
+}

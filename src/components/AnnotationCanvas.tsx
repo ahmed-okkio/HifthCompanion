@@ -1,13 +1,15 @@
 'use client';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { AnnotationSet } from '@/types';
 import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import PageNavArrow from '@/components/PageNavArrow';
+import ReaderWird from '@/components/wird/ReaderWird';
+import { useShortcuts } from '@/hooks/useShortcuts';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
 import MobileAnnotationBar from '@/components/MobileAnnotationBar';
 import ToolHoverPopover from '@/components/ToolHoverPopover';
@@ -90,12 +92,20 @@ function AnnotationCanvasInner(
   const router = useRouter();
   const { goToPage } = useGoToPage({ basePath: sharePageBasePath });
 
+  // The wird's own button takes the middle of the row, so the arrows drop their words.
+  const wirdOpen = useSearchParams().get('task') === 'wird';
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
   // we never bounce through a single page that only re-expands if the localStorage
   // spread preference happens to be set (that made spread nav collapse to single).
   const goSpread = (page: number) => { void goToPage(page, true); };
+  // The page turns the way the arrow points. In a spread the right-hand canvas speaks for both.
+  const turn = (by: number) => (controlled ? goSpread(pageNum + by * 2) : go(pageNum + by));
+  useShortcuts(flush === 'end' ? {} : {
+    ArrowLeft: () => { if (pageNum < TOTAL_PAGES - (controlled ? 1 : 0)) turn(1); },
+    ArrowRight: () => { if (pageNum > 1) turn(-1); },
+  });
 
   // D2: a collaborator's access was revoked mid-session — their next save was rejected by RLS.
   // Show a toast, then bounce them to their own reader.
@@ -356,21 +366,22 @@ function AnnotationCanvasInner(
             {/* Mobile page nav: the big side arrows are off-canvas on a phone, so small
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && (
-              <div className="page-arrows flex lg:hidden items-center justify-between w-full px-4 pt-2" dir="ltr">
+              <div className={`page-arrows flex lg:hidden items-center justify-between w-full pt-2 ${wirdOpen ? 'px-9' : 'px-4'}`} dir="ltr">
                 <PageNavArrow
                   direction="left"
                   onClick={() => go(pageNum + 1)}
                   disabled={pageNum >= TOTAL_PAGES}
                   aria-label={t('reader.nextPage')}
-                  label={t('reader.next')}
+                  label={wirdOpen ? undefined : t('reader.next')}
                   className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
+                <ReaderWird page={pageNum} />
                 <PageNavArrow
                   direction="right"
                   onClick={() => go(pageNum - 1)}
                   disabled={pageNum <= 1}
                   aria-label={t('reader.prevPage')}
-                  label={t('reader.previous')}
+                  label={wirdOpen ? undefined : t('reader.previous')}
                   className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
               </div>

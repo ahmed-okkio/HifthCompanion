@@ -6,12 +6,15 @@ import { useNow } from '@/hooks/useNow';
 import type { OverviewStudent, RosterSignals } from '@/lib/tracker/reads';
 import { displayName } from '@/lib/displayName';
 import { Chevron, EmptyState, SectionTitle } from './ui';
+import ReviewQueue from './ReviewQueue';
 import { StudentSummary, needsAttention } from './StudentSummary';
 
 /** All of a teacher's students in one list: who needs something first, then by next session. */
-export default function TeacherOverview({ students, signals }: { students: OverviewStudent[]; signals: RosterSignals }) {
+export default function TeacherOverview({ students, signals: all }: { students: OverviewStudent[]; signals: RosterSignals }) {
   const { t } = useI18n();
   const now = useNow(30_000);
+  // The queue shows what to review, so the rows below only flag the rest.
+  const signals = { ...all, toReview: {} };
   const nextAt = (s: OverviewStudent) => signals.nextSlots[s.id]?.slots.find((x) => !x.canceled)?.scheduled_at;
   const sorted = [...students].sort((a, b) => {
     const [x, y] = [nextAt(a), nextAt(b)].map((iso) => (iso ? Date.parse(iso) : Infinity));
@@ -37,8 +40,9 @@ export default function TeacherOverview({ students, signals }: { students: Overv
       {/* On a phone the switcher already names this list. */}
       <h1 className="max-lg:sr-only font-bold tracking-tight text-primary text-heading-m">{t('tracker.allStudents')}</h1>
       {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
+      <ReviewQueue logs={all.reviews ?? []} students={students} statusesOf={(id) => students.find((s) => s.circle_id === id)?.statuses ?? []} />
       {group(t('waiting.title'), waiting)}
-      {group(waiting.length > 0 ? t('tracker.everyoneElse') : null, rest)}
+      {group(waiting.length > 0 ? t('tracker.everyoneElse') : all.reviews?.length ? t('tracker.allStudents') : null, rest)}
     </div>
   );
 }

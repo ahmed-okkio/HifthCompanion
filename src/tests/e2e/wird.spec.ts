@@ -35,7 +35,8 @@ function seedWird(id: string, name: string, pageEnd: number) {
 // O7: every test fails on a browser console error.
 function guardConsole(page: Page) {
   page.on('console', (msg) => {
-    if (msg.type() === 'error') throw new Error(`console error: ${msg.text()}`);
+    // The e2e header on every request makes the font host refuse; real visitors don't send it.
+    if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(`console error: ${msg.text()}`);
   });
 }
 
@@ -117,6 +118,25 @@ test.describe('Wird daily screen', () => {
     // The server's advanced position matches what was shown up front.
     await streamSettled(page);
     await expect(page.locator('li', { hasText: /next begins at/i })).toHaveText(nextText);
+  });
+
+  test('reader: a portion opened from its card is marked read on its last page', async ({ page }) => {
+    guardConsole(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reset(page, [{ ...seedWird('w-read', 'Fajr wird', 10), pages_per_period: 2 }]);
+    await page.goto('/wird');
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('link', { name: 'Open in Mushaf' }).click();
+    await expect(page.getByText('Page 1 of 2')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark as read' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Next page' }).filter({ visible: true }).click();
+    const written = page.waitForResponse((r) => isAction(r.request()), { timeout: 20000 });
+    await page.getByRole('button', { name: 'Mark as read' }).filter({ visible: true }).click();
+    const done = page.getByRole('link', { name: 'Done today' }).filter({ visible: true });
+    await expect(done).toBeVisible();
+    await written;
+    await done.click();
+    await expect(page.getByRole('heading', { name: 'All done today' })).toBeVisible();
   });
 
   test('O6: completing the LAST outstanding wird reaches the all-done screen', async ({ page }) => {
@@ -554,7 +574,7 @@ test.describe('Wird pen editor', () => {
     await seedWaiting(page, 'w-open', 1); // page 1 read yesterday → today starts on page 2
     await expect(page.getByText('Start at', { exact: true }).locator('xpath=following-sibling::span[1]')).toHaveText('Al-Baqara 1');
     await page.getByRole('link', { name: 'Open in Mushaf' }).click();
-    await expect(page).toHaveURL(/\/reader\/2$/, { timeout: 10000 });
+    await expect(page).toHaveURL(/\/reader\/2\?task=wird&id=w-open/, { timeout: 10000 });
   });
 
   test('I read it: each tap logs the oldest waiting day and slides in the next portion', async ({ page }) => {

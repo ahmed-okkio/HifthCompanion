@@ -363,7 +363,18 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await expect(waiting.getByRole('link')).toHaveCount(1);
     await expect(waiting.getByRole('link')).toContainText('Zayd Test');
     await expect(waiting.getByRole('link')).toContainText('Dusk');
-    await expect(waiting.getByRole('link')).toContainText('1 to review');
+    // What waits for a grade is graded right here: mark, save, and it stays gone after a reload.
+    const queue = page.getByTestId('review-queue');
+    await expect(queue.getByRole('listitem')).toHaveCount(1);
+    await expect(queue.getByRole('listitem')).toContainText('Zayd Test');
+    await queue.getByRole('button', { name: 'Pass' }).click();
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['next-action']);
+    await queue.getByRole('button', { name: 'Save grades (1)' }).click();
+    await expect(queue).toBeHidden();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(waiting.getByRole('link')).toHaveCount(1);
+    await expect(queue).toBeHidden();
     await expect(waiting.getByRole('link')).toContainText('1 overdue');
     const rest = page.locator('section', { has: page.getByRole('heading', { name: 'Everyone else' }) });
     await expect(rest.getByRole('link')).toHaveText([/Amal Test/, /Badr Test/]);

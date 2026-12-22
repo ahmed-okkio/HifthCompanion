@@ -18,6 +18,7 @@ import type { Circle, Membership, MemberWithProfile, Session } from '@/types';
 import { displayName } from '@/lib/displayName';
 import { getManageSlots, type RosterSignals } from '@/lib/tracker/reads';
 import { StudentSummary, needsAttention } from './StudentSummary';
+import ReviewQueue from './ReviewQueue';
 import { useSynced, ActionButton, EmptyState, Avatar, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
 import { SubAssignForm, CoveredBy } from './subs';
 
@@ -44,7 +45,7 @@ export default function TeacherCircle({
   circle,
   teacher,
   initialStudents,
-  signals,
+  signals: allSignals,
 }: {
   circle: Circle;
   teacher?: MemberWithProfile;
@@ -53,6 +54,8 @@ export default function TeacherCircle({
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  // The queue shows what to review, so the roster only flags the rest.
+  const signals = { ...allSignals, toReview: {} };
   const [code, setCode] = useState(circle.invite_code);
   const [copied, setCopied] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -344,6 +347,7 @@ export default function TeacherCircle({
           {tab === 'roster' && (<>
           <div className="flex flex-col gap-2">
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
+            <ReviewQueue logs={allSignals.reviews ?? []} students={students} statusesOf={() => circle.teacher_statuses} />
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {roster.map((m) => {
                 const active = m.status === 'active';

@@ -38,7 +38,7 @@ test.describe('Annotations Persistence', () => {
         return el !== null;
       });
     }, { timeout: 15000, message: 'data-canvas-ready="true" not found after set selection' }).toBeTruthy();
-    await page.click('button[title="Pen"]', { force: true });
+    await page.click('button[title^="Pen"]', { force: true });
 
     // Confirm drawing mode is armed before we draw
     await expect.poll(async () => {
@@ -92,7 +92,7 @@ test.describe('Annotations Persistence', () => {
       return await page.evaluate(() => Boolean(window.fabricCanvas));
     }, { timeout: 10000 }).toBeTruthy();
     await expect(page.locator('[data-canvas-ready="true"]')).toBeVisible();
-    await page.click('button[title="Pen"]', { force: true });
+    await page.click('button[title^="Pen"]', { force: true });
     
     // Check if drawing restored
     await expect.poll(async () => {

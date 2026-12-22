@@ -340,8 +340,8 @@ test.describe('Surah panel and toolbar layout', () => {
   });
 
   test('Undo/Redo buttons are visible and large enough', async ({ page }) => {
-    const undo = page.locator('aside button[title="Undo"]');
-    const redo = page.locator('aside button[title="Redo"]');
+    const undo = page.locator('aside button[title^="Undo"]');
+    const redo = page.locator('aside button[title^="Redo"]');
     await expect(undo).toBeVisible();
     await expect(redo).toBeVisible();
 

@@ -178,7 +178,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
             </span>
             </button>
             {view.startPage && (
-              <Link href={`/reader/${view.startPage}`} className="relative wird-fit-open btn btn-outline mt-4 no-underline">
+              <Link href={`/reader/${view.startPage}?task=wird&id=${card.id}`} className="relative wird-fit-open btn btn-outline mt-4 no-underline">
                 <Icon name="book" size={18} />
                 {t('homework.openInMushaf')}
               </Link>

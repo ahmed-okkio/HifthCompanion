@@ -26,7 +26,7 @@ describe('AnnotationToolbar', () => {
   it('renders a button for every tool', () => {
     render(<AnnotationToolbar {...defaultProps} />);
     for (const tool of ALL_TOOLS) {
-      expect(screen.getByTitle(TOOL_LABELS[tool])).toBeInTheDocument();
+      expect(screen.getByLabelText(TOOL_LABELS[tool])).toBeInTheDocument();
     }
   });
 
@@ -40,7 +40,7 @@ describe('AnnotationToolbar', () => {
   it('calls onToolClick with tool name on button click', () => {
     const onToolClick = vi.fn();
     render(<AnnotationToolbar {...defaultProps} onToolClick={onToolClick} />);
-    fireEvent.click(screen.getByTitle('Highlighter'));
+    fireEvent.click(screen.getByLabelText('Highlighter'));
     expect(onToolClick).toHaveBeenCalledWith('highlighter');
   });
 
@@ -53,35 +53,35 @@ describe('AnnotationToolbar', () => {
 
   it('Undo button disabled when canUndo=false', () => {
     render(<AnnotationToolbar {...defaultProps} canUndo={false} />);
-    expect(screen.getByTitle('Undo').closest('button')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByLabelText('Undo').closest('button')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('Undo button enabled when canUndo=true', () => {
     render(<AnnotationToolbar {...defaultProps} canUndo={true} />);
-    expect(screen.getByTitle('Undo').closest('button')).not.toBeDisabled();
+    expect(screen.getByLabelText('Undo').closest('button')).not.toBeDisabled();
   });
 
   it('Redo button disabled when canRedo=false', () => {
     render(<AnnotationToolbar {...defaultProps} canRedo={false} />);
-    expect(screen.getByTitle('Redo').closest('button')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByLabelText('Redo').closest('button')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('Redo button enabled when canRedo=true', () => {
     render(<AnnotationToolbar {...defaultProps} canRedo={true} />);
-    expect(screen.getByTitle('Redo').closest('button')).not.toBeDisabled();
+    expect(screen.getByLabelText('Redo').closest('button')).not.toBeDisabled();
   });
 
   it('calls onUndo on Undo click', () => {
     const onUndo = vi.fn();
     render(<AnnotationToolbar {...defaultProps} canUndo={true} onUndo={onUndo} />);
-    fireEvent.click(screen.getByTitle('Undo'));
+    fireEvent.click(screen.getByLabelText('Undo'));
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
   it('calls onRedo on Redo click', () => {
     const onRedo = vi.fn();
     render(<AnnotationToolbar {...defaultProps} canRedo={true} onRedo={onRedo} />);
-    fireEvent.click(screen.getByTitle('Redo'));
+    fireEvent.click(screen.getByLabelText('Redo'));
     expect(onRedo).toHaveBeenCalledOnce();
   });
 
@@ -105,14 +105,14 @@ describe('AnnotationToolbar', () => {
   it('calls onHoverEnter on tool button mouseenter', () => {
     const onHoverEnter = vi.fn();
     render(<AnnotationToolbar {...defaultProps} onHoverEnter={onHoverEnter} />);
-    fireEvent.mouseEnter(screen.getByTitle('Pen'));
+    fireEvent.mouseEnter(screen.getByLabelText('Pen'));
     expect(onHoverEnter).toHaveBeenCalledWith('pen', expect.objectContaining({ top: expect.any(Number), left: expect.any(Number) }));
   });
 
   it('calls onHoverLeave on tool button mouseleave', () => {
     const onHoverLeave = vi.fn();
     render(<AnnotationToolbar {...defaultProps} onHoverLeave={onHoverLeave} />);
-    fireEvent.mouseLeave(screen.getByTitle('Pen'));
+    fireEvent.mouseLeave(screen.getByLabelText('Pen'));
     expect(onHoverLeave).toHaveBeenCalledOnce();
   });
 });

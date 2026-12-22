@@ -33,7 +33,7 @@ describe('page strength', () => {
   it('suggests weak pages first, then the longest waiting, in sittings of at most five pages', () => {
     const s = pageStates({ memorized: [1, 2, 3, 4, 5, 6, 7, 562, 582], weakest: [67], today,
       reads: [{ date: '2026-11-01', pages: [582] }, { date: today, pages: [562] }] });
-    expect(reviseNext(s).map((p) => [p.start, p.end])).toEqual([[562, 562], [1, 5], [6, 7]]);
+    expect(reviseNext(s).map((p) => [p.start, p.end])).toEqual([[562, 562], [1, 5], [582, 582]]);
     expect(portions(s).map((p) => [p.start, p.end])).toEqual([[1, 7], [562, 562], [582, 582]]);
   });
 });

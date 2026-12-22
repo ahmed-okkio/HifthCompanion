@@ -258,7 +258,7 @@ function Row({
          // eslint-disable-next-line shadcn/no-inline-styles -- per-item view-transition name
          style={{ viewTransitionName: vtName('agenda', item.id) }}>
       <ActionButton onClick={() => onToggle(item, !isDone)} aria-pressed={isDone} aria-label={t('agenda.toggle')}
-              className="flex items-center justify-center shrink-0 size-5 max-lg:size-11 max-lg:-ms-3 border-0 bg-transparent p-0 cursor-pointer">
+              className="flex items-center justify-center shrink-0 size-6 max-lg:size-11 max-lg:-ms-3 border-0 bg-transparent p-0 cursor-pointer">
         <span className={`flex items-center justify-center size-5 max-lg:size-6 rounded-sm border-2 text-accent-contrast ${isDone ? 'border-accent bg-accent' : 'border-strong bg-transparent'}`}>
           {isDone && <Icon name="check" size={13} />}
         </span>

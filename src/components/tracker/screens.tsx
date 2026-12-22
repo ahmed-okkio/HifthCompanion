@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { notFound, useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import { usePathname, useHydrated } from '@/lib/i18n/usePathname';

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import { loadSettings } from '@/lib/settings/reads';

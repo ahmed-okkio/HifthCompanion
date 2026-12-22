@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { qk } from '@/lib/query/keys';
 import { getNotice, setNotice, subscribeBookmarks, syncBookmarks } from '@/lib/bookmark';
 import { usePinnedPage } from '@/hooks/usePinnedPage';

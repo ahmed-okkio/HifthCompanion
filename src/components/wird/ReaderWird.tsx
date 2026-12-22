@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { loadDaily } from '@/lib/wirdRead';
 import { completeWird } from '@/lib/services/wird';

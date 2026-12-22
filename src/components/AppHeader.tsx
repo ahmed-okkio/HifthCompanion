@@ -13,7 +13,8 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { qk } from '@/lib/query/keys';
 import { displayName } from '@/lib/displayName';
 import type { StudentView } from '@/lib/tracker/reads';

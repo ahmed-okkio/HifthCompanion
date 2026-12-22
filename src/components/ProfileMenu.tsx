@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { qk } from '@/lib/query/keys';
 import { displayName } from '@/lib/displayName';
 import { useRouter } from 'next/navigation';

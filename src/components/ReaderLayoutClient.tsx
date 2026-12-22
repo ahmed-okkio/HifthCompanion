@@ -1,5 +1,5 @@
 'use client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { useSearchParams } from 'next/navigation';
 import ReaderShell, { ReaderShellSkeleton } from '@/components/ReaderShell';
 import { fetchMe } from '@/components/ProfileMenu';

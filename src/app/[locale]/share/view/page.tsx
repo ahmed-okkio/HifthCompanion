@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { useSearchParams, useRouter, notFound } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { usePathname, useHydrated } from '@/lib/i18n/usePathname';
 import { getPageImageUrl, TOTAL_PAGES, parseSpread } from '@/lib/quran';
 import { createClient } from '@/lib/supabase/client';

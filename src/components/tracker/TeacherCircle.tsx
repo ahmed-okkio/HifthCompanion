@@ -3,7 +3,7 @@
 import { rotateInviteCode, deleteCircle, inviteByEmail, setMembershipStatus, materializeSession, setSessionCanceled, rescheduleSession, assignSubstitutes, removeSubstitution } from '@/lib/tracker/actions';
 import { useState, useMemo } from 'react';
 import { CircleHeader, RowActions } from './ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import QueryFallback from '@/components/QueryFallback';

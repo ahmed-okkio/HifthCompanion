@@ -68,10 +68,10 @@ export default function PageDisplayFrame({ containerRef, size, maxHeightOffset, 
           {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime page size */}
           <div className={crop ? 'absolute top-0' : 'contents'} dir={crop ? 'ltr' : undefined} style={crop && size ? { width: size.width, left: -size.width * crop.start } : undefined}>{children}</div>
           {/* The column starts right at the frame, so plain paper covers what is left of it. */}
-          {crop && size && (
+          {crop && size && (crop.note ? [[0, 1 - crop.note[0]], [crop.note[1], 0]] : [[0, 0]]).map(([top, bottom]) => (
             // eslint-disable-next-line shadcn/no-inline-styles -- runtime page size
-            <div aria-hidden className={`pointer-events-none absolute inset-y-0 bg-(--mushaf-paper) ${crop.side === 'left' ? 'left-0' : 'right-0'}`} style={{ width: size.width * (crop.side === 'left' ? crop.sideWidth - crop.start : crop.start + crop.width - crop.sideStart) }} />
-          )}
+            <div key={top} aria-hidden className={`pointer-events-none absolute bg-(--mushaf-paper) ${crop.side === 'left' ? 'left-0' : 'right-0'}`} style={{ width: size.width * crop.cover, top: `${top * 100}%`, bottom: `${bottom * 100}%` }} />
+          ))}
         </div>
       </div>
     </div>

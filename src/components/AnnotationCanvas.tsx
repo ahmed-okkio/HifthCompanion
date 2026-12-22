@@ -7,7 +7,7 @@ import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { openSheet } from '@/components/MobileSheet';
-import MeaningsPanel, { MeaningsFoot, MeaningsSheet, OPEN_MEANINGS, RowButton, type MeaningsPlace } from '@/components/MeaningsPanel';
+import MeaningsPanel, { MeaningsSheet, RowButton } from '@/components/MeaningsPanel';
 import { pageCrop } from '@/lib/pageCrop';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import { TOOL_ICONS } from '@/lib/canvasTools';
@@ -72,12 +72,6 @@ function AnnotationCanvasInner(
   // Two-page view keeps the printed book's layout, side columns included.
   const crop = view ? null : pageCrop(pageNum);
   const [meaningsOpen, setMeaningsOpen] = useState(false);
-  const place = (useSearchParams().get('place') ?? 'row') as MeaningsPlace;
-  useEffect(() => {
-    const open = () => setMeaningsOpen(true);
-    window.addEventListener(OPEN_MEANINGS, open);
-    return () => window.removeEventListener(OPEN_MEANINGS, open);
-  }, []);
   const {
     containerRef, wrapperRef, canvasRef, fabricRef,
     selectedSetId, saving, accessRevoked, activeTool, activeColor, opacity, penWidth, eraserSize,
@@ -110,7 +104,7 @@ function AnnotationCanvasInner(
   const recall = useRecall();
   const testing = !!recall?.on;
   const reviewing = useSearchParams().get('task') === 'review';
-  const inRow = !!crop && place === 'row' && !wirdOpen;
+  const inRow = !!crop && !wirdOpen;
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
@@ -345,7 +339,6 @@ function AnnotationCanvasInner(
                 aria-label={t('reader.nextPage')}
                 className={`absolute inset-y-0 right-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex${testing ? ' invisible' : ''}`}
               />
-            {crop && !testing && !reviewing && place === 'foot' && interactionMode !== 'draw' && <MeaningsFoot onClick={() => setMeaningsOpen(true)} />}
             {crop && !testing && <MeaningsPanel page={pageNum} side={crop.side} open={meaningsOpen} onOpenChange={setMeaningsOpen} />}
             <div {...swipeProps} className="relative overflow-hidden rounded-page">
               {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime zoom/pan transform */}

@@ -1,20 +1,32 @@
-/** Where a mushaf page's side column is, as fractions of the image width. */
+import frames from './pageFrames.json';
+
+/** What shows of a mushaf page once its side column of word meanings is cut off, as fractions of the
+ *  image. Every page from 3 on has the same layout, mirrored left to right; the printed frame itself
+ *  sits up to 4px differently, so scripts/extract-meanings.py measures it per page (pageFrames.json). */
 export interface PageCrop {
-  /** The part shown as the page: its frame, with the same paper margin on both sides. */
   start: number;
   width: number;
-  /** The column of word meanings. */
+  /** The side the column was on. */
   side: 'left' | 'right';
-  sideStart: number;
-  sideWidth: number;
+  /** What is left of the column between the page's edge and its frame; plain paper covers it. */
+  cover: number;
+  /** A recitation note printed across the frame, top and bottom: stays uncovered. */
+  note?: [number, number];
 }
 
-const W = 776;
+const W = 776, H = 1053;
+/** Pages with such a note. They show a little more of the side, so the note is whole. */
+const NOTES: Record<number, [number, number]> = { 26: [212, 269], 64: [575, 632], 77: [160, 217], 92: [271, 328], 251: [634, 691], 268: [272, 328], 344: [830, 878] };
 
-/** shortcut: prototype on the last two pages only; widen to page 3 onwards if it is kept. */
 export function pageCrop(page: number): PageCrop | null {
-  if (page < 603) return null;
-  return page % 2 === 0
-    ? { start: 97 / W, width: 673 / W, side: 'left', sideStart: 0, sideWidth: 108 / W }
-    : { start: 0, width: 673 / W, side: 'right', sideStart: 662 / W, sideWidth: 114 / W };
+  if (page < 3) return null; // the two opening pages have their own, already centred design
+  const n = NOTES[page], extra = n ? 17 : 0;
+  const cut = (page % 2 === 0 ? 97 : 103) - extra;
+  return {
+    start: (page % 2 === 0 ? cut : 0) / W,
+    width: (673 + extra) / W,
+    side: page % 2 === 0 ? 'left' : 'right',
+    cover: (frames[page - 3] - cut) / W,
+    ...(n && { note: [n[0] / H, n[1] / H] as [number, number] }),
+  };
 }

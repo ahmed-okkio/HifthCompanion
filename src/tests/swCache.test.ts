@@ -102,6 +102,8 @@ describe('service worker caches (PRD 0016 D3, D5, D6, F3)', () => {
     // Same-origin static pages (public/quran-pages).
     await dispatch('fetch', new Request(`${ORIGIN}/quran-pages/007.png`));
     expect(stored()).toContain('hc-pages-v1 /quran-pages/007.png');
+    await dispatch('fetch', new Request(`${ORIGIN}/quran-pages/meanings/007.webp`));
+    expect(stored()).toContain('hc-pages-v1 /quran-pages/meanings/007.webp');
   });
 
   it('falls back to /offline.html for an unmapped route when the network fails (D4)', async () => {

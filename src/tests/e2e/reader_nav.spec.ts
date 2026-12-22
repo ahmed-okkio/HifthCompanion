@@ -206,3 +206,24 @@ test('a test over chosen pages visits only those and ends with the result', asyn
   await bar.getByRole('button', { name: 'Repeat 1 page' }).click();
   await expect(bar).toContainText('Page 562');
 });
+
+test('word meanings open beside the page and follow it; the opening pages have none', async ({ page }) => {
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') throw new Error(`console error: ${msg.text()}`);
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/reader/603');
+  await expect(page.locator('.upper-canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Word meanings', exact: true }).locator('visible=true').click();
+  const list = page.getByRole('list', { name: 'Word meanings' }).locator('visible=true');
+  const cards = list.getByRole('listitem');
+  const picture = () => cards.first().locator('span').evaluate((el) => getComputedStyle(el).backgroundImage);
+  await expect(cards.first()).toBeVisible();
+  expect(await picture()).toContain('/meanings/603.webp');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page).toHaveURL(/\/reader\/604(\?|$)/);
+  await expect.poll(picture).toContain('/meanings/604.webp');
+  await page.goto('/reader/1');
+  await expect(page.locator('.upper-canvas')).toBeVisible();
+  await expect(page.getByRole('button', { name: /meanings/i }).locator('visible=true')).toHaveCount(0);
+});

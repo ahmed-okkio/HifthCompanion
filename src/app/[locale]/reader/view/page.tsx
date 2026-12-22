@@ -15,12 +15,13 @@ import { PanelIcon, ICON_PATHS } from '@/components/PanelCard';
 import { useI18n } from '@/components/I18nProvider';
 import { useReaderData } from '@/components/ReaderLayoutClient';
 
-const COLUMN = 'flex min-w-0 flex-col gap-4 lg:self-stretch lg:min-h-0 lg:max-h-full lg:overflow-y-auto lg:pr-1';
+// No gap on phones: the notes and share sheets take no room there, so a gap would be empty scroll.
+const COLUMN = 'flex min-w-0 flex-col lg:gap-4 lg:self-stretch lg:min-h-0 lg:max-h-full lg:overflow-y-auto lg:pr-1';
 const SHIMMER = 'w-full rounded-md skeleton';
 
 function NotesColumnSkeleton() {
   return (
-    <div className={COLUMN}>
+    <div className={`${COLUMN} max-lg:hidden`}>
       <div className={`${SHIMMER} h-45`} />
       <div className={`${SHIMMER} h-24`} />
     </div>

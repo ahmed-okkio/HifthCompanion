@@ -61,12 +61,10 @@ interface Props {
   onSaved?: (setId: string, page: number, count: number, colors: MarkColors) => void;
   /** Pass view from SpreadAnnotation for spread mode. Or use internal state. */
   view?: CanvasView;
-  /** Phone: a tap on the page (not a swipe, not while drawing) hides or brings back the bars. */
-  onToggleFullScreen?: () => void;
 }
 
 function AnnotationCanvasInner(
-  { pageNum, imageUrl, sets, user, lockedSet = false, showSetsCard = true, tools, onCommit, onMarksChange, view, flush, sharePageBasePath, onSaved, onToggleFullScreen }: Props,
+  { pageNum, imageUrl, sets, user, lockedSet = false, showSetsCard = true, tools, onCommit, onMarksChange, view, flush, sharePageBasePath, onSaved }: Props,
   ref: React.Ref<CanvasHandle>,
 ) {
   // Two-page view keeps the printed book's layout, side columns included.
@@ -172,10 +170,6 @@ function AnnotationCanvasInner(
       const dy = p.clientY - start.y;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)) return; // too short / vertical scroll
       go(dx > 0 ? pageNum + 1 : pageNum - 1);
-    },
-    // A click only follows a real tap, never a swipe, scroll or pinch. Note badges keep their own tap.
-    onClick: (e: React.MouseEvent) => {
-      if (!(e.target as HTMLElement).closest('button')) onToggleFullScreen?.();
     },
   };
 

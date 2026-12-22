@@ -232,7 +232,7 @@ html[lang="ar"] :is(h1, h2, .text-heading-m, .wird-fit-name):is(.font-bold, .fon
   --surface-main: #FFFFFF;      /* main / cards / panels */
   --surface-workspace: #FCFCFD; /* workspace column */
   --surface-canvas: #F6F1D9;    /* reader cream canvas */
-  --mushaf-paper: #FFFFD7;      /* the page art's own paper colour, so full screen has no page edge */
+  --mushaf-paper: #FFFFD7;      /* the page art's own paper colour */
 
   /* Radius (max 20px — no pills). Semantic aliases hold the px values directly
      (PRD 0012 D5): sm 8 / md 12 / lg 16 / xl 20, plus page/canvas exceptions. */
@@ -981,21 +981,9 @@ input[type="number"] {
   }
 }
 
-/* Phone reader in full screen: a tap on the page slides the bars away and centres the page. */
 @media (max-width: 1023px) {
-  [data-chrome="top"], [data-chrome="bottom"] {
-    transition: transform var(--duration-normal) var(--ease-out), visibility var(--duration-normal);
-  }
   /* Marking the page: the tools stand where the tab bar was. */
   .app-shell:has([data-marking]) [data-reading-only] { visibility: hidden; }
-  [data-full-screen] [data-chrome="top"] { transform: translateY(-100%); visibility: hidden; }
-  [data-full-screen] [data-chrome="bottom"] { transform: translateY(calc(100% + var(--tab-bar-h))); visibility: hidden; }
-  [data-full-screen] [data-chrome="extra"], [data-full-screen] .page-arrows { display: none; }
-  [data-full-screen] .mobile-nav-offset { padding-top: 0; }
-  /* Its sheets are position:fixed, so they still open (a note badge tapped on the page). */
-  [data-full-screen] [data-testid="context-panel"] { height: 0; padding-top: 0; overflow: clip; }
-  [data-full-screen] .page-display-frame { box-shadow: none; }
-  [data-full-screen] main { background: var(--mushaf-paper); min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding-block: 0; }
 }
 
 /* Mobile bottom toolbar offset — adds padding-bottom so content scrolls
@@ -1031,6 +1019,8 @@ input[type="number"] {
    forever. Keep its space. */
 @media (max-width: 1023px) {
   html:has(.page-display-frame) { scrollbar-gutter: stable; }
+  /* 100vh counts the space behind the browser's address bar: a page that fits would still scroll. */
+  html:has(.page-display-frame) body { min-height: 0; }
   .page-display-frame {
     max-height: none !important;
   }

@@ -6,7 +6,8 @@ const SHARPNESS = 1.5;
 const MAX_PIXEL_RATIO = 3;
 const PAGE_BOTTOM_GAP = 72; // the bookmark ribbon hanging below the page (44) + air
 const FALLBACK_PAGE_OFFSET = 200;
-const PHONE_BELOW_PAGE = 144; // the row of buttons (60), a gap (24) and the tab bar (60)
+const PHONE_BELOW_PAGE = 68; // the row of buttons (60) and a gap (8); the tab bar comes on top
+const PHONE_MAX_SHRINK = 0.95; // a page this close to fitting shrinks, instead of scrolling by a sliver
 
 function applyHiQ(canvas: fabric.Canvas): void {
   const ctx = canvas.getContext();
@@ -69,11 +70,14 @@ export function useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricR
     const isMobile = window.innerWidth < 1024;
     const visible = visibleWidthRef.current;
     let availableHeight = isMobile ? 100000 : Math.max(320, window.innerHeight - measurePageOffset());
-    if (isMobile && visible < 1) {
-      // Fit page and buttons on one screen, but never smaller than the uncropped page was.
+    if (isMobile) {
+      // Fit page and buttons on one screen, but never much smaller than the uncropped page was.
       // clientHeight, unlike innerHeight, holds still while the browser's address bar slides.
       const top = (containerRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-      availableHeight = Math.max(document.documentElement.clientHeight - top - PHONE_BELOW_PAGE, wrapperWidth * ((natH || 1158) / (natW || 827)));
+      const tabBar = document.querySelector<HTMLElement>('[data-tab-bar]')?.offsetHeight ?? 0;
+      const oneScreen = document.documentElement.clientHeight - top - PHONE_BELOW_PAGE - tabBar;
+      const uncropped = wrapperWidth * ((natH || 1158) / (natW || 827));
+      availableHeight = oneScreen >= uncropped * PHONE_MAX_SHRINK ? oneScreen : uncropped;
     }
     const fit = calculatePageCanvasSize((natW || 827) * visible, natH || 1158, wrapperWidth, availableHeight, 1);
     return { width: Math.round(fit.width / visible), height: fit.height };

@@ -278,8 +278,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const [navHeight, setNavHeight] = useState(FALLBACK_NAV_HEIGHT);
   const [surahOpen, setSurahOpen] = useState(false);
   const [markedOpen, setMarkedOpen] = useState(false);
-  // Phone: a tap on the page leaves only the page (styles: [data-full-screen] in globals.css). Kept across page turns.
-  const [fullScreen, setFullScreen] = useState(false);
 
   // Desktop: Notes and Share stay closed so the mushaf gets the width; the choice is remembered.
   // Open from the start where the panel is the point: a task to mark, someone else's mushaf, a login prompt.
@@ -332,7 +330,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
 
   const shell = (
     <div
-      data-full-screen={(fullScreen && !testing) || undefined}
       className="app-shell lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden bg-surface-app"
     >
       <div ref={navRef} className="lg:flex-shrink-0">
@@ -343,7 +340,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
           account={account}
           sharePageBasePath={sharePageBasePath}
           isSpread={!!spread}
-          onFullScreen={() => setFullScreen(true)}
         />
       </div>
       {/* Notification opt-in also belongs here: the reader is where a signed-in
@@ -376,7 +372,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       >
         {/* Mobile copy — inside the nav offset so it clears the fixed ReaderNav. */}
         {user && (
-          <div data-chrome="extra" className="lg:hidden">
+          <div className="lg:hidden">
             <NotifyBanner />
           </div>
         )}
@@ -452,7 +448,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
                           lockedSet={lockedSet}
                           sharePageBasePath={sharePageBasePath}
                           onSaved={patchMarked}
-                          onToggleFullScreen={() => setFullScreen((on) => !on)}
                         />
                       )}
                     </div>
@@ -521,8 +516,6 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       <MobileMarkedSheet open={markedOpen} onOpenChange={setMarkedOpen} basePath={sharePageBasePath} isSpread={!!spread} currentPage={pageNum} rows={markedRows} />
       <BookmarkSync />
       <MobileTabBar />
-      {/* The bars are out of the accessibility tree in full screen, so a screen reader needs its own way back. */}
-      {fullScreen && <button type="button" className="sr-only lg:hidden" onClick={() => setFullScreen(false)}>{t('reader.exitFullScreen')}</button>}
     </div>
   );
   return sharePageBasePath ? shell : <RecallProvider pages={spread ?? [pageNum]} isSpread={!!spread}>{shell}</RecallProvider>;

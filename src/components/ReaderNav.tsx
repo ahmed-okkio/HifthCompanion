@@ -20,7 +20,6 @@ export default function ReaderNav({
   account,
   sharePageBasePath,
   isSpread = false,
-  onFullScreen,
   onOpenMarked,
 }: {
   currentPage: number;
@@ -33,8 +32,6 @@ export default function ReaderNav({
   sharePageBasePath?: string;
   /** M6: when true, prev/next step by 2 and jumps snap to spread URL (D1-D4). */
   isSpread?: boolean;
-  /** Phone: leave only the page on screen. */
-  onFullScreen?: () => void;
   /** Phone: the list of pages with annotations. */
   onOpenMarked?: () => void;
 }) {
@@ -54,14 +51,13 @@ export default function ReaderNav({
 
   return (
     <nav
-      data-chrome="top"
       className={`${styles.navbar}${hidden ? ` ${styles.navbarHidden}` : ''}`}
     >
       <div className={styles.inner}>
 
         <div className={styles.left}>
           <ReviewBack className="btn btn-ghost btn-icon -ms-1.5 lg:hidden" />
-          {onFullScreen && <ReaderMenu page={currentPage} onFullScreen={onFullScreen} onOpenMarked={onOpenMarked} />}
+          {onOpenMarked && <ReaderMenu page={currentPage} onOpenMarked={onOpenMarked} />}
           {onOpenNav && (
             <button
               type="button"

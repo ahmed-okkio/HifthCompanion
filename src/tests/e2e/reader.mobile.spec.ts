@@ -490,46 +490,44 @@ test.describe('Mobile share view (Pixel 5)', () => {
       expect(box.x).toBeGreaterThanOrEqual(-2);
     }
   });
+});
 
-  test('full screen: a tap on the page hides the bars, stays through a page turn, and a tap brings them back', async ({ page }) => {
+test.describe('Phone reader: scrolls only when something is out of view', () => {
+  test.beforeEach(async ({ page, context }) => {
+    listenForErrors(page);
+    await stubFonts(page);
+    await seedSet(page.request, 'Scroll set', await asNewUser(context));
+  });
+  const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+
+  for (const [width, height] of [[393, 727], [393, 851], [412, 915]]) {
+    test(`nothing to scroll at ${width}x${height}, and a tap on the page keeps the bars`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const n of [1, 50, 77]) {
+        await page.goto(`/reader/${n}`);
+        await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
+        await expect.poll(() => overflow(page), { message: `page ${n}` }).toBeLessThanOrEqual(0);
+      }
+      // A minimum height in vh would scroll by the height of the browser's address bar.
+      expect(await page.evaluate(() => getComputedStyle(document.body).minHeight)).toBe('0px');
+
+      await page.locator('.page-display-frame').first().click({ position: { x: 150, y: 250 } });
+      await expect(page.getByRole('button', { name: 'Draw on the page' })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Share' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Full screen' })).toHaveCount(0);
+    });
+  }
+
+  test('a short screen still scrolls, just far enough to show the buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
     await page.goto('/reader/50');
     await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
-    const bars = [
-      page.getByRole('button', { name: /^Open surah list/ }),
-      page.getByRole('button', { name: 'Draw on the page' }),
-      page.getByRole('navigation', { name: 'Main navigation' }),
-    ];
-    const frame = page.locator('.page-display-frame').first();
-    const tapPage = () => frame.click({ position: { x: 150, y: 250 } });
-
-    await tapPage();
-    for (const bar of bars) await expect(bar).toBeHidden();
-    // Only the page is left: centred, and nothing to scroll.
-    const box = (await frame.boundingBox())!;
-    const height = page.viewportSize()!.height;
-    expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(12);
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
-
-    // Swipe right: next page, still full screen.
-    await frame.evaluate((el) => {
-      const send = (type: string, x: number) => {
-        const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
-        el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
-      };
-      send('touchstart', 80);
-      send('touchend', 260);
-    });
-    await expect(page).toHaveURL(/\/reader\/51/);
-    for (const bar of bars) await expect(bar).toBeHidden();
-
-    await tapPage();
-    for (const bar of bars) await expect(bar).toBeVisible();
-
-    // The menu does the same.
-    await page.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Full screen' }).click();
-    for (const bar of bars) await expect(bar).toBeHidden();
-    await tapPage();
-    for (const bar of bars) await expect(bar).toBeVisible();
+    await expect.poll(() => overflow(page)).toBeGreaterThan(40);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const gap = () => page.evaluate(() => document.querySelector('[data-tab-bar] + nav')!.getBoundingClientRect().top - document.querySelector('.page-arrows')!.getBoundingClientRect().bottom);
+    await expect.poll(gap).toBeGreaterThanOrEqual(0);
+    expect(await gap()).toBeLessThanOrEqual(12);
   });
 });

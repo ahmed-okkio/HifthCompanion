@@ -230,7 +230,7 @@ test('word meanings open beside the page and follow it; the opening pages have n
 });
 
 test('Progress shows the annotations on each page and offers the most annotated one first', async ({ page, context }) => {
-  page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(msg.text()); });
+  page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(msg.text()); });
   const uid = await asNewUser(context);
   const set = `set-${uid}`, now = new Date().toISOString();
   await page.request.post('/api/test/tracker', { data: { seed: {

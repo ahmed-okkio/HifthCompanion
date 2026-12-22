@@ -1,8 +1,11 @@
 'use client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
-import { loadSharedWithMe } from '@/lib/share/reads';
+import { loadSharedWithMe, type SharedSet } from '@/lib/share/reads';
+import { remove } from '@/lib/services/collaborators';
+import { Icon } from '@/components/tracker/ui';
 import QueryFallback from '@/components/QueryFallback';
 import { Sk } from '@/components/Skeleton';
 import { useI18n } from '@/components/I18nProvider';
@@ -12,6 +15,22 @@ export default function SharedPage() {
   const { t, fmtNum } = useI18n();
   const q = useQuery({ queryKey: qk.shared, queryFn: () => loadSharedWithMe(createClient()) });
   const shared = q.data;
+  const qc = useQueryClient();
+
+  async function removeSet(set: SharedSet) {
+    if (!window.confirm(t('shared.removeConfirm', { owner: set.owner }))) return;
+    await qc.cancelQueries({ queryKey: qk.shared });
+    const before = qc.getQueryData<SharedSet[]>(qk.shared);
+    qc.setQueryData<SharedSet[]>(qk.shared, (list) => list?.filter((s) => s.id !== set.id));
+    try {
+      const { data: { user } } = await createClient().auth.getUser();
+      if (!user) throw new Error('Not signed in');
+      await remove(set.id, user.id);
+    } catch {
+      qc.setQueryData(qk.shared, before);
+      window.alert(t('shared.removeFailed'));
+    }
+  }
 
   return (
     <>
@@ -36,11 +55,14 @@ export default function SharedPage() {
         ) : (
           <div className="flex flex-col gap-3">
             {shared.map((set) => (
-              <a key={set.id} href={`/share/${set.id}`} className="card flex items-center gap-3 px-4 py-3">
-                <div className="w-2 h-2 rounded-full flex-shrink-0 bg-accent" />
-                <span className="font-medium text-sm truncate text-primary">{set.owner}</span>
-                <span className="text-xs ml-auto flex-shrink-0 text-muted">{set.name}</span>
-              </a>
+              <div key={set.id} className="card flex items-center pe-1">
+                <a href={`/share/${set.id}`} className="flex flex-1 min-w-0 items-center gap-3 ps-4 py-3">
+                  <div className="w-2 h-2 rounded-full flex-shrink-0 bg-accent" />
+                  <bdi className="font-medium text-sm truncate text-primary">{set.owner}</bdi>
+                  <span className="text-xs ms-auto flex-shrink-0 text-muted">{set.name}</span>
+                </a>
+                <button type="button" onClick={() => removeSet(set)} aria-label={t('shared.remove', { owner: set.owner })} title={t('shared.remove', { owner: set.owner })} className="btn btn-ghost btn-icon shrink-0"><Icon name="x" size={18} /></button>
+              </div>
             ))}
           </div>
         )}

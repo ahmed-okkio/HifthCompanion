@@ -71,3 +71,30 @@ test('/shared lists sets shared with me, linking to the share route', async ({ p
   await expect(page).toHaveURL(new RegExp(`/share/${id}/\\d+$`));
   await expect(page.getByText(name)).toBeVisible();
 });
+
+test('a mushaf shared with me can be taken off my list, and stays in it if that fails', async ({ page }) => {
+  guardConsole(page, /Failed to load resource|ERR_/);
+  const { id } = await seedShare(page.request, 'collaborator');
+  await page.goto('/shared');
+  const link = page.locator(`a[href="/share/${id}"]`);
+  const remove = page.locator('.card', { has: link }).getByRole('button');
+  await expect(link).toBeVisible();
+
+  const dialogs: string[] = [];
+  page.on('dialog', (d) => { dialogs.push(d.type()); void d.accept(); });
+  const failWrites = (route: import('@playwright/test').Route) => (route.request().method() === 'POST' ? route.abort() : route.continue());
+  await page.route('**/shared', failWrites);
+  await remove.click();
+  await expect.poll(() => dialogs).toEqual(['confirm', 'alert']);
+  await expect(link).toBeVisible();
+
+  await page.unroute('**/shared', failWrites);
+  const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/shared'));
+  await remove.click();
+  await expect(link).toHaveCount(0);
+  await saved;
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('main .badge')).toBeVisible();
+  await expect(link).toHaveCount(0);
+});

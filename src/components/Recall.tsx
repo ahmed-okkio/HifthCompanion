@@ -149,13 +149,13 @@ export function RecallBar() {
           <span className="flex items-center justify-center size-10 shrink-0 rounded-full bg-accent-muted text-green-600"><Icon name="check" size={20} /></span>
           <span className="flex flex-col flex-1 min-w-0">
             <span className="text-body font-bold text-primary">{t('recall.done', { pages: pages(r.results.length) })}</span>
-            <span className="text-small text-secondary">{weak.length === 0 ? t('recall.allKnown') : t('recall.score', { n: r.results.length - weak.length, weak: weak.length })}</span>
+            <span className="text-small text-secondary">{weak.length === 0 ? t('recall.allKnown') : t('recall.score', { n: r.results.length - weak.length, weak: weak.slice(0, 5).join('، ') + (weak.length > 5 ? '…' : '') })}</span>
           </span>
           <span className="lg:hidden">{close}</span>
         </div>
         <div className="flex gap-2">
-          {weak.length > 0 && <button type="button" className="btn btn-outline btn-tall max-lg:flex-1" onClick={() => r.start(weak)}>{t('recall.again')}</button>}
-          <Link href="/progress" className="btn btn-primary btn-tall max-lg:flex-1 no-underline">{t('nav.progress')}</Link>
+          {weak.length > 0 && <button type="button" className="btn btn-primary btn-tall max-lg:flex-1" onClick={() => r.start(weak)}>{t('recall.again', { pages: pages(weak.length) })}</button>}
+          <Link href="/progress" className={`btn ${weak.length ? 'btn-outline' : 'btn-primary'} btn-tall max-lg:flex-1 no-underline`}>{t('recall.see')}</Link>
         </div>
         <span className="max-lg:hidden">{close}</span>
       </div>

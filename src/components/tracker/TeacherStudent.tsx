@@ -25,7 +25,7 @@ import {
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_PAGES, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
   SectionTitle, EmptyState, Avatar, StatCard, Ring, StatusDot, DateChip, TabBar, RowActions, DateField,
-  SurahCombobox, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Chevron, Icon, TimeSelect, GradeButtons, GradeMark,
+  SurahCombobox, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Chevron, Icon, TimeSelect, GradeButtons, GradeMark, gradePair,
   ActionButton, FormSheet, pageRange, isPending, vt, vtName,
 } from './ui';
 import StudentSwitcher from './StudentSwitcher';
@@ -2012,6 +2012,14 @@ export function GradeableLog({
         </span>
       </button>
 
+      {inReview && !open && !l.reviewed_at && (
+        <div className="flex gap-2">
+          {(['fail', 'pass'] as const).map((kind) => {
+            const value = gradePair(statuses)[kind];
+            return value && <button key={kind} type="button" className="btn btn-outline btn-sm max-lg:flex-1" onClick={() => { setStatus(value); setOpen(true); }}>{t(`grade.${kind}`)}</button>;
+          })}
+        </div>
+      )}
       {open && (<>
       {l.student_status && <div dir="auto" className="text-xs text-secondary">{l.student_status}</div>}
       {l.student_notes && <div dir="auto" className="text-xs text-secondary">{l.student_notes}</div>}

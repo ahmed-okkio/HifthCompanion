@@ -35,10 +35,11 @@ export function StudentSummary({ member: m, signals, now, circleName }: {
         <span className="text-sm font-semibold truncate text-primary">
           <bdi>{displayName(m)}</bdi>
         </span>
-        {circleName && <span className="text-xs text-secondary truncate"><bdi>{circleName}</bdi></span>}
+        <span className="flex items-center gap-x-1.5 min-w-0 text-xs text-secondary [&>*:not(bdi)]:shrink-0">
+        {circleName && <><bdi className="truncate">{circleName}</bdi><span aria-hidden>·</span></>}
         {upcoming && (
           <span className="text-xs text-secondary">
-            {t('tracker.nextAt', { when: `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` })}
+            {circleName ? `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` : t('tracker.nextAt', { when: `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` })}
           </span>
         )}
         {active && !next && <span className="text-xs text-secondary">{t('tracker.noSession')}</span>}
@@ -55,6 +56,7 @@ export function StudentSummary({ member: m, signals, now, circleName }: {
             {t(m.status === 'pending' ? 'tracker.invitePending' : `tracker.${m.status}`)}
           </span>
         )}
+        </span>
       </div>
       <span className="flex flex-col lg:flex-row items-end lg:justify-end gap-1 lg:gap-2 shrink-0">
           {review > 0 && <span className="badge text-micro bg-warning-muted text-warning-strong">{t('tracker.toReview', { n: review })}</span>}

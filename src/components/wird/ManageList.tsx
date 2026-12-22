@@ -61,7 +61,7 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
       {rows.length === 0 ? (
         <p className="text-muted text-small">{t('wird.manageEmpty')}</p>
       ) : (
-        <ul className="list-none m-0 p-0 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start">
+        <ul className="list-none m-0 p-0 flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:items-start">
           {rows.map((r) => (
             <Row key={r.id} row={r} onEdit={() => setEditing(r)} onChanged={() => void qc.invalidateQueries({ queryKey: qk.wird })} />
           ))}

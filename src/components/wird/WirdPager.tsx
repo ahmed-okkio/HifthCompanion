@@ -26,7 +26,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import { Sk } from '@/components/Skeleton';
 import { undoWirdToday } from '@/lib/services/wird';
-import WirdCard from './WirdCard';
+import WirdCard, { Arch } from './WirdCard';
+import { Icon } from '@/components/tracker/ui';
 import { RAIL_ITEMS, useRailHref } from '@/components/NavRail';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 import type { PortionEdit } from './PortionSheet';
@@ -128,12 +129,12 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
       <StatePanel title={t('wird.allDoneTitle')} enter status={status} onNew={openNew}>
         {/* nextRef is where the NEXT portion begins, resolved server-side before
             Done is tapped, so it's right immediately — no wait on the refresh. */}
-        <ul className="list-none m-0 mt-2 p-0 flex flex-col w-full border-y border-subtle divide-y divide-subtle">
+        <h2 className="m-0 mt-2 self-start text-small font-semibold text-secondary">{t('wird.nextBegins')}</h2>
+        <ul data-testid="next-refs" className="list-none m-0 p-0 flex flex-col w-full border-y border-subtle divide-y divide-subtle">
           {cards.map((c) => (
             <li key={c.id} className="flex items-baseline justify-between gap-4 py-3 text-start">
               <span className="text-body font-semibold text-primary min-w-0 truncate"><bdi>{c.name}</bdi></span>
               <span className="flex flex-col items-end shrink-0">
-                <span className="text-meta text-secondary">{t('wird.nextBegins')}</span>
                 <span className="text-small font-semibold text-green-600 whitespace-nowrap">{nextRefs[c.id] ?? c.nextRef}</span>
               </span>
             </li>
@@ -413,10 +414,11 @@ function StatePanel({ title, hint, children, enter, showCreate, status, onNew }:
       <div className="flex-1 min-h-0 flex items-center justify-center p-4">
       <div className={`w-full max-w-130 flex flex-col items-center gap-3 text-center card shadow-e2 rounded-xl py-8 px-6${enter ? ' wird-alldone-enter' : ''}`}>
         {/* The eight-point star of mushaf margins: filled once the day is complete. */}
-        <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden className={status ? 'text-green-600' : 'text-strong'}>
-          <path className={status ? 'fill-accent-muted' : undefined} d="M28 4l7 7h10v10l7 7-7 7v10H35l-7 7-7-7H11V35l-7-7 7-7V11h10z" />
-          {status ? <path strokeWidth={3} strokeLinecap="round" d="M19 28.5l6.5 6.5L38 22.5" /> : <circle cx="28" cy="28" r="8" />}
-        </svg>
+        {/* The day's arch, filled all the way round once everything is read. */}
+        <span className={`relative flex items-center justify-center ${status ? 'h-28 w-24 text-green-600 mb-2' : 'h-20 w-16 text-strong'}`}>
+          <Arch share={status ? 1 : 0} />
+          {status && <span className="relative pt-4"><Icon name="check" size={36} /></span>}
+        </span>
         <h1 className="m-0 text-heading-m font-semibold">{title}</h1>
         {hint && <p className="m-0 text-small text-muted leading-normal">{hint}</p>}
         {children}

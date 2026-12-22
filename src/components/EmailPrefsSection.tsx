@@ -59,7 +59,6 @@ export default function EmailPrefsSection({ initial }: { initial: EmailPrefs }) 
 
   return (
     <div className="flex flex-col">
-      <h3 className="m-0 mb-1 text-sm font-bold text-primary">{t('profile.emailPrefs.title')}</h3>
       {KEYS.map((key, i) => (
         <label
           key={key}

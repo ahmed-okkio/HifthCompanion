@@ -35,11 +35,15 @@ export default function SettingsPage() {
             <SettingsSection labelKey="settings.sectionNotifications">
               <PushToggle />
               <WirdReminderRow key={`${d.reminder}-${d.hasWirds}`} initial={d.reminder} hasWirds={d.hasWirds} />
-              <EmailPrefsSection key={JSON.stringify(d.emailPrefs)} initial={d.emailPrefs} />
             </SettingsSection>
+            <div className="flex flex-col gap-6">
             <SettingsSection labelKey="settings.sectionHifth">
               <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
             </SettingsSection>
+            <SettingsSection labelKey="profile.emailPrefs.title">
+              <EmailPrefsSection key={JSON.stringify(d.emailPrefs)} initial={d.emailPrefs} />
+            </SettingsSection>
+            </div>
           </div>
         )}
       </div>

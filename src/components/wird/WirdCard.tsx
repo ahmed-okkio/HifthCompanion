@@ -275,7 +275,7 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
 }
 
 /** The logo's arch around the portion. The gold rises up both sides as this round is read and meets at the point. */
-function Arch({ share }: { share: number }) {
+export function Arch({ share }: { share: number }) {
   const d = 'M1 99V48C1 28 13 20 29 14C40 10 47 6 50 1C53 6 60 10 71 14C87 20 99 28 99 48V99Z';
   const clip = useId();
   return (

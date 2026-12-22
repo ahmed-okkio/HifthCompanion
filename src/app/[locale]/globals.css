@@ -788,7 +788,7 @@ html[data-reminder-sheet] .notify-banner { display: none; }
    Pick a size class instead of inline minHeight/fontSize/padding overrides. */
 .btn-xs { min-height: 32px; padding: 0 10px; font-size: 13px; }
 .btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
-.btn-lg { min-height: 44px; padding: 0 20px; }
+.btn-lg { min-height: 44px; padding: 0 20px; font-size: 15px; }
 
 /* Icon-only: square, no padding. Combine with .btn-ghost; add .btn-sm for 32px. */
 .btn-icon { width: 40px; min-height: 40px; height: 40px; padding: 0; }
@@ -1305,13 +1305,11 @@ textarea,
 }
 
 /* A strip that scrolls past its edge: fade the trailing edge so it reads as "more this way". */
-@media (min-width: 64rem) {
-  /* Desktop: a list of student cards becomes one card of rows. */
-  .row-list { gap: 0; background: var(--surface-main); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-e1); }
-  .row-list > * { background: none; border: 0; border-radius: 0; box-shadow: none; }
-  .row-list > * + * { border-top: 1px solid var(--border-subtle); }
-  .row-list > a:hover, .row-list > :has(> a:hover) { background: var(--neutral-hover); }
-}
+/* A list of cards becomes one card of rows. */
+.row-list { gap: 0; background: var(--surface-main); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-e1); }
+.row-list > * { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.row-list > * + * { border-top: 1px solid var(--border-subtle); }
+.row-list > a:hover, .row-list > :has(> a:hover) { background: var(--neutral-hover); }
 @media (width < 64rem) {
   .strip-fade { mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent); }
   [dir='rtl'] .strip-fade { mask-image: linear-gradient(to left, black calc(100% - 1.5rem), transparent); }

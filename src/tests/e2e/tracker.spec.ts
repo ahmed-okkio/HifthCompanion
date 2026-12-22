@@ -382,6 +382,41 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await expect(page).toHaveURL(new RegExp(`/tracker/${n}b/student/${n}-m3$`));
   });
 
+  test('reviewing in the mushaf: each verdict opens the next submission, and the grades are stored', async ({ page, context }) => {
+    page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(`[Browser Error] ${msg.text()}`); });
+    const teacher = await asNewUser(context);
+    const n = teacher.slice(0, 8);
+    const now = new Date().toISOString();
+    const statuses = [{ label: 'Good', polarity: 'positive' }, { label: 'Redo', polarity: 'negative' }];
+    const member = (id: string, user_id: string, role: string) => ({ id, circle_id: `${n}r`, user_id, role, status: 'active', schedule: null, joined_at: now });
+    const log = (id: string, membership_id: string, p: number) => ({ id, membership_id, homework_id: null, log_date: now.slice(0, 10), created_at: now, log_type: 'memorization', surah: null, ayah_start: null, ayah_end: null, page_start: p, page_end: p, student_status: 'Partial', student_notes: `note ${id}`, teacher_status: null, teacher_comment: null, reviewed_at: null, graded_by: null });
+    const res = await page.request.post('/api/test/tracker', { data: { seed: {
+      profiles: [{ id: `${n}-a`, first_name: 'Amal', last_name: 'Test' }, { id: `${n}-b`, first_name: 'Badr', last_name: 'Test' }],
+      circle: [{ id: `${n}r`, name: 'Review', teacher_id: teacher, invite_code: `${n}r`, student_statuses: [], teacher_statuses: statuses, created_at: now }],
+      membership: [member(`${n}-t`, teacher, 'teacher'), member(`${n}-ma`, `${n}-a`, 'student'), member(`${n}-mb`, `${n}-b`, 'student')],
+      progress_log: [log(`${n}-1`, `${n}-ma`, 582), log(`${n}-2`, `${n}-mb`, 562)],
+      annotation_sets: ['a', 'b'].map((x) => ({ id: `${n}-set-${x}`, user_id: `${n}-${x}`, name: 'My Mushaf', is_default: true, created_at: now })),
+    } } });
+    expect(res.ok()).toBe(true);
+
+    await page.goto(`/tracker/${n}r`);
+    await page.getByRole('link', { name: 'Review in the mushaf' }).click();
+    const card = page.getByTestId('reader-review');
+    await expect(card).toContainText('Amal Test');
+    await expect(card).toContainText(`note ${n}-1`);
+    await expect(page).toHaveURL(new RegExp(`/share/${n}-set-a/582`));
+    await card.getByRole('button', { name: 'Needs work' }).click();
+    await expect(card).toContainText('Badr Test');
+    await expect(page).toHaveURL(new RegExp(`/share/${n}-set-b/562`));
+    await card.getByRole('button', { name: 'Pass' }).click();
+    await expect(card).toContainText('All reviewed');
+    await card.getByRole('link', { name: 'Back to students' }).click();
+    await expect(page.getByRole('link', { name: /Amal Test/ }).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('link', { name: /Amal Test/ }).first()).toBeVisible();
+    await expect(page.getByTestId('review-queue')).toHaveCount(0); // stored, not only hidden
+  });
+
   test('many circles and long names: the page opens at its top and student rows stay on screen', async ({ page, context }) => {
     page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(`[Browser Error] ${msg.text()}`); });
     const teacher = await asNewUser(context);

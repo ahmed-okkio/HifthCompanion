@@ -547,7 +547,7 @@ function HomeworkCard({
                 {l.student_status ? ` · ${l.student_status}` : ''}
               </div>
             ))}
-            <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:flex-1">
+            <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:flex-1 lg:justify-end">
               <MushafLink quiet
                 page={h.page_start}
                 /* Row id, not the group's — the student marks THIS entry done. */

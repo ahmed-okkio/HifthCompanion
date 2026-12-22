@@ -7,6 +7,7 @@ import { gradeLog } from '@/lib/tracker/actions';
 import { displayName } from '@/lib/displayName';
 import { fmtDay } from '@/lib/i18n/dates';
 import type { MemberWithProfile, ProgressLog, StatusConfig } from '@/types';
+import { reviewHref } from './ReaderReview';
 import { LogTitle } from './TeacherStudent';
 import { Avatar, Chevron, Icon, SectionTitle, gradePair } from './ui';
 
@@ -16,7 +17,11 @@ const SHOWN = 4;
  * Every submission waiting on the teacher, graded in place: mark as many rows as you like, then
  * save them together. Nothing is written before Save, so a slipped tap costs nothing.
  */
-export default function ReviewQueue({ logs, students, statusesOf }: {
+export default function ReviewQueue({ logs, students, statusesOf, sets = {}, from }: {
+  /** Whose mushaf to open for a row; without one the row leads to the student's homework. */
+  sets?: Record<string, string>;
+  /** The tracker page to come back to. */
+  from: string;
   logs: ProgressLog[];
   students: MemberWithProfile[];
   statusesOf: (circleId: string) => StatusConfig[];
@@ -30,6 +35,8 @@ export default function ReviewQueue({ logs, students, statusesOf }: {
 
   const waiting = logs.filter((l) => !sent.has(l.id));
   if (waiting.length === 0) return null;
+  const first = waiting.find((l) => sets[l.membership_id]);
+  const hrefOf = (l: ProgressLog) => `${reviewHref(sets[l.membership_id], l)}&from=${from}`;
   const picked = waiting.filter((l) => picks[l.id]);
 
   async function save() {
@@ -45,7 +52,10 @@ export default function ReviewQueue({ logs, students, statusesOf }: {
 
   return (
     <section className="flex flex-col gap-2 mb-2" data-testid="review-queue">
-      <SectionTitle>{t('review.title')}</SectionTitle>
+      <div className="flex items-center justify-between gap-3">
+        <SectionTitle>{t('review.title')}</SectionTitle>
+        {first && <Link href={hrefOf(first)} className="btn btn-ghost btn-sm -me-2 text-green-600 no-underline"><Icon name="book" size={16} />{t('review.start')}</Link>}
+      </div>
       <div className="card overflow-hidden">
         <ul className="m-0 p-0 list-none divide-y divide-subtle">
           {(all ? waiting : waiting.slice(0, SHOWN)).map((l) => {
@@ -54,7 +64,7 @@ export default function ReviewQueue({ logs, students, statusesOf }: {
             return (
               <li key={l.id} className="flex max-lg:flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar seed={displayName(m)} size={40} />
-                <Link href={`/tracker/${m.circle_id}/student/${m.id}?tab=homework`} className="flex flex-col gap-0.5 min-w-0 flex-1 no-underline">
+                <Link href={sets[m.id] ? hrefOf(l) : `/tracker/${m.circle_id}/student/${m.id}?tab=homework`} className="flex flex-col gap-0.5 min-w-0 flex-1 no-underline">
                   <span className="flex items-center gap-1 text-sm font-semibold text-primary"><bdi className="truncate">{displayName(m)}</bdi><Chevron /></span>
                   <span className="text-xs text-secondary"><LogTitle log={l} />{' '}<span className="whitespace-nowrap">· {fmtDay(l.log_date, locale)}</span></span>
                   {l.student_status && <span className="text-xs text-secondary">{t('review.selfRated')} <bdi className="font-semibold text-primary">{l.student_status}</bdi></span>}

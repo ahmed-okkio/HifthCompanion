@@ -182,6 +182,8 @@ export type RosterSignals = {
   reviews: ProgressLog[];
   /** Homework cards past their deadline and not done. */
   overdue: Record<string, number>;
+  /** Each student's own mushaf (default set). Absent in caches written before it existed. */
+  sets?: Record<string, string>;
   nextSlots: Record<string, { slots: { scheduled_at: string; canceled: boolean }[]; minutes: number }>;
 };
 
@@ -195,12 +197,15 @@ async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string
   const nowDate = floatingNow();
   const today = localDate();
   const since = addDays(today, -SIGNAL_DAYS);
-  const [sessions, unreviewed, due] = await Promise.all([
+  const [sessions, unreviewed, due, sets] = await Promise.all([
     getSessionsForMemberships(sb, ids, since),
     sb.from('progress_log').select('*').in('membership_id', ids).is('reviewed_at', null).order('log_date', { ascending: true }),
     // shortcut: homework due over 30 days ago is not counted, widen SIGNAL_DAYS if teachers miss it.
     sb.from('homework').select('*, progress_log(teacher_status)').in('membership_id', ids).lt('deadline', today).gte('deadline', since),
+    sb.from('annotation_sets').select('id, user_id').in('user_id', active.map((m) => m.user_id)).eq('is_default', true),
   ]);
+  const setOf = new Map(((ok(sets) ?? []) as { id: string; user_id: string }[]).map((s) => [s.user_id, s.id]));
+  out.sets = Object.fromEntries(active.flatMap((m) => (setOf.has(m.user_id) ? [[m.id, setOf.get(m.user_id)!]] : [])));
   out.reviews = (ok(unreviewed) ?? []) as ProgressLog[];
   for (const l of out.reviews) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
   const homework = (ok(due) ?? []) as (Homework & { progress_log: Pick<ProgressLog, 'teacher_status'>[] })[];

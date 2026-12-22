@@ -100,7 +100,7 @@ test.describe('Wird daily screen', () => {
     // Outcome, with the server still held: the card leaves → all-done screen,
     // and the "next begins at" line is already there (no wait on the refresh).
     await expect(page.getByRole('heading', { name: 'All done today' })).toBeVisible({ timeout: 5000 });
-    const nextLine = page.locator('li', { hasText: /next begins at/i });
+    const nextLine = page.getByTestId('next-refs').getByRole('listitem');
     await expect(nextLine).toBeVisible({ timeout: 3000 });
     // Position advanced (page 1 → page 2 = a different sūra), so it is NOT the
     // original opening ref.
@@ -117,7 +117,7 @@ test.describe('Wird daily screen', () => {
     await expect(page.getByText('10 pages to go')).toHaveCount(0);
     // The server's advanced position matches what was shown up front.
     await streamSettled(page);
-    await expect(page.locator('li', { hasText: /next begins at/i })).toHaveText(nextText);
+    await expect(page.getByTestId('next-refs').getByRole('listitem')).toHaveText(nextText);
   });
 
   test('reader: a portion opened from its card is marked read on its last page', async ({ page }) => {
@@ -550,12 +550,12 @@ test.describe('Wird pen editor', () => {
 
     // Optimistic: all done at once, next portion already at page 5 (Al-Baqara 25).
     await expect(page.getByRole('heading', { name: 'All done today' })).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('li', { hasText: /next begins at/i })).toContainText('Al-Baqara 25');
+    await expect(page.getByTestId('next-refs').getByRole('listitem')).toContainText('Al-Baqara 25');
     await written;
 
     await page.goto('/wird');
     await streamSettled(page);
-    await expect(page.locator('li', { hasText: /next begins at/i })).toContainText('Al-Baqara 25');
+    await expect(page.getByTestId('next-refs').getByRole('listitem')).toContainText('Al-Baqara 25');
   });
 
   // A wird last done `ago` days ago (page 1), so it waits `ago - 1` days.
@@ -662,6 +662,6 @@ test.describe('Wird pen editor', () => {
     // Next pass started: page 3 is next (Al-Baqara 6), 8 pages to go after tomorrow's view.
     await page.goto('/wird');
     await streamSettled(page);
-    await expect(page.locator('li', { hasText: /next begins at/i })).toContainText('Al-Baqara 6');
+    await expect(page.getByTestId('next-refs').getByRole('listitem')).toContainText('Al-Baqara 6');
   });
 });

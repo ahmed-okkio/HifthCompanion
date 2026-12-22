@@ -202,7 +202,7 @@ test('a test over chosen pages visits only those and ends with the result', asyn
   await bar.getByRole('button', { name: 'Show all' }).click();
   await bar.getByRole('button', { name: 'I knew it' }).click();
   await expect(bar).toContainText('2 pages tested');
-  await expect(bar).toContainText('1 known, 1 to work on');
-  await bar.getByRole('button', { name: 'Repeat weak pages' }).click();
+  await expect(bar).toContainText('1 known · work on page 562');
+  await bar.getByRole('button', { name: 'Repeat 1 page' }).click();
   await expect(bar).toContainText('Page 562');
 });

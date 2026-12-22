@@ -19,9 +19,9 @@ import { pluralKey } from '@/lib/i18n/plural';
 import { closingRef } from '@/components/wird/ref';
 
 const FILL: Record<Strength | 'none', string> = {
-  strong: 'fill-green-600', fading: 'fill-surface-main stroke-green-600', weak: 'fill-brand-gold', none: 'fill-neutral-200',
+  strong: 'fill-green-600', fading: 'fill-accent-border stroke-green-600', weak: 'fill-brand-gold', none: 'fill-neutral-200',
 };
-const SWATCH: Record<Strength, string> = { strong: 'bg-green-600', fading: 'bg-surface-main border-2 border-green-600', weak: 'bg-brand-gold' };
+const SWATCH: Record<Strength, string> = { strong: 'bg-green-600', fading: 'bg-accent-border border border-green-600', weak: 'bg-brand-gold' };
 /** Pages offered as one self-test. */
 const SITTING = 10;
 const ORDER: Strength[] = ['strong', 'fading', 'weak'];
@@ -118,7 +118,7 @@ export default function ProgressScreen() {
             <SectionTitle>{t('reader.juz', { n: picked })}</SectionTitle>
             {detail}
           </section>}
-          <WeeklyBars weeks={weeks} />
+          <WeeklyBars weeks={weeks} today={today} />
         </div>
         <div className="max-lg:hidden flex flex-col gap-5">
           {summary}
@@ -146,23 +146,27 @@ function Frame({ children }: { children: React.ReactNode }) {
 }
 
 /** Eight weeks of revision at a glance: is it going up or down? */
-function WeeklyBars({ weeks }: { weeks: number[] }) {
+function WeeklyBars({ weeks: all, today }: { weeks: number[]; today: string }) {
   const { t, locale, fmtNum } = useI18n();
+  // Weeks before the first reading say nothing; four at least keep the shape of a chart.
+  const weeks = all.slice(Math.max(0, Math.min(all.findIndex((n) => n > 0), all.length - 4)));
   const top = Math.max(...weeks);
+  const startOf = (i: number) => new Date(Date.parse(today) - (6 + 7 * (weeks.length - 1 - i)) * 86_400_000).toISOString().slice(0, 10);
   if (top === 0) return null;
   const now = weeks.at(-1)!;
   return (
     <section className="card flex flex-col gap-3 p-4 lg:px-6">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="m-0 text-small font-semibold text-primary">{t('progress.weekly')}</h2>
         <span className="text-small text-secondary">{t('progress.thisWeek', { pages: t(pagesKey(locale, now), { n: now }) })}</span>
       </div>
-      <div role="img" aria-label={`${t('progress.weekly')}: ${weeks.map((n) => fmtNum(n)).join('، ')}`} className="flex items-end gap-2 h-20">
+      <div role="img" aria-label={`${t('progress.weekly')}: ${weeks.map((n) => fmtNum(n)).join('، ')}`} className="flex items-end gap-2 h-24">
         {weeks.map((n, i) => (
           <span key={i} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
             <span className="text-meta text-secondary leading-none">{fmtNum(n)}</span>
             {/* eslint-disable-next-line shadcn/no-inline-styles -- bar height from the count */}
-            <span className={`w-full rounded-xs ${i === weeks.length - 1 ? 'bg-green-600' : 'bg-accent-border'}`} style={{ height: `${(n / top) * 75}%`, minHeight: 2 }} />
+            <span className={`w-full rounded-xs ${i === weeks.length - 1 ? 'bg-green-600' : 'bg-accent-border'}`} style={{ height: `${(n / top) * 60}%`, minHeight: 2 }} />
+            <span className="text-meta text-secondary leading-none whitespace-nowrap">{fmtDay(startOf(i), locale)}</span>
           </span>
         ))}
       </div>
@@ -180,7 +184,8 @@ function PortionList({ rows, today, test }: { rows: Portion[]; today: string; /*
             <span className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="text-small font-semibold text-primary">{portionName(p, locale)}</span>
               <span className="text-meta text-secondary">
-              {pageRange(t, p.start, p.end)}{p.lastRead && ' · '}{p.lastRead === null ? '' : p.lastRead === today ? t('progress.readToday') : t('progress.lastRead', { day: fmtDay(p.lastRead, locale) })}
+              {pageRange(t, p.start, p.end)}
+              {p.lastRead && <> <span className="whitespace-nowrap">· {p.lastRead === today ? t('progress.readToday') : t('progress.lastRead', { day: fmtDay(p.lastRead, locale) })}</span></>}
             </span>
           </span>
           <span className="flex items-center gap-1.5 text-meta font-semibold text-primary whitespace-nowrap"><span aria-hidden className={`size-2.5 rounded-xs ${SWATCH[p.strength]}`} />{t(`progress.${p.strength}`)}</span>

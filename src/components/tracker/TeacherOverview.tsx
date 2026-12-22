@@ -26,9 +26,9 @@ export default function TeacherOverview({ students, signals: all }: { students: 
   const group = (title: string | null, list: OverviewStudent[]) => list.length > 0 && (
     <section className="flex flex-col gap-2">
       {title && <SectionTitle>{title}</SectionTitle>}
-      <div className="row-list grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="row-list flex flex-col">
         {list.map((s) => (
-          <Link key={s.id} href={`/tracker/${s.circle_id}/student/${s.id}`} className="card flex items-center gap-2 min-w-0 p-4 max-lg:py-3">
+          <Link key={s.id} href={`/tracker/${s.circle_id}/student/${s.id}`} className="card flex items-center gap-2 min-w-0 px-4 py-3">
             <StudentSummary member={s} signals={signals} now={now} circleName={s.circleName} />
             <Chevron />
           </Link>
@@ -43,7 +43,7 @@ export default function TeacherOverview({ students, signals: all }: { students: 
       {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 lg:items-start">
       <div className="flex flex-col gap-5 lg:gap-6 min-w-0">
-      <ReviewQueue logs={all.reviews ?? []} students={students} statusesOf={(id) => students.find((s) => s.circle_id === id)?.statuses ?? []} />
+      <ReviewQueue logs={all.reviews ?? []} students={students} statusesOf={(id) => students.find((s) => s.circle_id === id)?.statuses ?? []} sets={all.sets} from="overview" />
       {group(t('waiting.title'), waiting)}
       {group(waiting.length > 0 ? t('tracker.everyoneElse') : all.reviews?.length ? t('tracker.allStudents') : null, rest)}
       </div>

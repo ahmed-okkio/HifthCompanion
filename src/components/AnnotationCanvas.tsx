@@ -97,6 +97,7 @@ function AnnotationCanvasInner(
   const wirdOpen = useSearchParams().get('task') === 'wird';
   const recall = useRecall();
   const testing = !!recall?.on;
+  const reviewing = useSearchParams().get('task') === 'review';
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
@@ -218,7 +219,8 @@ function AnnotationCanvasInner(
         </div>
         )}
 
-        {!controlled && !testing && (
+        {/* Reviewing on a phone: the verdict card needs that space. */}
+        {!controlled && !testing && !reviewing && (
         <MobileAnnotationBar
           activeTool={activeTool}
           activeColor={activeColor}

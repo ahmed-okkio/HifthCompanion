@@ -350,7 +350,7 @@ export default function TeacherCircle({
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 lg:items-start">
           <div className="flex flex-col gap-2 min-w-0">
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
-            <ReviewQueue logs={allSignals.reviews ?? []} students={students} statusesOf={() => circle.teacher_statuses} />
+            <ReviewQueue logs={allSignals.reviews ?? []} students={students} statusesOf={() => circle.teacher_statuses} sets={allSignals.sets} from={circle.id} />
             <div className="flex items-center justify-between gap-3 max-lg:min-h-11">
               <SectionTitle>{t('tracker.roster')}</SectionTitle>
               {isMobile && (
@@ -360,7 +360,7 @@ export default function TeacherCircle({
               )}
             </div>
             {isMobile && inviteOpen && invitePanel}
-            <div className="row-list grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="row-list flex flex-col">
               {roster.map((m) => {
                 const active = m.status === 'active';
                 const header = <StudentSummary member={m} signals={signals} now={now} />;
@@ -583,7 +583,7 @@ function WeekGrid({ start, rows, subName, isOn, selecting, onPick }: {
   const first = new Date(start);
   const days = Array.from({ length: 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
   return (
-    <div data-week className="card grid grid-cols-7 divide-x rtl:divide-x-reverse divide-subtle overflow-hidden min-h-120">
+    <div data-week className="card grid grid-cols-7 divide-x rtl:divide-x-reverse divide-subtle overflow-hidden min-h-60">
       {days.map((d) => (
         <div key={d.getTime()} className="flex flex-col gap-2 min-w-0 p-2">
           <span className="flex flex-col items-center py-1 text-meta text-secondary">

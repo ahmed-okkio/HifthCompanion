@@ -355,6 +355,17 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(sheet.getByTestId('mobile-marked-scroll-list')).toHaveCount(0);
   });
 
+  test('Annotations opens from the page menu; the surah name still opens the surahs', async ({ page }) => {
+    listenForErrors(page);
+    const sheet = page.getByTestId('mobile-surah-sheet');
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Annotations' }).click();
+    await expect(sheet.getByTestId('mobile-marked-scroll-list')).toBeInViewport();
+    await sheet.getByRole('button', { name: 'Close surah list' }).click();
+    await page.getByRole('button', { name: 'Open surah list' }).click();
+    await expect(sheet.getByTestId('mobile-surah-scroll-list')).toBeInViewport();
+  });
+
   test('surah sheet lists all 30 juz; a mid-surah juz divider jumps to its page', async ({ page }) => {
     listenForErrors(page);
     await page.getByRole('button', { name: 'Open surah list' }).click();

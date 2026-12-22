@@ -264,18 +264,31 @@ test.describe('Toolbar UX', () => {
     }, { timeout: 5000 }).toBeGreaterThan(afterUndo);
   });
 
-  test('clear removes all objects after confirmation', async ({ page }) => {
+  test('clear removes all objects; one undo brings them all back; cleared for good after a reload', async ({ page }) => {
     listenForErrors(page);
     const setName = `Clear-${Date.now()}`;
     await setupAuthenticatedReader(page, setName);
 
+    const marks = () => page.evaluate(() => window.fabricCanvas?.getObjects().length ?? -1);
+    // The mock keeps annotations in localStorage.
+    const stored = () => page.evaluate(() => (localStorage.getItem('mock_supabase_annotations') ?? '').includes('"path"'));
     await drawOnCanvas(page, 120, 80);
+    await drawOnCanvas(page, 120, 160);
+    await expect.poll(marks).toBeGreaterThan(1); // the helper may retry its stroke
+    const drawn = await marks();
+    await expect.poll(stored).toBe(true);
 
-    // Accept the confirmation dialog
-    page.on('dialog', dialog => dialog.accept());
     await page.click('button:has-text("Clear")');
+    await expect.poll(marks).toBe(0);
+    await page.click('button:has-text("Undo")');
+    await expect.poll(marks).toBe(drawn);
 
-    await expect.poll(() => page.evaluate(() => window.fabricCanvas?.getObjects().length ?? 0)).toBe(0);
+    await page.click('button:has-text("Clear")');
+    await expect.poll(marks).toBe(0);
+    await expect.poll(stored).toBe(false);
+    await page.reload();
+    await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
+    await expect.poll(marks).toBe(0);
   });
 });
 

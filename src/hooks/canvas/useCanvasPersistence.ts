@@ -368,10 +368,12 @@ export function useCanvasPersistence({
     refreshHistory();
   }, [scheduleSave, refreshHistory, historyRef]);
 
-  const handleClear = useCallback((skipConfirm = false) => {
+  // No confirm: Undo sits beside it and brings back the marks and their notes.
+  const handleClear = useCallback(() => {
     const canvas = fabricRef.current;
-    if (!canvas) return;
-    if (skipConfirm !== true && !confirm('Clear all annotations on this page?')) return;
+    if (!canvas || canvas.getObjects().length === 0) return;
+    // Each removal commits too; hold those off so the whole clear is one undo step.
+    lastSnapshotAtRef.current = Infinity;
     canvas.getObjects().forEach(obj => canvas.remove(obj));
     canvas.renderAll();
     commit(true);

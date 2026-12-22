@@ -277,6 +277,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const navRef = useRef<HTMLDivElement>(null);
   const [navHeight, setNavHeight] = useState(FALLBACK_NAV_HEIGHT);
   const [surahOpen, setSurahOpen] = useState(false);
+  const [startMarked, setStartMarked] = useState(false);
   // Phone: a tap on the page leaves only the page (styles: [data-full-screen] in globals.css). Kept across page turns.
   const [fullScreen, setFullScreen] = useState(false);
 
@@ -337,7 +338,8 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       <div ref={navRef} className="lg:flex-shrink-0">
         <ReaderNav
           currentPage={pageNum}
-          onOpenSurah={() => setSurahOpen(true)}
+          onOpenSurah={() => { setStartMarked(false); setSurahOpen(true); }}
+          onOpenMarked={markedRows && (() => { setStartMarked(true); setSurahOpen(true); })}
           account={account}
           sharePageBasePath={sharePageBasePath}
           isSpread={!!spread}
@@ -515,7 +517,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
           </>
         )}
       </div>
-      <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
+      <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} startMarked={startMarked} />
       <BookmarkSync />
       <MobileTabBar />
       {/* The bars are out of the accessibility tree in full screen, so a screen reader needs its own way back. */}

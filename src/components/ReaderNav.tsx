@@ -21,6 +21,7 @@ export default function ReaderNav({
   sharePageBasePath,
   isSpread = false,
   onFullScreen,
+  onOpenMarked,
 }: {
   currentPage: number;
   onOpenSurah?: () => void;
@@ -34,6 +35,8 @@ export default function ReaderNav({
   isSpread?: boolean;
   /** Phone: leave only the page on screen. */
   onFullScreen?: () => void;
+  /** Phone: the list of pages with annotations. */
+  onOpenMarked?: () => void;
 }) {
   const { goToPage } = useGoToPage({ basePath: sharePageBasePath, isSpread });
   const { t, fmtNum, locale } = useI18n();
@@ -58,7 +61,7 @@ export default function ReaderNav({
 
         <div className={styles.left}>
           <ReviewBack className="btn btn-ghost btn-icon -ms-1.5 lg:hidden" />
-          {onFullScreen && <ReaderMenu page={currentPage} onFullScreen={onFullScreen} />}
+          {onFullScreen && <ReaderMenu page={currentPage} onFullScreen={onFullScreen} onOpenMarked={onOpenMarked} />}
           {onOpenNav && (
             <button
               type="button"

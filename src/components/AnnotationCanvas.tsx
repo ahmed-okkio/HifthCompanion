@@ -82,12 +82,11 @@ function AnnotationCanvasInner(
   useLayoutEffect(() => { onMarksChangeRef.current = onMarksChange; });
   useEffect(() => { onMarksChangeRef.current?.(hasMarks); }, [hasMarks]);
 
-  // Spread shell drives undo/redo/clear through this handle (F4). clear skips the per-canvas
-  // confirm — the shell shows ONE combined confirm before fanning out.
+  // Spread shell drives undo/redo/clear through this handle (F4).
   useImperativeHandle(ref, () => ({
     undo: handleUndo,
     redo: handleRedo,
-    clear: () => handleClear(true),
+    clear: handleClear,
   }), [handleUndo, handleRedo, handleClear]);
 
   const controlled = !!view;

@@ -236,6 +236,11 @@ class MockQueryBuilder {
     return this;
   }
 
+  match(query: Record<string, unknown>) {
+    for (const [field, value] of Object.entries(query)) this.eq(field, value);
+    return this;
+  }
+
   in(field: string, values: Row[]) {
     this.inFilters.push({ field, values });
     return this;
@@ -439,6 +444,13 @@ class MockQueryBuilder {
         }
         saveAnnotations(annos);
         return updatedOrCreated;
+      }
+
+      if (this.op === 'delete') {
+        const annos = getAnnotations();
+        const gone = new Set(this.applyFilters(annos));
+        saveAnnotations(annos.filter((a) => !gone.has(a)));
+        return null;
       }
 
       // Default: select

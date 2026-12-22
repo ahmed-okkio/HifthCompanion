@@ -19,11 +19,16 @@ interface Props {
   isSpread?: boolean;
   /** Marked pages for the active set; undefined hides the Annotations tab (as in SurahNavPanel). */
   markedPages?: MarkedPage[];
+  /** Opens on the Annotations tab. */
+  startMarked?: boolean;
 }
 
-export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/reader', isSpread = false, markedPages }: Props) {
+export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/reader', isSpread = false, markedPages, startMarked = false }: Props) {
   const { t, locale, fmtNum } = useI18n();
   const [tab, setTab] = useState<'surahs' | 'marked'>('surahs');
+  // Each opening starts on the list that was asked for.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) { setWasOpen(open); if (open) setTab(startMarked ? 'marked' : 'surahs'); }
   const markedRows = useMemo(() => sortMarked(markedPages ?? []), [markedPages]);
   const showMarked = markedPages !== undefined && tab === 'marked';
   const [query, setQuery] = useState('');

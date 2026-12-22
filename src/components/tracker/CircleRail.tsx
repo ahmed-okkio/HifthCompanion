@@ -108,7 +108,7 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
     >
       {/* Horizontal strip on mobile, vertical column on desktop. */}
       <div
-        className="no-scrollbar strip-fade max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-26 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 max-lg:pe-6 bg-surface-main border-subtle lg:shadow-e1"
+        className="no-scrollbar strip-fade max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-26 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 max-lg:pe-24 bg-surface-main border-subtle lg:shadow-e1"
       >
       {circles.map((c) => {
         const active = c.id === selected;
@@ -129,7 +129,7 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
             aria-label={`${label}${c.pending ? ` · ${t('tracker.pendingInvite')}` : ''}`}
             aria-current={active ? 'page' : undefined}
             onClick={() => { setSelected(c.id); router.push(`/tracker/${c.id}`); }}
-            className={`group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-22 max-lg:pt-1 border-0 cursor-pointer p-0 rounded-md bg-transparent ${c.overview ? 'max-lg:sticky max-lg:-start-2 max-lg:w-26 max-lg:z-1 max-lg:bg-surface-main max-lg:after:absolute max-lg:after:inset-y-0 max-lg:after:start-full max-lg:after:w-8 max-lg:after:from-60% max-lg:after:bg-linear-to-r max-lg:rtl:after:bg-linear-to-l max-lg:after:from-surface-main max-lg:after:to-transparent' : ''} max-lg:snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 lg:focus-visible:ring-offset-2`}
+            className={`group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-22 max-lg:pt-1 border-0 cursor-pointer p-0 rounded-md bg-transparent ${c.overview ? 'max-lg:sticky max-lg:-start-2 max-lg:w-26 max-lg:z-1 max-lg:bg-surface-main' : ''} max-lg:snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 lg:focus-visible:ring-offset-2`}
           >
             <span className={`relative rounded-full transition-transform duration-150 ease-out lg:group-hover:scale-110${c.pending ? ' opacity-55' : ''}${active ? ' ring-2 ring-green-600 ring-offset-2 ring-offset-surface-main' : ''}`}>
             {active && (

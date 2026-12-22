@@ -7,6 +7,7 @@ import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { BookmarkRibbon } from '@/components/Bookmark';
+import { TOOL_ICONS } from '@/lib/canvasTools';
 import PageNavArrow from '@/components/PageNavArrow';
 import { RecallBar, RecallCover, useRecall } from '@/components/Recall';
 import ReaderWird from '@/components/wird/ReaderWird';
@@ -220,7 +221,7 @@ function AnnotationCanvasInner(
         )}
 
         {/* Reviewing on a phone: the verdict card, with its own arrows, takes that space. */}
-        {!controlled && !testing && !reviewing && (
+        {!controlled && !testing && !reviewing && interactionMode === 'draw' && (
         <MobileAnnotationBar
           activeTool={activeTool}
           activeColor={activeColor}
@@ -228,10 +229,7 @@ function AnnotationCanvasInner(
           canRedo={canRedo}
           canClear={hasMarks}
           saving={saving}
-          mode={interactionMode}
-          onModeChange={setInteractionMode}
-          onFullScreen={onToggleFullScreen}
-          onRecall={!recall || pageNum < 3 ? undefined : () => recall.start()}
+          onDone={() => setInteractionMode('move')}
           onToolClick={handleToolClick}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
@@ -376,7 +374,7 @@ function AnnotationCanvasInner(
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && testing && <div className="lg:hidden w-full px-4 pt-3"><RecallBar /></div>}
             {!controlled && !testing && !reviewing && (
-              <div className={`page-arrows flex lg:hidden items-center justify-between w-full pt-2 ${wirdOpen ? 'px-9' : 'px-4'}`} dir="ltr">
+              <div className="page-arrows flex lg:hidden items-center justify-between w-full px-4 pt-2" dir="ltr">
                 <PageNavArrow
                   direction="left"
                   onClick={() => go(pageNum + 1)}
@@ -386,6 +384,15 @@ function AnnotationCanvasInner(
                   className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
                 <ReaderWird page={pageNum} />
+                <button
+                  type="button"
+                  onClick={() => setInteractionMode('draw')}
+                  title={t('annot.markPage')}
+                  aria-label={t('annot.markPage')}
+                  className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode === 'draw' ? 'invisible' : ''}`}
+                >
+                  <span className="contents [&>svg]:size-5.5">{TOOL_ICONS.pen}</span>
+                </button>
                 <PageNavArrow
                   direction="right"
                   onClick={() => go(pageNum - 1)}

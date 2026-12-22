@@ -341,6 +341,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
           account={account}
           sharePageBasePath={sharePageBasePath}
           isSpread={!!spread}
+          onFullScreen={() => setFullScreen(true)}
         />
       </div>
       {/* Notification opt-in also belongs here: the reader is where a signed-in

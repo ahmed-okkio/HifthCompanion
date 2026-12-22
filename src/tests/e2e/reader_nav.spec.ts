@@ -172,7 +172,7 @@ test('test yourself: the page is covered, opens line by line, and the result rea
   await page.goto('/reader/603');
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('button', { name: 'Test yourself' }).click();
+  await page.getByRole('menuitem', { name: 'Test yourself' }).click();
   const covered = page.locator('[data-covered]');
   await expect(covered).toHaveCount(14); // the first line is the cue
   await page.getByRole('button', { name: /Show the next line/ }).click();

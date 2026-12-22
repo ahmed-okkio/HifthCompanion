@@ -986,6 +986,8 @@ input[type="number"] {
   [data-chrome="top"], [data-chrome="bottom"] {
     transition: transform var(--duration-normal) var(--ease-out), visibility var(--duration-normal);
   }
+  /* Marking the page: the tools stand where the tab bar was. */
+  .app-shell:has([data-marking]) [data-reading-only] { visibility: hidden; }
   [data-full-screen] [data-chrome="top"] { transform: translateY(-100%); visibility: hidden; }
   [data-full-screen] [data-chrome="bottom"] { transform: translateY(calc(100% + var(--tab-bar-h))); visibility: hidden; }
   [data-full-screen] [data-chrome="extra"], [data-full-screen] .page-arrows { display: none; }

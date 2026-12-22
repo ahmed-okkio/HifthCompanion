@@ -75,6 +75,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     test(`bar controls fit without overlap at ${width}px`, async ({ page }) => {
       listenForErrors(page);
       await page.setViewportSize({ width, height: 851 });
+      await page.getByRole('button', { name: 'Draw on the page' }).click();
       const bar = page.getByTestId('mobile-annotation-bar');
       await expect(bar).toBeVisible({ timeout: 10000 });
       const m = await bar.evaluate((el) => {
@@ -194,6 +195,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     const surahBtn = page.getByRole('button', { name: 'Open surah list' });
     await expect(surahBtn).toBeVisible({ timeout: 10000 });
 
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
     // MobileAnnotationBar has data-testid="mobile-annotation-bar" (fixed bottom:0, lg:hidden)
     const mobileBar = page.locator('[data-testid="mobile-annotation-bar"]');
 
@@ -250,6 +252,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // Wait for page load
     await page.waitForLoadState('networkidle');
 
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
     // Get the annotation bar by its testid (data-testid="mobile-annotation-bar")
     const mobileBar = page.locator('[data-testid="mobile-annotation-bar"]');
     await expect(mobileBar).toBeVisible();
@@ -274,11 +277,13 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     const barBox = await mobileBar.boundingBox();
     expect(barBox).not.toBeNull();
     if (barBox && viewport) {
-      // Bar floats just above the tab bar — pinned there, not scrolled away with the content.
-      const tabTop = (await page.getByRole('navigation', { name: 'Main navigation' }).last().boundingBox())!.y;
-      const barBottom = barBox.y + barBox.height;
-      expect(barBottom, 'annotation bar must sit just above the tab bar').toBeGreaterThanOrEqual(tabTop - 24);
-      expect(barBottom).toBeLessThanOrEqual(tabTop);
+      // It stands where the tab bar was: on the bottom edge, and the tab bar is gone until Done.
+      expect(Math.abs(barBox.y + barBox.height - viewport.height)).toBeLessThanOrEqual(1);
+      const tabs = page.getByRole('navigation', { name: 'Main navigation' });
+      await expect(tabs).toBeHidden();
+      await page.getByRole('button', { name: 'Done' }).click();
+      await expect(tabs).toBeVisible();
+      await expect(mobileBar).toHaveCount(0);
     }
   });
 
@@ -287,6 +292,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     listenForErrors(page);
     await page.waitForLoadState('networkidle');
 
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
     // The control row must fit the viewport — no horizontal scroll/clip.
     const rowFits = await page.evaluate(() => {
       const bar = document.querySelector('[data-testid="mobile-annotation-bar"]');
@@ -311,8 +317,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByRole('menu', { name: 'Colors' })).toBeVisible();
   });
 
-  // Move/Draw mode: default Move lets a finger scroll (canvas ignores touch); Draw captures it.
-  test('mobile defaults to Move (canvas ignores touch) and Draw toggle enables drawing', async ({ page }) => {
+  test('a finger scrolls the page until the pen button, and again after Done', async ({ page }) => {
     listenForErrors(page);
     await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });
 
@@ -321,22 +326,16 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // can't scroll. Asserting the wrapper (not just the upper canvas) guards that.
     const wrapperPE = () => page.evaluate(() => (document.querySelector('.canvas-container') as HTMLElement)?.style.pointerEvents);
 
-    // Default: Move — the canvas ignores pointer events so a finger swiping the image scrolls.
+    // Reading: the canvas ignores pointer events so a finger swiping the image scrolls.
     expect(await wrapperPE()).toBe('none');
 
-    // Toggle to Draw — canvas captures touch again.
-    await page.evaluate(() => (document.querySelector('button[aria-label^="Scroll mode"], button[aria-label^="Drawing mode"]') as HTMLButtonElement)?.click());
+    // Marking: the canvas captures touch again.
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
     await expect.poll(wrapperPE).not.toBe('none');
 
-    // Picking a tool also implies Draw.
-    await page.evaluate(() => (document.querySelector('button[aria-label^="Scroll mode"], button[aria-label^="Drawing mode"]') as HTMLButtonElement)?.click()); // back to Move
+    // Done hands the page back to the finger.
+    await page.getByRole('button', { name: 'Done' }).click();
     await expect.poll(wrapperPE).toBe('none');
-    await page.evaluate(() => (document.querySelector('button[aria-label="Tools"]') as HTMLButtonElement)?.click());
-    await page.evaluate(() => {
-      const grid = document.querySelector('[role="menu"][aria-label="Tools"]');
-      (grid?.querySelector('button[aria-label="Highlighter"]') as HTMLButtonElement)?.click();
-    });
-    await expect.poll(wrapperPE).not.toBe('none');
   });
 
   // Mobile parity with the desktop sidebar's Surahs | Annotations tabs.
@@ -374,7 +373,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
     await expect(page.getByRole('button', { name: 'Create share link' })).toBeHidden();
     // Sets are off (SETS_ENABLED): no set button, no picker.
-    await expect(page.getByTestId('mobile-annotation-bar')).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
+    await expect(page.getByTestId('mobile-annotation-bar')).toBeVisible();
     await expect(page.getByTestId('sets-card-button')).toHaveCount(0);
     await expect(page.locator('#set-picker-top')).toHaveCount(0);
 
@@ -387,7 +387,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByTestId('notes-card-sheet')).toBeInViewport();
     await page.keyboard.press('Escape');
 
-    // Share sheet opens and its link flow works.
+    // Share is with the page's other actions, once done marking.
+    await page.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByTestId('share-card-button').click();
     await page.getByRole('button', { name: 'Create share link' }).click();
@@ -465,7 +466,7 @@ test.describe('Mobile share view (Pixel 5)', () => {
     await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
     const bars = [
       page.getByRole('button', { name: /^Open surah list/ }),
-      page.getByTestId('mobile-annotation-bar'),
+      page.getByRole('button', { name: 'Draw on the page' }),
       page.getByRole('navigation', { name: 'Main navigation' }),
     ];
     const frame = page.locator('.page-display-frame').first();
@@ -494,10 +495,9 @@ test.describe('Mobile share view (Pixel 5)', () => {
     await tapPage();
     for (const bar of bars) await expect(bar).toBeVisible();
 
-    // Picked from More while drawing, it leaves draw mode, so the next tap still brings the bars back.
-    await page.getByRole('button', { name: /^Scroll mode/ }).click();
+    // The menu does the same.
     await page.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('button', { name: 'Full screen' }).click();
+    await page.getByRole('menuitem', { name: 'Full screen' }).click();
     for (const bar of bars) await expect(bar).toBeHidden();
     await tapPage();
     for (const bar of bars) await expect(bar).toBeVisible();

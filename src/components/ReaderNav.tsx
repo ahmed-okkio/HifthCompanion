@@ -11,6 +11,7 @@ import Link from 'next/link';
 import styles from './ReaderNav.module.css';
 import { useI18n } from './I18nProvider';
 import { useHideOnScrollDown } from '@/hooks/useHideOnScrollDown';
+import ReaderMenu from './ReaderMenu';
 
 export default function ReaderNav({
   currentPage,
@@ -19,6 +20,7 @@ export default function ReaderNav({
   account,
   sharePageBasePath,
   isSpread = false,
+  onFullScreen,
 }: {
   currentPage: number;
   onOpenSurah?: () => void;
@@ -30,6 +32,8 @@ export default function ReaderNav({
   sharePageBasePath?: string;
   /** M6: when true, prev/next step by 2 and jumps snap to spread URL (D1-D4). */
   isSpread?: boolean;
+  /** Phone: leave only the page on screen. */
+  onFullScreen?: () => void;
 }) {
   const { goToPage } = useGoToPage({ basePath: sharePageBasePath, isSpread });
   const { t, fmtNum, locale } = useI18n();
@@ -54,6 +58,7 @@ export default function ReaderNav({
 
         <div className={styles.left}>
           <ReviewBack className="btn btn-ghost btn-icon -ms-1.5 lg:hidden" />
+          {onFullScreen && <ReaderMenu page={currentPage} onFullScreen={onFullScreen} />}
           {onOpenNav && (
             <button
               type="button"

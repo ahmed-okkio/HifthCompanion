@@ -93,7 +93,7 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
 }
 
 /** Edit and delete behind a "…" button, so a stray tap can't reach Delete. */
-export function RowMenu({ label, icon = 'more', children }: { label: string; icon?: 'more' | 'gear'; children: React.ReactNode }) {
+export function RowMenu({ label, icon = 'more', start, children }: { label: string; icon?: 'more' | 'gear'; /** Sits at the start of its row, so the menu opens inward from there. */ start?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -105,14 +105,14 @@ export function RowMenu({ label, icon = 'more', children }: { label: string; ico
     return () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('keydown', onKey); };
   }, [open]);
   return (
-    <div ref={ref} className="relative -me-2 -mt-2">
+    <div ref={ref} className={`relative ${start ? '-ms-2' : '-me-2 -mt-2'}`}>
       <button type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
               onClick={() => setOpen((o) => !o)} className="btn btn-ghost btn-icon">
         <Icon name={icon} size={20} />
       </button>
       {open && (
         <div role="menu" onClick={() => setOpen(false)}
-             className="absolute end-0 top-full min-w-40 p-1 bg-surface-main border border-default rounded-md shadow-e3 z-(--z-popover)">
+             className={`absolute ${start ? 'start-0' : 'end-0'} top-full min-w-40 p-1 bg-surface-main border border-default rounded-md shadow-e3 z-(--z-popover)`}>
           {children}
         </div>
       )}

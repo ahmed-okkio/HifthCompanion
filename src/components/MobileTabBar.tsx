@@ -29,6 +29,7 @@ export default function MobileTabBar() {
       <nav
         aria-label={t('nav.mainNavigation')}
         data-chrome="bottom"
+        data-reading-only
         className="lg:hidden fixed inset-x-0 bottom-0 z-40 h-(--tab-bar-h) pb-[calc(0px+env(safe-area-inset-bottom,0px))] bg-surface-main border-t border-subtle"
       >
         <ul role="list" className="m-0 p-0 list-none flex h-full">

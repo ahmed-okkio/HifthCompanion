@@ -34,7 +34,8 @@ export function BookmarkButton({ pages, basePath }: { pages: number[]; basePath?
 /**
  * Ribbon hanging off the mushaf's bottom edge while the bookmark is on another page; tap to jump.
  * Sits on the inside edge (odd pages are right-hand, so their inside is the left), or on the
- * centre fold of a spread. The parent must be `relative`, hug the page and not clip.
+ * centre fold of a spread. Below lg a row of buttons sits right under the page, so there it hangs
+ * from the legend instead, over the page's empty bottom margin, and ends above the buttons. The parent must be `relative`, hug the page and not clip.
  */
 export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?: string }) {
   const { t } = useI18n();
@@ -59,14 +60,14 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
         aria-label={label}
         title={label}
         onClick={() => { void goToPage(pinned); }}
-        className={`group pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${
+        className={`group pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${spread ? '' : 'max-lg:-mt-9.75'} ${
           spread ? 'justify-center' : pages[0] % 2 ? 'justify-start pl-[min(3.5cqw,16px)]' : 'justify-end pr-[min(3.5cqw,16px)]'
         }`}
       >
         <span
           aria-hidden
-          className={`aspect-7/22 origin-top self-start bg-brand-gold transition-transform duration-200 ease-out group-hover:scale-y-115 group-focus-visible:scale-y-115 motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
-            spread ? 'w-[clamp(6px,(50cqw_-_40px)*0.03,12px)]' : 'w-[clamp(6px,3cqw,12px)]'
+          className={`origin-top bg-brand-gold transition-transform duration-200 ease-out group-hover:scale-y-115 group-focus-visible:scale-y-115 motion-reduce:transition-none [clip-path:polygon(0_0,100%_0,100%_100%,50%_80%,0_100%)] ${
+            spread ? 'aspect-7/22 self-start w-[clamp(6px,(50cqw_-_40px)*0.03,12px)]' : 'w-[clamp(6px,3cqw,12px)] max-lg:h-[min(5.2cqw_+_5px,44px)] max-lg:self-end lg:aspect-7/22 lg:self-start'
           }`}
         />
       </button>

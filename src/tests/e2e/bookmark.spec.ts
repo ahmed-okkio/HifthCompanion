@@ -108,6 +108,24 @@ test('moving the bookmark can be undone; the ribbon hangs from the page without 
   await expect(page).toHaveURL(/\/reader\/5$/);
 });
 
+test('on a phone the ribbon stays clear of the buttons under the page', async ({ page, context }) => {
+  guardConsole(page, /fonts\.gstatic\.com|net::ERR_FAILED/); // as above: the test header fails Google's font preflight
+  const id = await asNewUser(context);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/reader/50');
+  await toggle(page).click();
+  await expect.poll(() => savedPages(page, id)).toEqual([50]);
+  for (const [n, arrow] of [[60, 'Previous page'], [61, 'Next page']] as const) {
+    await page.goto(`/reader/${n}`);
+    await page.waitForSelector('[data-canvas-ready="true"]');
+    const tap = (await ribbon(page).boundingBox())!;
+    const row = (await page.getByRole('button', { name: arrow }).filter({ visible: true }).boundingBox())!;
+    expect(tap.y + tap.height).toBeLessThanOrEqual(row.y);
+  }
+  await ribbon(page).click();
+  await expect(page).toHaveURL(/\/reader\/50$/);
+});
+
 test('offline, a signed-in change is refused and rolled back', async ({ page, context }) => {
   guardConsole(page, /ERR_INTERNET_DISCONNECTED|Failed to load resource|Failed to fetch/);
   await asNewUser(context);

@@ -32,18 +32,18 @@ export default function SettingsPage() {
           <QueryFallback q={q} skeleton={<div className="flex flex-col gap-8">{[0, 1].map((i) => <Sk key={i} h={220} r={16} />)}</div>} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div className="flex flex-col gap-6">
             <SettingsSection labelKey="settings.sectionNotifications">
               <PushToggle />
               <WirdReminderRow key={`${d.reminder}-${d.hasWirds}`} initial={d.reminder} hasWirds={d.hasWirds} />
-            </SettingsSection>
-            <div className="flex flex-col gap-6">
-            <SettingsSection labelKey="settings.sectionHifth">
-              <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
             </SettingsSection>
             <SettingsSection labelKey="profile.emailPrefs.title">
               <EmailPrefsSection key={JSON.stringify(d.emailPrefs)} initial={d.emailPrefs} />
             </SettingsSection>
             </div>
+            <SettingsSection labelKey="settings.sectionHifth">
+              <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
+            </SettingsSection>
           </div>
         )}
       </div>

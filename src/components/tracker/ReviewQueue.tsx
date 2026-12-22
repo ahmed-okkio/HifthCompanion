@@ -54,7 +54,7 @@ export default function ReviewQueue({ logs, students, statusesOf, sets = {}, fro
     <section className="flex flex-col gap-2 mb-2" data-testid="review-queue">
       <div className="flex items-center justify-between gap-3">
         <SectionTitle>{t('review.title')}</SectionTitle>
-        {first && <Link href={hrefOf(first)} className="btn btn-ghost btn-sm -me-2 text-green-600 no-underline"><Icon name="book" size={16} />{t('review.start')}</Link>}
+        {first && <Link href={hrefOf(first)} className="btn btn-ghost btn-sm -me-2 -my-2 text-green-600 no-underline"><Icon name="book" size={16} />{t('review.start')}</Link>}
       </div>
       <div className="card overflow-hidden">
         <ul className="m-0 p-0 list-none divide-y divide-subtle">

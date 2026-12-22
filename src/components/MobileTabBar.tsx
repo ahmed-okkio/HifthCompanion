@@ -9,7 +9,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from '@/lib/i18n/usePathname';
 import { useI18n } from './I18nProvider';
-import { LABEL_KEYS, SHORT_LABELS, RAIL_ITEMS, isRailItemActive, useRailHref } from './NavRail';
+import { LABEL_KEYS, SHORT_LABELS, RAIL_ITEMS, isRailItemActive, useRailHref, useRailPath } from './NavRail';
 
 export default function MobileTabBar() {
   const { t } = useI18n();
@@ -19,7 +19,8 @@ export default function MobileTabBar() {
   const [pending, setPending] = useState<string | null>(null);
   const [pendingPath, setPendingPath] = useState(pathname);
   if (pendingPath !== pathname) { setPendingPath(pathname); setPending(null); }
-  const activeId = pending ?? RAIL_ITEMS.find((i) => isRailItemActive(i, pathname))?.id;
+  const railPath = useRailPath(pathname);
+  const activeId = pending ?? RAIL_ITEMS.find((i) => isRailItemActive(i, railPath))?.id;
 
   return (
     <>

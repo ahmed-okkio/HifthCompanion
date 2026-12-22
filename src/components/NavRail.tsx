@@ -182,6 +182,12 @@ export function isRailItemActive(item: RailItemDef, pathname: string): boolean {
   return item.matchPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(p));
 }
 
+/** The route to highlight: reviewing opens a student's shared mushaf, but the teacher is still in Circles. */
+export function useRailPath(pathname: string) {
+  const reviewing = useClientValue(() => /[?&]task=review\b/.test(location.search), false);
+  return reviewing ? '/tracker' : pathname;
+}
+
 /**
  * Where a rail item leads: "Circles" goes straight to the last-viewed circle and "My Mushaf"
  * to the last-read page, so each is a single navigation (one skeleton). /tracker would redirect
@@ -216,7 +222,8 @@ export default function NavRail({ activeView }: NavRailProps) {
   const [pending, setPending] = useState<string | null>(null);
   const [pendingPath, setPendingPath] = useState(pathname);
   if (pendingPath !== pathname) { setPendingPath(pathname); setPending(null); }
-  const routeActiveId = RAIL_ITEMS.find((i) => isRailItemActive(i, pathname))?.id;
+  const railPath = useRailPath(pathname);
+  const routeActiveId = RAIL_ITEMS.find((i) => isRailItemActive(i, railPath))?.id;
   const activeId = pending ?? routeActiveId;
 
   const hrefFor = useRailHref();

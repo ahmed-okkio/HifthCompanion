@@ -19,6 +19,7 @@ import { BookmarkSync } from './Bookmark';
 import MobileTabBar from './MobileTabBar';
 import NotifyBanner from './NotifyBanner';
 import ReaderTaskBanner from './ReaderTaskBanner';
+import { ReviewBack } from './tracker/ReaderReview';
 import { useGoToPage } from '@/hooks/useGoToPage';
 import AnnotationCanvas from './AnnotationCanvas';
 import SpreadAnnotation from './SpreadAnnotation';
@@ -289,7 +290,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const panelStored = useClientValue(() => { try { return localStorage.getItem(SIDE_PANEL_KEY) === '1'; } catch { return false; } }, false);
   const panelOpen = panelChoice ?? (panelStored || !user || !!sharePageBasePath || hasTask);
-  const taskOnly = panelChoice === null && !panelStored && !!user && !sharePageBasePath && hasTask;
+  const taskOnly = panelChoice === null && !panelStored && !!user && hasTask && (!sharePageBasePath || searchParams.get('task') === 'review');
   const choosePanel = (open: boolean) => {
     setPanelChoice(open);
     try { localStorage.setItem(SIDE_PANEL_KEY, open ? '1' : '0'); } catch {}
@@ -470,8 +471,9 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               className={`w-full px-4 sm:px-6 ${testing ? 'hidden' : 'lg:flex'} lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 pt-6 lg:pt-4`}
             >
               <div className={panelOpen ? 'max-lg:contents lg:w-68 lg:h-full lg:overflow-y-auto thin-scroll lg:pb-4' : 'contents lg:hidden'}>
-                <div className="hidden lg:flex justify-end mb-1">
-                  <button type="button" onClick={() => choosePanel(false)} aria-label={t('reader.closePanel')} title={t('reader.closePanel')} className="btn btn-ghost btn-icon btn-sm">
+                <div className="hidden lg:flex items-center justify-between mb-1">
+                  <ReviewBack className="btn btn-ghost btn-sm -ms-2 no-underline" withLabel />
+                  <button type="button" onClick={() => choosePanel(false)} aria-label={t('reader.closePanel')} title={t('reader.closePanel')} className="btn btn-ghost btn-icon btn-sm ms-auto">
                     <PanelIcon d="M6 6l12 12M18 6 6 18" />
                   </button>
                 </div>

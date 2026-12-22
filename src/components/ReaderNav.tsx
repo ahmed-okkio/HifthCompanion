@@ -1,4 +1,5 @@
 'use client';
+import { ReviewBack } from './tracker/ReaderReview';
 import { getJuzForPage, getSurahForPage, getSurahName, spreadOf } from '@/lib/quran';
 import { useGoToPage } from '@/hooks/useGoToPage';
 import { BookmarkButton } from './Bookmark';
@@ -52,6 +53,7 @@ export default function ReaderNav({
       <div className={styles.inner}>
 
         <div className={styles.left}>
+          <ReviewBack className="btn btn-ghost btn-icon -ms-1.5 lg:hidden" />
           {onOpenNav && (
             <button
               type="button"

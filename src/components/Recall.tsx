@@ -133,7 +133,7 @@ export function RecallCover({ page }: { page: number }) {
 
 /** The one set of controls: in place of the drawing tools on desktop, of the page arrows on a phone. */
 export function RecallBar() {
-  const { t, locale } = useI18n();
+  const { t, locale, fmtNum } = useI18n();
   const r = useRecall();
   if (!r?.on) return null;
   const weak = r.results.filter((x) => x.rating === 'negative').map((x) => x.page);
@@ -146,7 +146,7 @@ export function RecallBar() {
     return (
       <div dir="auto" data-testid="recall-bar" className="card flex flex-col lg:flex-row lg:items-center gap-3 px-4 py-3">
         <div className="flex items-center gap-3 flex-1 min-w-0" role="status">
-          <span className="flex items-center justify-center size-10 shrink-0 rounded-full bg-accent-muted text-green-600"><Icon name="check" size={20} /></span>
+          <span className="flex items-center justify-center size-10 shrink-0 rounded-full bg-accent-muted text-green-600 text-small font-bold">{weak.length ? `${fmtNum(r.results.length - weak.length)}/${fmtNum(r.results.length)}` : <Icon name="check" size={20} />}</span>
           <span className="flex flex-col flex-1 min-w-0">
             <span className="text-body font-bold text-primary">{t('recall.done', { pages: pages(r.results.length) })}</span>
             <span className="text-small text-secondary">{weak.length === 0 ? t('recall.allKnown') : t('recall.score', { n: r.results.length - weak.length, weak: weak.slice(0, 5).join('، ') + (weak.length > 5 ? '…' : '') })}</span>

@@ -36,8 +36,9 @@ export function StudentSummary({ member: m, signals, now, circleName }: {
           <bdi>{displayName(m)}</bdi>
         </span>
         <span className="flex items-center gap-x-1.5 min-w-0 text-xs text-secondary [&>*:not(bdi)]:shrink-0">
-        {circleName && <><bdi className="truncate">{circleName}</bdi><span aria-hidden>·</span></>}
-        {upcoming && (
+        {circleName && <><bdi className="truncate">{circleName}</bdi>{!(upcoming && overdue > 0) && m.status === 'active' && <span aria-hidden>·</span>}</>}
+        {/* The overdue mark takes the room of the time, so the circle's name stays whole. */}
+        {upcoming && !(circleName && overdue > 0) && (
           <span className="text-xs text-secondary">
             {circleName ? `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` : t('tracker.nextAt', { when: `${fmtWeekday(upcoming, locale, 'short')} ${fmtTime(upcoming, locale)}` })}
           </span>

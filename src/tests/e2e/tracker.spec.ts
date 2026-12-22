@@ -405,6 +405,8 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await expect(card).toContainText('Amal Test');
     await expect(card).toContainText(`note ${n}-1`);
     await expect(page).toHaveURL(new RegExp(`/share/${n}-set-a/582`));
+    // The page belongs to the student, but the teacher is still in Circles.
+    await expect(page.getByTestId('nav-rail').getByRole('link', { name: 'Circles' })).toHaveAttribute('aria-current', 'page');
     await card.getByRole('button', { name: 'Needs work' }).click();
     await expect(card).toContainText('Badr Test');
     await expect(page).toHaveURL(new RegExp(`/share/${n}-set-b/562`));

@@ -439,7 +439,7 @@ export function SurahCombobox({
   return (
     <div ref={wrap} className={`relative max-w-full ${fluid ? 'w-full' : 'w-50'}`}>
       <input
-        className="input input-sm min-h-10 max-lg:min-h-11 w-full pe-8"
+        className={`input ${fluid ? '' : 'input-sm'} min-h-11 w-full pe-8`}
         value={open ? query : value ? `${fmtNum(value)}. ${getSurahName(value, locale)}` : ''}
         placeholder={placeholder}
         onFocus={() => {
@@ -1015,7 +1015,7 @@ export function RowActions({ children, always = false }: { children: React.React
         <Icon name="more" size={20} />
       </button>
     )}
-    <div className={`${open ? 'flex' : 'hidden'} flex-wrap items-center gap-2 w-full border-t border-subtle pt-2`}>
+    <div className={`${open ? 'flex' : 'hidden'} ${always ? 'flex-col [&>button]:justify-start' : 'flex-wrap items-center gap-2'} w-full border-t border-subtle pt-2`}>
       {children}
     </div>
   </>);

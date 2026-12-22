@@ -72,7 +72,7 @@ export default function WirdReminderRow({ initial, hasWirds }: {
   return (
     <div
       data-testid="wird-reminder-row"
-      className="flex flex-col py-3 border-b border-subtle mb-3"
+      className="flex flex-col pt-3"
     >
       <div
         className={`flex items-center justify-between gap-4 ${hasWirds ? '' : 'opacity-60'}`}

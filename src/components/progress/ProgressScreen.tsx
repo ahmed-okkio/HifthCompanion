@@ -95,7 +95,7 @@ export default function ProgressScreen() {
             <PortionList rows={next} today={today} test />
             <div className="flex flex-col gap-2 p-4 border-t border-subtle">
               <Link href={`/reader/${sitting[0]}?recall=${sitting.join(',')}`} className="btn btn-primary btn-tall w-full no-underline">{t('progress.start', { pages: t(pagesKey(locale, sitting.length), { n: sitting.length }) })}</Link>
-              <p className="m-0 text-small text-secondary text-center">{t(due > SITTING ? 'progress.plan' : 'progress.reviseHint', { days: Math.ceil(due / SITTING), n: SITTING })}</p>
+              <p className="m-0 text-small text-secondary text-center">{t(due > SITTING ? pluralKey(locale, Math.ceil(due / SITTING), 'progress.plan', { two: 'progress.planTwo', few: 'progress.planFew' }) : 'progress.reviseHint', { days: Math.ceil(due / SITTING), n: SITTING })}</p>
             </div>
           </div>
         )}
@@ -185,7 +185,7 @@ function PortionList({ rows, today, test }: { rows: Portion[]; today: string; /*
               <span className="text-small font-semibold text-primary">{portionName(p, locale)}</span>
               <span className="text-meta text-secondary">
               {pageRange(t, p.start, p.end)}
-              {p.lastRead && <> <span className="whitespace-nowrap">· {p.lastRead === today ? t('progress.readToday') : t('progress.lastRead', { day: fmtDay(p.lastRead, locale) })}</span></>}
+              {p.lastRead && <span className="block">{p.lastRead === today ? t('progress.readToday') : t('progress.lastRead', { day: fmtDay(p.lastRead, locale) })}</span>}
             </span>
           </span>
           <span className="flex items-center gap-1.5 text-meta font-semibold text-primary whitespace-nowrap"><span aria-hidden className={`size-2.5 rounded-xs ${SWATCH[p.strength]}`} />{t(`progress.${p.strength}`)}</span>

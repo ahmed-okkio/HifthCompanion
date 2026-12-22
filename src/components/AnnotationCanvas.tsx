@@ -219,7 +219,7 @@ function AnnotationCanvasInner(
         </div>
         )}
 
-        {/* Reviewing on a phone: the verdict card needs that space. */}
+        {/* Reviewing on a phone: the verdict card, with its own arrows, takes that space. */}
         {!controlled && !testing && !reviewing && (
         <MobileAnnotationBar
           activeTool={activeTool}
@@ -375,7 +375,7 @@ function AnnotationCanvasInner(
             {/* Mobile page nav: the big side arrows are off-canvas on a phone, so small
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && testing && <div className="lg:hidden w-full px-4 pt-3"><RecallBar /></div>}
-            {!controlled && !testing && (
+            {!controlled && !testing && !reviewing && (
               <div className={`page-arrows flex lg:hidden items-center justify-between w-full pt-2 ${wirdOpen ? 'px-9' : 'px-4'}`} dir="ltr">
                 <PageNavArrow
                   direction="left"

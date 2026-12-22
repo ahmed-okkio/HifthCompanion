@@ -22,7 +22,7 @@ import NotesThread from './NotesThread';
 import {
   homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
 } from '@/lib/homework';
-import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
+import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_PAGES, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
   SectionTitle, EmptyState, Avatar, StatCard, Ring, StatusDot, DateChip, TabBar, RowActions, DateField,
   SurahCombobox, SegmentedControl, HOMEWORK_STATUS_STYLE, MushafLink, Chevron, Icon, TimeSelect, GradeButtons, GradeMark,
@@ -103,7 +103,7 @@ export default function TeacherStudent({
   initialHomework: Homework[];
   logs: ProgressLog[];
   /** Juz/surah totals from the student's persistent user_hifth profile. */
-  memorized: { juz: number; surahs: number };
+  memorized: { pages: number; surahs: number };
   initialNotes: NoteWithAuthor[];
   initialExams: Exam[];
   /** PRD 0009 C1: default-set marked pages, read-only here. */
@@ -127,6 +127,7 @@ export default function TeacherStudent({
   const homeworkState = useHomeworkState(initialHomework, logs, circle.teacher_statuses);
   // Annotations live in the desktop profile column; below lg they become a tab.
   const isMobile = useIsMobile();
+  const hasExtras = !isMobile && (!!wirdSummary || markedPages.length > 0);
 
   // Deactivate lives here (student profile) only, grey + confirm-gated, so it
   // can't be hit by accident from the roster. Redirects back to the circle.
@@ -144,16 +145,17 @@ export default function TeacherStudent({
 
   return (
     <AttributionProvider teacherId={circle.teacher_id} names={actorNames ?? {}}>
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[210px_280px_minmax(0,1fr)] gap-3 lg:gap-5 lg:w-full lg:max-w-265 xl:max-w-310 lg:mx-auto">
-      <Link href={`/tracker/${circle.id}`} className="hidden lg:inline-flex lg:col-span-2 xl:col-span-3 justify-self-start btn btn-ghost btn-sm -ms-3 -mb-2 no-underline">
+    <div className="grid grid-cols-1 xl:grid-cols-[210px_minmax(0,1fr)] gap-3 lg:gap-5 lg:w-full lg:max-w-310 lg:mx-auto">
+      <Link href={`/tracker/${circle.id}`} className="hidden lg:inline-flex xl:col-span-2 justify-self-start btn btn-ghost btn-sm -ms-3 -mb-2 no-underline">
         <span className="inline-flex rtl:-scale-x-100"><Icon name="back" size={16} /></span><bdi>{circle.name}</bdi>
       </Link>
       <StudentSwitcher circleId={circle.id} current={member.id} />
       {/* Left sidebar — profile identity + KPIs + Mushaf (Pr1); stacks on top on mobile (Pr2) */}
+      <div className="flex flex-col gap-3 lg:gap-5 min-w-0">
       <StudentProfileCard
         name={displayName(member)} circleName={circle.name} defaultSetId={defaultSetId}
         memorized={memorized} attendance={attendance}
-        markedPages={markedPages} markedDesktopOnly wirdSummary={wirdSummary}
+        wirdSummary={wirdSummary}
         menu={member.status === 'active' && (
           <RowMenu label={t('annot.moreActions')}>
             <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={handleDeactivate}>{t('tracker.deactivate')}</button>
@@ -161,7 +163,8 @@ export default function TeacherStudent({
         )}
       />
 
-      {/* Right column — the feed: tabs + panels, unchanged */}
+      <div className={hasExtras ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-5 items-start' : 'contents'}>
+      {/* The feed: tabs + panels */}
       <div className="flex flex-col gap-4 lg:gap-5 min-w-0">
         <TabBar
           tabs={[
@@ -248,6 +251,9 @@ export default function TeacherStudent({
           </div>
         )}
       </div>
+      {hasExtras && <StudentExtras defaultSetId={defaultSetId} markedPages={markedPages} wirdSummary={wirdSummary} />}
+      </div>
+      </div>
     </div>
     </AttributionProvider>
   );
@@ -260,7 +266,7 @@ export default function TeacherStudent({
  * detail view and the student's own self-service view (same three cards).
  */
 export function StudentProfileCard({
-  name, circleName, defaultSetId, memorized, attendance, openHomework, markedPages, markedDesktopOnly, wirdSummary, menu, self, children,
+  name, circleName, defaultSetId, memorized, attendance, openHomework, wirdSummary, menu, self, children,
 }: {
   /** Phone header ⋯ menu (teacher: Deactivate). */
   menu?: ReactNode;
@@ -271,16 +277,12 @@ export function StudentProfileCard({
   defaultSetId: string | null;
   /** Omit where the viewer can't read the student's hifth profile (a covering
    *  sub): the juz/surah rings are then hidden rather than shown as zeros. */
-  memorized?: { juz: number; surahs: number };
+  memorized?: { pages: number; surahs: number };
   attendance: { status: AttendanceStatus }[];
   /** Omit to hide the Homework-due card (the student's own view). */
   openHomework?: number;
   /** Extra card in the KPI slot (student view: Next session). */
   children?: ReactNode;
-  /** PRD 0009 C1/C2: default-set marked pages, read-only. Omit to hide the card. */
-  markedPages?: MarkedPage[];
-  /** When set, the marked-pages card only shows ≥lg (mobile surfaces it as a tab instead). */
-  markedDesktopOnly?: boolean;
   /** 0015 L1/L3: teacher-only read-only wird summary; omitted for self-view and subs.
    *  Null (no wirds) renders no card (L4). */
   wirdSummary?: StudentWirdSummary | null;
@@ -294,7 +296,7 @@ export function StudentProfileCard({
     const since = wirdSummary?.days_since_last;
     const stats: [label: string, value: string][] = [];
     if (memorized) {
-      stats.push([t('analytics.juz'), t('analytics.ofTotal', { n: fmtNum(memorized.juz), total: fmtNum(TOTAL_JUZ) })]);
+      stats.push([t('stats.pages'), t('analytics.ofTotal', { n: fmtNum(memorized.pages), total: fmtNum(TOTAL_PAGES) })]);
       if (!wirdSummary) stats.push([t('analytics.surahs'), fmtNum(memorized.surahs)]);
     }
     stats.push([t('stats.attendance'), att.marked === 0 ? '–' : `${fmtNum(Math.round(att.rate * 100))}${t('analytics.percent')}`]);
@@ -326,35 +328,55 @@ export function StudentProfileCard({
     );
   }
 
-  return (
-    <aside className="order-first lg:order-none flex flex-col gap-3 self-start">
-      {/* Your own page: what is coming up leads, not your own name; the circle's header is above. */}
-      {self ? children : (
-      <div className="card flex flex-col items-center text-center gap-2 p-6">
-        <Avatar seed={name} size={64} />
-        <h1 className="font-bold tracking-tight max-w-full break-words text-primary text-heading-m">
-          {name}
-        </h1>
-        <span className="text-xs truncate max-w-full text-muted">{circleName}</span>
-        <div className="mt-1"><MushafButton setId={defaultSetId} /></div>
-      </div>
-      )}
+  if (!self) {
+    const stats: [label: string, value: string][] = [
+      ...(memorized ? [[t('stats.pages'), t('analytics.ofTotal', { n: fmtNum(memorized.pages), total: fmtNum(TOTAL_PAGES) })], [t('analytics.surahs'), fmtNum(memorized.surahs)]] as [string, string][] : []),
+      [t('stats.attendance'), att.marked === 0 ? '–' : `${fmtNum(Math.round(att.rate * 100))}${t('analytics.percent')}`],
+      ...(openHomework !== undefined ? [[t('homework.openHomework'), fmtNum(openHomework)]] as [string, string][] : []),
+    ];
+    return (
+      <header className="card flex items-center gap-4 px-5 py-4">
+        <Avatar seed={name} size={48} />
+        <div className="flex flex-col min-w-0 flex-1">
+          <h1 className="m-0 font-bold tracking-tight break-words text-primary text-heading-m">{name}</h1>
+          <span className="text-small text-secondary truncate"><bdi>{circleName}</bdi></span>
+        </div>
+        <dl className="m-0 flex shrink-0 divide-x rtl:divide-x-reverse divide-subtle">
+          {stats.map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse justify-end px-5">
+              <dt className="text-meta text-secondary">{label}</dt>
+              <dd className="m-0 text-body font-bold text-primary whitespace-nowrap tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <MushafButton setId={defaultSetId} />
+      </header>
+    );
+  }
 
+  return (
+    <aside className="flex flex-col gap-3 self-start">
+      {/* Your own page: what is coming up leads, not your own name; the circle's header is above. */}
+      {children}
       <div className="card flex flex-col gap-3 p-4">
         {memorized && (<>
           <div className="grid grid-cols-2 gap-2">
-            <RingTile value={memorized.juz} max={TOTAL_JUZ} label={t('analytics.juz')} />
+            <RingTile value={memorized.pages} max={TOTAL_PAGES} label={t('stats.pages')} />
             <RingTile value={memorized.surahs} max={TOTAL_SURAHS} label={t('analytics.surahs')} />
           </div>
           <div className="h-px bg-subtle" />
         </>)}
         <AttendanceLine marked={att.marked} rate={att.rate} />
       </div>
-      {openHomework !== undefined && (
-        <StatCard icon={<Icon name="hourglass" />} value={fmtNum(openHomework)} label={t('homework.openHomework')} />
-      )}
-      {!self && children}
+    </aside>
+  );
+}
 
+/** Beside the feed on desktop, when there is something to show: the student's wirds and marked pages. */
+function StudentExtras({ defaultSetId, markedPages, wirdSummary }: { defaultSetId: string | null; markedPages: MarkedPage[]; wirdSummary?: StudentWirdSummary | null }) {
+  const { t } = useI18n();
+  return (
+    <aside className="flex flex-col gap-3">
       {/* 0015 L1–L4: read-only merged wird summary, only present for a teacher of an
           active membership (page passes it on that branch alone). Null → no card (L4). */}
       {wirdSummary && (
@@ -388,7 +410,7 @@ export function StudentProfileCard({
 
       {/* PRD 0009 C1/C3: default-set marked pages, read-only. Empty set → no card. */}
       {markedPages && markedPages.length > 0 && (
-        <div className={`card flex-col gap-2 ${markedDesktopOnly ? 'hidden lg:flex' : 'flex'} pt-4 px-0 pb-2`}>
+        <div className={`card flex-col gap-2 flex pt-4 px-0 pb-2`}>
           <div className="px-4"><SectionTitle>{t('reader.marked')}</SectionTitle></div>
           <div className="overflow-y-auto thin-scroll max-h-80">
             <MarkedPagesList

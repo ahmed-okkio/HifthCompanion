@@ -73,7 +73,7 @@ export default function StudentCircle({
   initialExams: Exam[];
   roster: RosterMember[];
   selfUserId: string;
-  memorized: { juz: number; surahs: number };
+  memorized: { pages: number; surahs: number };
   defaultSetId: string | null;
   /** PRD 0009 C2: the student's own default-set marked pages, read-only. */
   markedPages: MarkedPage[];
@@ -152,10 +152,10 @@ export default function StudentCircle({
   return (
     <div className="flex flex-col gap-6">
       {!isMobile && (
-        <div className="w-full max-w-265 mx-auto"><CircleHeader name={circle.name} teacher={teacher && displayName(teacher)} /></div>
+        <div className="w-full max-w-310 mx-auto"><CircleHeader name={circle.name} teacher={teacher && displayName(teacher)} /></div>
       )}
       {/* Profile/stats col (mirrors teacher view) + feed (tabs) + schedule sidebar. */}
-      <div className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[280px_minmax(0,1fr)] items-start lg:w-full lg:max-w-265 lg:mx-auto">
+      <div className="grid grid-cols-1 gap-3 lg:gap-6 lg:grid-cols-[280px_minmax(0,1fr)] items-start lg:w-full lg:max-w-310 lg:mx-auto">
         {!isMobile && profile}
 
         <div className="flex flex-col gap-4 lg:gap-6 min-w-0">

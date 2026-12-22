@@ -4,7 +4,7 @@ import { fmtDate, fmtDay, fmtRelativeDay } from '../lib/i18n/dates';
 describe('dates', () => {
   it('formats a calendar day without shifting it across time zones', () => {
     expect(fmtDate('2026-12-19', 'en')).toBe('19 Dec 2026');
-    expect(fmtDay('2026-12-19', 'en')).toBe('19 Dec');
+    expect(fmtDay('2026-12-19', 'en')).toBe('19\u00a0Dec');
     expect(fmtDate('2026-12-19', 'ar')).toMatch(/^١٩ .* ٢٠٢٦$/);
   });
   it('counts calendar days, not 24h blocks', () => {

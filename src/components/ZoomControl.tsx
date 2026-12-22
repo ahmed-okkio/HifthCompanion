@@ -20,14 +20,14 @@ export default function ZoomControl({
     <div
       data-testid="zoom-control"
       aria-label={t('reader.zoomControls')}
-      className="hidden select-none flex-col-reverse items-center justify-center lg:flex group-data-open/view:flex-row"
+      className="hidden select-none flex-col-reverse items-center justify-center lg:flex"
     >
       <button
         type="button"
         aria-label={t('reader.zoomOut')}
         onClick={onZoomOut}
         disabled={zoom <= 50}
-        className="btn btn-ghost btn-icon group-data-open/view:w-8 group-data-open/view:min-w-8 text-heading-m"
+        className="btn btn-ghost btn-icon text-heading-m"
       >
         −
       </button>
@@ -37,7 +37,7 @@ export default function ZoomControl({
         aria-label={t('reader.resetZoom')}
         title={t('reader.resetZoom')}
         onClick={onReset}
-        className="min-w-13 min-h-8 group-data-open/view:min-w-10 border-0 bg-transparent cursor-pointer text-center text-small font-semibold tabular-nums text-primary hover:text-green-600"
+        className="min-w-13 min-h-8 border-0 bg-transparent cursor-pointer text-center text-small font-semibold tabular-nums text-primary hover:text-green-600"
       >
         {fmtNum(zoom)}{t('analytics.percent')}
       </button>
@@ -47,7 +47,7 @@ export default function ZoomControl({
         aria-label={t('reader.zoomIn')}
         onClick={onZoomIn}
         disabled={zoom >= 200}
-        className="btn btn-ghost btn-icon group-data-open/view:w-8 group-data-open/view:min-w-8 text-heading-m"
+        className="btn btn-ghost btn-icon text-heading-m"
       >
         +
       </button>

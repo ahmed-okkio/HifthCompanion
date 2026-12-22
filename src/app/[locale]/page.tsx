@@ -19,10 +19,10 @@ export default async function Home() {
       {/* Aurora background */}
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="home-aurora-a absolute -top-[12%] -left-[8%] size-140 rounded-full bg-radial from-accent/22 to-transparent to-65% blur-2xl animate-aurora"
+          className="home-aurora-a absolute -top-[12%] -left-[8%] size-140 rounded-full bg-accent/10 blur-3xl animate-aurora"
         />
         <div
-          className="home-aurora-b absolute top-[8%] -right-[12%] size-155 rounded-full bg-radial from-home-gold/20 to-transparent to-65% blur-2xl animate-aurora-reverse"
+          className="home-aurora-b absolute top-[8%] -right-[12%] size-155 rounded-full bg-home-gold/10 blur-3xl animate-aurora-reverse"
         />
         <div
           className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-subtle to-transparent"

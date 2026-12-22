@@ -108,7 +108,7 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
     >
       {/* Horizontal strip on mobile, vertical column on desktop. */}
       <div
-        className="no-scrollbar max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-2 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 bg-surface-main border-subtle lg:shadow-e1"
+        className="no-scrollbar strip-fade max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-2 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 max-lg:pe-6 bg-surface-main border-subtle lg:shadow-e1"
       >
       {circles.map((c) => {
         const active = c.id === selected;
@@ -181,6 +181,7 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
       {current && (
         <div className="lg:hidden flex-none flex items-center ps-1 pe-3 border-b border-subtle bg-surface-main">
           <RowMenu label={t('tracker.circleSettings')} icon="gear">
+            <button type="button" role="menuitem" className="menu-item" onClick={() => setCreating(true)}>{t('tracker.newCircle')}</button>
             <button type="button" role="menuitem" className="menu-item" onClick={() => setRenaming(current)}>{t('tracker.renameCircle')}</button>
             <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={() => deleteCurrent(current.id)}>{t('tracker.deleteCircle')}</button>
           </RowMenu>

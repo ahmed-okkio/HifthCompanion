@@ -39,8 +39,8 @@ test.describe('Surah panel and toolbar layout', () => {
     if (rail && surah && ctx) {
       expect(rail.x).toBeLessThan(surah.x);
       expect(surah.x).toBeLessThan(ctx.x);
-      // Context panel is a fixed-width right column (272px).
-      expect(Math.round(ctx.width)).toBe(272);
+      // Context panel is a fixed-width right column (272px panel, 12px gap, 88px rail).
+      expect(Math.round(ctx.width)).toBe(372);
     }
   });
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ZoomControl from './ZoomControl';
 import SpreadToggle from './SpreadToggle';
+import { RecallButton } from './RecallCover';
 import { LegendButton } from './LegendModal';
 
 /** Desktop zoom, single/double page and symbol guide. They live in ReaderShell's side column, not
@@ -19,6 +20,7 @@ export default function ViewControls({ page, spread, basePath, ...zoom }: React.
     <>
       <ZoomControl {...zoom} />
       <SpreadToggle page={page} active={spread} basePath={basePath} />
+      {!basePath && <RecallButton page={page} />}
       <LegendButton />
     </>,
     slot,

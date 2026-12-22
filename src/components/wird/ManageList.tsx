@@ -45,7 +45,7 @@ export default function ManageList({ rows, memorizedPages }: { rows: ManageRow[]
   const [creating, setCreating] = useState(false);
 
   return (
-    <main className="w-full max-w-140 lg:max-w-265 mx-auto pt-5 px-4 pb-8">
+    <main className="w-full max-w-140 lg:max-w-310 mx-auto pt-5 px-4 lg:px-8 pb-8">
       <div className="flex items-center justify-between gap-2 mb-5 max-lg:mb-4">
         <div className="hidden lg:flex items-center gap-1">
           <Link href="/wird" aria-label={t('wird.back')} className="btn btn-ghost btn-icon -ms-3"><span className="inline-flex rtl:-scale-x-100"><Icon name="back" size={22} /></span></Link>

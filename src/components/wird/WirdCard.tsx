@@ -148,7 +148,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
           </div>
         ) : (
           // Re-keyed per caught-up day so the next portion slides in.
-          <div key={pending} className={`relative flex-1 min-h-0 flex flex-col items-center justify-end text-center px-4 pb-6 max-lg:pb-8${caught.length ? ' wird-alldone-enter' : ''}`}>
+          <div key={pending} className={`relative flex-1 min-h-0 flex flex-col items-center justify-center text-center px-4 pt-14 max-lg:pt-24${caught.length ? ' wird-alldone-enter' : ''}`}>
             <Arch share={share} />
             <button
               type="button"
@@ -184,7 +184,11 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
               </Link>
             )}
             <span className="relative mt-4 text-meta text-secondary">
+              <span className="font-semibold text-primary">{fmtNum(Math.round(share * 100))}{t('analytics.percent')}</span>
+              {' · '}
+              <span>
               {t(pluralKey(locale, view.pagesToGo, 'wird.pagesToGo', { one: 'wird.pagesToGoOne', two: 'wird.pagesToGoTwo', few: 'wird.pagesToGoFew' }), { n: view.pagesToGo })}
+              </span>
             </span>
           </div>
         )}
@@ -272,7 +276,7 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
 
 /** The logo's arch around the portion. The gold rises up both sides as this round is read and meets at the point. */
 function Arch({ share }: { share: number }) {
-  const d = 'M1 99V48C1 28 13 20 29 14C40 10 47 6 50 1C53 6 60 10 71 14C87 20 99 28 99 48V99';
+  const d = 'M1 99V48C1 28 13 20 29 14C40 10 47 6 50 1C53 6 60 10 71 14C87 20 99 28 99 48V99Z';
   const clip = useId();
   return (
     <svg className="wird-arch" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" aria-hidden>
@@ -287,7 +291,7 @@ function Arch({ share }: { share: number }) {
 function Week({ edit, doneNow }: { edit: WirdCardData['edit']; doneNow: boolean }) {
   const { t, locale } = useI18n();
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(edit.today, i - 6));
-  const initial = new Intl.DateTimeFormat(locale, { weekday: locale === 'ar' ? 'narrow' : 'short', timeZone: 'UTC' });
+  const initial = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const read = (d: string) => edit.loggedDates.includes(d) || (doneNow && d === edit.today);
   return (
     <div className="wird-week flex flex-col gap-1.5">
@@ -298,7 +302,7 @@ function Week({ edit, doneNow }: { edit: WirdCardData['edit']; doneNow: boolean 
               {read(d) && <Icon name="check" size={14} />}
             </span>
             <span className={`text-meta ${d === edit.today ? 'font-bold text-primary' : 'font-medium text-secondary'}`} title={d === edit.today ? t('wird.entryToday') : undefined}>
-              {initial.format(new Date(`${d}T00:00:00Z`)).slice(0, 2)}
+              {locale === 'ar' ? initial.format(new Date(`${d}T00:00:00Z`)).replace(/^ال/, '') : initial.format(new Date(`${d}T00:00:00Z`)).slice(0, 2)}
             </span>
           </li>
         ))}

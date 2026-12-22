@@ -19,7 +19,7 @@ import { displayName } from '@/lib/displayName';
 import { getManageSlots, type RosterSignals } from '@/lib/tracker/reads';
 import { StudentSummary, needsAttention } from './StudentSummary';
 import ReviewQueue from './ReviewQueue';
-import { useSynced, ActionButton, EmptyState, Avatar, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
+import { useSynced, ActionButton, EmptyState, SectionTitle, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
 import { SubAssignForm, CoveredBy } from './subs';
 
 interface AgendaItem {
@@ -324,7 +324,7 @@ export default function TeacherCircle({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 lg:gap-5 lg:w-full lg:max-w-265 lg:mx-auto">
+      <div className="flex flex-col gap-3 lg:gap-5 lg:w-full lg:max-w-310 lg:mx-auto">
         {/* On a phone the app bar and switcher already name the circle, and the invite follows the roster. */}
         {!isMobile && (
           <CircleHeader name={circle.name} teacher={teacher && displayName(teacher)}
@@ -348,7 +348,8 @@ export default function TeacherCircle({
           <div className="flex flex-col gap-2">
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
             <ReviewQueue logs={allSignals.reviews ?? []} students={students} statusesOf={() => circle.teacher_statuses} />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            {!!allSignals.reviews?.length && <SectionTitle>{t('tracker.roster')}</SectionTitle>}
+            <div className="row-list grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {roster.map((m) => {
                 const active = m.status === 'active';
                 const header = <StudentSummary member={m} signals={signals} now={now} />;

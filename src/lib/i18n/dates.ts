@@ -11,7 +11,7 @@ export const fmtDate = (iso: string, locale: Locale | string) =>
 
 /** "19 Dec" / "١٩ ديسمبر" */
 export const fmtDay = (iso: string, locale: Locale | string) =>
-  at(iso).toLocaleDateString(tag(locale), { day: 'numeric', month: 'short' });
+  at(iso).toLocaleDateString(tag(locale), { day: 'numeric', month: 'short' }).replace(' ', '\u00a0'); // never splits across lines
 
 /** fmtDay, with the year only when it is not this one. */
 export const fmtRecent = (iso: string, locale: Locale | string) =>

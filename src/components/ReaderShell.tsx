@@ -146,6 +146,8 @@ interface ReaderShellProps {
 
 const NO_MARKED: MarkedPage[] = [];
 
+const RAIL_BUTTON = 'flex flex-col items-center justify-center gap-1 py-3 px-1 rounded-md border-0 bg-transparent cursor-pointer text-center text-meta leading-tight text-secondary hover:bg-accent-muted hover:text-green-600 [&>svg]:size-5';
+
 export default function ReaderShell({ children, user, sets, account = null, lockedSet = false, banner, sharePageBasePath }: ReaderShellProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -282,6 +284,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const panelStored = useClientValue(() => { try { return localStorage.getItem(SIDE_PANEL_KEY) === '1'; } catch { return false; } }, false);
   const panelOpen = panelChoice ?? (panelStored || !user || !!sharePageBasePath || searchParams.has('task'));
+  const taskOnly = panelChoice === null && !panelStored && !!user && !sharePageBasePath && searchParams.has('task');
   const choosePanel = (open: boolean) => {
     setPanelChoice(open);
     try { localStorage.setItem(SIDE_PANEL_KEY, open ? '1' : '0'); } catch {}
@@ -459,41 +462,45 @@ export default function ReaderShell({ children, user, sets, account = null, lock
             <div
               data-testid="context-panel"
               data-mobile-testid="mobile-context-panel"
-              className={`w-full px-4 sm:px-6 lg:flex lg:flex-col lg:flex-shrink-0 ${panelOpen ? 'lg:w-68' : 'lg:w-22'} lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 lg:overflow-y-auto thin-scroll pt-6 lg:pt-4`}
+              className="w-full px-4 sm:px-6 lg:flex lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 pt-6 lg:pt-4"
             >
-              {panelOpen ? (
-                <button type="button" onClick={() => choosePanel(false)} className="hidden lg:inline-flex btn btn-ghost btn-sm self-end mb-2">
-                  {t('reader.closePanel')}
-                </button>
-              ) : (
-                <div className="hidden lg:flex flex-col gap-1 card p-1">
+              <div className={panelOpen ? 'max-lg:contents lg:w-68 lg:h-full lg:overflow-y-auto thin-scroll lg:pb-4' : 'contents lg:hidden'}>
+                <div className="hidden lg:flex justify-end mb-1">
+                  <button type="button" onClick={() => choosePanel(false)} aria-label={t('reader.closePanel')} title={t('reader.closePanel')} className="btn btn-ghost btn-icon btn-sm">
+                    <PanelIcon d="M6 6l12 12M18 6 6 18" />
+                  </button>
+                </div>
+                {/* Opened from a homework/exam/wird card → what the page is for, plus marking.
+                    Lives here, not above the mushaf, so the page never shrinks for it. */}
+                <ReaderTaskBanner />
+                {/* Opened for a task: only the task shows until Notes or Share is asked for. */}
+                <div className={taskOnly ? 'contents lg:hidden' : 'contents'}>
+                  {banner}
+                  {/* Sets card portal target — AnnotationCanvas renders the SetsCard here (top of the
+                      right panel) so the set selector + "New set" share the canvas state. */}
+                  <div id="sets-card-portal" className="lg:mb-4 lg:empty:mb-0" />
+                  {children}
+                </div>
+              </div>
+              {/* The rail never moves: the panel opens beside it. */}
+              <div className="hidden lg:flex flex-col gap-2 w-22 shrink-0 h-full overflow-y-auto no-scrollbar pb-4">
+                <div className="flex flex-col gap-1 card p-1 shrink-0">
                   {([['note', 'notes.title'], ['share', 'share.shareButton']] as const).map(([icon, label]) => (
-                    <button key={icon} type="button" aria-expanded={false} onClick={() => choosePanel(true)}
-                            className="flex flex-col items-center gap-1 py-3 rounded-md border-0 bg-transparent cursor-pointer text-meta text-secondary hover:bg-accent-muted hover:text-green-600 [&>svg]:size-5">
+                    <button key={icon} type="button" aria-expanded={panelOpen && !taskOnly} onClick={() => choosePanel(taskOnly || !panelOpen)}
+                            className={RAIL_BUTTON}>
                       <PanelIcon d={ICON_PATHS[icon]} />
                       {t(label)}
                     </button>
                   ))}
                 </div>
-              )}
-              <div data-open={panelOpen || undefined} className={`group/view hidden lg:flex card p-1 ${panelOpen ? 'mb-4' : 'mt-2 flex-col'}`}>
-                <button type="button" aria-pressed={listOpen} onClick={() => chooseList(!listOpen)}
-                        className="flex flex-1 flex-col items-center justify-center gap-1 py-3 px-1 rounded-md border-0 bg-transparent cursor-pointer text-center text-meta leading-tight text-secondary hover:bg-accent-muted hover:text-green-600 [&>svg]:size-5">
-                  <PanelIcon d="M4 5h16v14H4zM10 5v14" />
-                  {t(listOpen ? 'reader.hideSurahs' : 'reader.showSurahs')}
-                </button>
-                {/* Portal target for ViewControls: the canvas owns the zoom. */}
-                <div id="view-controls-portal" className="contents" />
-              </div>
-              <div className={panelOpen ? 'contents' : 'contents lg:hidden'}>
-              {/* Sets card portal target — AnnotationCanvas renders the SetsCard here (top of the
-                  right panel) so the set selector + "New set" share the canvas state. */}
-              {/* Opened from a homework/exam card → what the page is for, plus marking.
-                  Lives here, not above the mushaf, so the page never shrinks for it. */}
-              <ReaderTaskBanner />
-              {banner}
-              <div id="sets-card-portal" className="lg:mb-4 lg:empty:mb-0" />
-              {children}
+                <div className="flex flex-col card p-1 shrink-0">
+                  <button type="button" aria-pressed={listOpen} onClick={() => chooseList(!listOpen)} className={RAIL_BUTTON}>
+                    <PanelIcon d="M4 5h16v14H4zM10 5v14" />
+                    {t(listOpen ? 'reader.hideSurahs' : 'reader.showSurahs')}
+                  </button>
+                  {/* Portal target for ViewControls: the canvas owns the zoom. */}
+                  <div id="view-controls-portal" className="contents" />
+                </div>
               </div>
             </div>
           </>

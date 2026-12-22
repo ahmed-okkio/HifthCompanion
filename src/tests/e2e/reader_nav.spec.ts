@@ -165,3 +165,25 @@ test('desktop keys: arrows turn the page, letters pick a tool, typing is left al
   await page.keyboard.press('p');
   await expect(page.locator('aside button[title^="Highlighter"]')).toHaveClass(/bg-accent-muted/);
 });
+
+test('test yourself: the page is covered, opens line by line, and the result reaches Progress', async ({ page }) => {
+  page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(msg.text()); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/reader/604');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Test yourself' }).click();
+  const covered = page.locator('[data-covered]');
+  await expect(covered).toHaveCount(14); // the first line is the cue
+  await page.getByRole('button', { name: /Show the next line/ }).click();
+  await expect(covered).toHaveCount(13);
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(covered).toHaveCount(0);
+  await page.getByRole('button', { name: 'I knew it' }).click();
+  await expect(page.getByText('Saved to Progress')).toBeVisible();
+  // What the map reads: page 604, rated well, today.
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hifth:self-tests')!));
+  expect(saved['604'].rating).toBe('positive');
+  await page.getByRole('button', { name: 'Stop testing' }).click();
+  await expect(page.getByTestId('recall')).toHaveCount(0);
+});

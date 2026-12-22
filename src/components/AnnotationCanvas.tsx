@@ -8,6 +8,7 @@ import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import PageNavArrow from '@/components/PageNavArrow';
+import RecallCover, { useRecall } from '@/components/RecallCover';
 import ReaderWird from '@/components/wird/ReaderWird';
 import { useShortcuts } from '@/hooks/useShortcuts';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
@@ -94,6 +95,7 @@ function AnnotationCanvasInner(
 
   // The wird's own button takes the middle of the row, so the arrows drop their words.
   const wirdOpen = useSearchParams().get('task') === 'wird';
+  const recall = useRecall();
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
@@ -225,6 +227,7 @@ function AnnotationCanvasInner(
           mode={interactionMode}
           onModeChange={setInteractionMode}
           onFullScreen={onToggleFullScreen}
+          onRecall={sharePageBasePath || pageNum < 3 ? undefined : () => recall.set(!recall.on)}
           onToolClick={handleToolClick}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
@@ -302,6 +305,9 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
+                    {recall.on && !sharePageBasePath && canvasReady && pageNum > 2 && (
+                      <RecallCover key={pageNum} page={pageNum} onNext={flush === 'start' || pageNum >= TOTAL_PAGES ? undefined : () => (controlled ? goSpread(pageNum + 1) : go(pageNum + 1))} />
+                    )}
                   </div>
                 </PageDisplayFrame>
               </div>
@@ -335,6 +341,9 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
+                    {recall.on && !sharePageBasePath && canvasReady && pageNum > 2 && (
+                      <RecallCover key={pageNum} page={pageNum} onNext={flush === 'start' || pageNum >= TOTAL_PAGES ? undefined : () => (controlled ? goSpread(pageNum + 1) : go(pageNum + 1))} />
+                    )}
                   </div>
                 </PageDisplayFrame>
               </div>

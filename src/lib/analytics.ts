@@ -103,16 +103,16 @@ export function logToMemorizedRanges(
 }
 
 /** Distinct juz + surahs covered by a set of memorized ayah ranges. */
-export function rangesTotals(ranges: MemorizedRange[]): { juz: number; surahs: number } {
+export function rangesTotals(ranges: MemorizedRange[]): { pages: number; surahs: number } {
   const surahs = new Set<number>();
-  const juz = new Set<number>();
+  const pages = new Set<number>();
   for (const r of ranges) {
     surahs.add(r.surah);
     const p0 = getPageForAyah(r.surah, Math.min(r.from, r.to));
     const p1 = getPageForAyah(r.surah, Math.max(r.from, r.to));
-    for (let p = Math.min(p0, p1); p <= Math.max(p0, p1); p++) juz.add(getJuzForPage(p));
+    for (let p = Math.min(p0, p1); p <= Math.max(p0, p1); p++) pages.add(p);
   }
-  return { juz: juz.size, surahs: surahs.size };
+  return { pages: pages.size, surahs: surahs.size };
 }
 
 // --- M2-3: weakest-surah ------------------------------------------------------

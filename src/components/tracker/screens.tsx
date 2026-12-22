@@ -26,7 +26,7 @@ import { EmptyState } from './ui';
 // hydration: /tracker/<id> is served by the static /tracker/circle route (src/lib/shellRewrites.json).
 // Below lg the page scrolls, not <main>, so the tab bar can stick to the top of the screen.
 
-const COLUMN = 'px-4 pt-3 pb-6 lg:py-6 animate-fade-in w-full lg:overflow-y-auto lg:h-full';
+const COLUMN = 'px-4 lg:px-8 pt-3 pb-6 lg:py-6 animate-fade-in w-full lg:overflow-y-auto lg:h-full';
 
 /** Visible path segments once hydrated; null while the shell hydrates (its own path is the static one). */
 function useSegments() {

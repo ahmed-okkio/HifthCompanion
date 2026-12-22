@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { me, memorizedPages, surahPages, todayLocal } from '@/lib/wirdRead';
 import { getMyMembershipsWithCircle } from '@/lib/tracker/reads';
 import { spanPages } from '@/lib/wirdRate';
+import { selfTests } from '@/lib/selfTests';
 import type { Read } from '@/lib/strength';
 import type { Circle, ProgressLog, UserHifth, Wird, WirdEntry } from '@/types';
 
@@ -44,6 +45,7 @@ export async function loadProgress(sb: SupabaseClient): Promise<ProgressData> {
     reads: [
       ...(entries ?? []).map((e) => ({ date: e.entry_date, pages: spanPages(e.page_start, e.page_end).filter((p) => scope.get(e.wird_id)?.has(p) ?? true) })),
       ...(logs ?? []).map((l) => ({ date: l.log_date, pages: spanPages(l.page_start, l.page_end), rating: rating(l) })),
+      ...selfTests(),
     ],
   };
 }

@@ -8,7 +8,7 @@ import { displayName } from '@/lib/displayName';
 import { fmtDay } from '@/lib/i18n/dates';
 import type { MemberWithProfile, ProgressLog, StatusConfig } from '@/types';
 import { LogTitle } from './TeacherStudent';
-import { Avatar, GradeButtons, SectionTitle } from './ui';
+import { Avatar, Icon, SectionTitle, gradePair } from './ui';
 
 const SHOWN = 4;
 
@@ -52,15 +52,25 @@ export default function ReviewQueue({ logs, students, statusesOf }: {
             const m = students.find((s) => s.id === l.membership_id);
             if (!m) return null;
             return (
-              <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+              <li key={l.id} className="flex max-lg:flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar seed={displayName(m)} size={40} />
                 <Link href={`/tracker/${m.circle_id}/student/${m.id}`} className="flex flex-col gap-0.5 min-w-0 flex-1 no-underline">
                   <span className="text-sm font-semibold text-primary truncate"><bdi>{displayName(m)}</bdi></span>
-                  <span className="text-xs text-secondary"><LogTitle log={l} /> · {fmtDay(l.log_date, locale)}</span>
+                  <span className="text-xs text-secondary"><LogTitle log={l} />{' '}<span className="whitespace-nowrap">· {fmtDay(l.log_date, locale)}</span></span>
                   {l.student_notes && <span dir="auto" className="text-xs text-secondary line-clamp-2">{l.student_notes}</span>}
                 </Link>
-                <GradeButtons statuses={statusesOf(m.circle_id)} value={picks[l.id] ?? null}
-                              onPick={(label) => setPicks(({ [l.id]: was, ...rest }) => (was === label ? rest : { ...rest, [l.id]: label }))} />
+                <div className="flex gap-2 max-lg:basis-full">
+                  {([['fail', 'grade.fail', 'border-danger bg-danger-muted text-danger'], ['pass', 'grade.pass', 'btn-primary']] as const).map(([kind, label, on]) => {
+                    const value = gradePair(statusesOf(m.circle_id))[kind];
+                    const picked = !!value && picks[l.id] === value;
+                    return value && (
+                      <button key={kind} type="button" aria-pressed={picked} className={`btn max-lg:flex-1 ${picked ? on : 'btn-outline'}`}
+                              onClick={() => setPicks(({ [l.id]: was, ...rest }) => (was === value ? rest : { ...rest, [l.id]: value }))}>
+                        {picked && <Icon name={kind === 'pass' ? 'check' : 'x'} size={16} />}{t(label)}
+                      </button>
+                    );
+                  })}
+                </div>
               </li>
             );
           })}

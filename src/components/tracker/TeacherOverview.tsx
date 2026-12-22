@@ -25,7 +25,7 @@ export default function TeacherOverview({ students, signals: all }: { students: 
   const group = (title: string | null, list: OverviewStudent[]) => list.length > 0 && (
     <section className="flex flex-col gap-2">
       {title && <SectionTitle>{title}</SectionTitle>}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="row-list grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {list.map((s) => (
           <Link key={s.id} href={`/tracker/${s.circle_id}/student/${s.id}`} className="card flex items-center gap-2 min-w-0 p-4 max-lg:py-3">
             <StudentSummary member={s} signals={signals} now={now} circleName={s.circleName} />
@@ -36,7 +36,7 @@ export default function TeacherOverview({ students, signals: all }: { students: 
     </section>
   );
   return (
-    <div className="flex flex-col gap-5 lg:gap-6 w-full lg:max-w-265 lg:mx-auto">
+    <div className="flex flex-col gap-5 lg:gap-6 w-full lg:max-w-310 lg:mx-auto">
       {/* On a phone the switcher already names this list. */}
       <h1 className="max-lg:sr-only font-bold tracking-tight text-primary text-heading-m">{t('tracker.allStudents')}</h1>
       {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}

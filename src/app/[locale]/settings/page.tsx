@@ -25,8 +25,8 @@ export default function SettingsPage() {
   }, [signedOut]);
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-4 lg:py-10 animate-fade-in w-full lg:overflow-y-auto lg:h-full">
-      <div className="flex flex-col gap-6 lg:gap-8">
+    <main className="max-w-2xl lg:max-w-310 mx-auto px-4 lg:px-8 py-4 lg:py-6 animate-fade-in w-full lg:overflow-y-auto lg:h-full">
+      <div className="flex flex-col gap-6 lg:gap-8 lg:max-w-2xl">
         <SettingsHeader />
         {!d ? (
           <QueryFallback q={q} skeleton={<div className="flex flex-col gap-8">{[0, 1].map((i) => <Sk key={i} h={220} r={16} />)}</div>} />

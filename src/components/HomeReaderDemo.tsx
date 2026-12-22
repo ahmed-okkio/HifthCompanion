@@ -59,7 +59,7 @@ export default async function HomeReaderDemo() {
       {/* Body — surah | workspace | notes */}
       <div className="flex items-stretch">
         {/* Surah panel (static) — hidden below md */}
-        <aside className="hidden md:flex flex-col flex-shrink-0 w-46 border-e border-subtle bg-surface-main" aria-hidden>
+        <aside className="hidden md:flex flex-col flex-shrink-0 text-start w-46 border-e border-subtle bg-surface-main" aria-hidden>
           <div className="px-3 py-3 border-b border-subtle text-caption font-bold uppercase tracking-wider text-muted">{dict['home.surahs']}</div>
           <ul className="list-none m-0 p-2 flex flex-col gap-1">
             {SURAHS.map((s) => {
@@ -131,7 +131,7 @@ export default async function HomeReaderDemo() {
         </div>
 
         {/* Notes panel (static) — hidden below md */}
-        <aside className="hidden md:flex flex-col flex-shrink-0 w-52 border-s border-subtle bg-surface-main" aria-hidden>
+        <aside className="hidden md:flex flex-col flex-shrink-0 text-start w-52 border-s border-subtle bg-surface-main" aria-hidden>
           <div className="flex items-center justify-between px-3 py-3 border-b border-subtle">
             <span className="text-caption font-bold uppercase tracking-wider text-muted">{dict['home.notes']}</span>
             {SETS_ENABLED && <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-green-soft text-green-700 text-meta font-bold">{dict['home.myNotes']}</span>}

@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import { loadProgress } from '@/lib/progressRead';
 import { pageStates, portions, reviseNext, type PageState, type Portion, type Strength } from '@/lib/strength';
-import { getJuzForPage, getSurahForPage, getSurahName, juzPageBounds, TOTAL_JUZ, TOTAL_PAGES } from '@/lib/quran';
+import { getSurahForPage, getSurahName, juzPageBounds, TOTAL_JUZ, TOTAL_PAGES } from '@/lib/quran';
 import { spanPages } from '@/lib/wirdRate';
 import { useI18n } from '@/components/I18nProvider';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -50,8 +50,7 @@ export default function ProgressScreen() {
 
   const count = (s: Strength) => [...states.values()].filter((v) => v.strength === s).length;
   const next = reviseNext(states);
-  const juz = picked ?? getJuzForPage(next[0]?.start ?? [...states.keys()][0]);
-  const detail = <JuzDetail juz={juz} states={states} today={today} />;
+  const detail = picked && <JuzDetail juz={picked} states={states} today={today} />;
 
   const summary = (
     <section className="card flex flex-col gap-4 p-4 lg:p-5">
@@ -79,9 +78,10 @@ export default function ProgressScreen() {
   const revise = (
     <section className="flex flex-col gap-2">
       <SectionTitle>{t('progress.reviseNext')}</SectionTitle>
+      {next.length > 0 && <p className="m-0 -mt-1 text-small text-secondary">{t('progress.reviseHint')}</p>}
       {next.length === 0
         ? <div className="card py-4 px-4 text-small text-secondary">{t('progress.allFresh')}</div>
-        : <PortionList rows={next} today={today} />}
+        : <PortionList rows={next} today={today} test />}
     </section>
   );
 
@@ -93,14 +93,14 @@ export default function ProgressScreen() {
           <section className="card p-4 lg:p-6" aria-label={t('progress.map')}>
             <ol className="m-0 p-0 list-none grid grid-cols-5 sm:grid-cols-10 gap-x-2.5 gap-y-3 lg:gap-y-5">
               {Array.from({ length: TOTAL_JUZ }, (_, i) => i + 1).map((j) => (
-                <li key={j}><JuzArch juz={j} states={states} on={!isMobile && j === juz} onPick={() => setPicked(j)} /></li>
+                <li key={j}><JuzArch juz={j} states={states} on={!isMobile && j === picked} onPick={() => setPicked(j)} /></li>
               ))}
             </ol>
           </section>
-          <section className="max-lg:hidden flex flex-col gap-2">
-            <SectionTitle>{t('reader.juz', { n: juz })}</SectionTitle>
+          {!isMobile && picked && <section className="flex flex-col gap-2">
+            <SectionTitle>{t('reader.juz', { n: picked })}</SectionTitle>
             {detail}
-          </section>
+          </section>}
         </div>
         <div className="max-lg:hidden flex flex-col gap-5">
           {summary}
@@ -120,20 +120,20 @@ export default function ProgressScreen() {
 function Frame({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <main className="w-full lg:max-w-265 mx-auto flex flex-col gap-5 px-4 pt-4 pb-8 lg:pt-6">
+    <main className="w-full lg:max-w-310 mx-auto flex flex-col gap-5 px-4 lg:px-8 pt-4 pb-8 lg:pt-6">
       <h1 className="max-lg:sr-only m-0 text-heading-m font-bold text-primary">{t('nav.progress')}</h1>
       {children}
     </main>
   );
 }
 
-function PortionList({ rows, today }: { rows: Portion[]; today: string }) {
+function PortionList({ rows, today, test }: { rows: Portion[]; today: string; /** Opens the page covered, to recite from memory. */ test?: boolean }) {
   const { t, locale } = useI18n();
   return (
     <ul className="card m-0 p-0 list-none flex flex-col divide-y divide-subtle overflow-hidden">
       {rows.map((p) => (
         <li key={p.start}>
-          <Link href={`/reader/${p.start}`} className="flex items-center gap-3 px-4 py-3 no-underline hover:bg-accent-muted">
+          <Link href={`/reader/${p.start}${test ? '?recall=1' : ''}`} className="flex items-center gap-3 px-4 py-3 no-underline hover:bg-accent-muted">
             <span className="flex flex-col gap-0.5 min-w-0 flex-1">
               <span className="text-small font-semibold text-primary">{portionName(p, locale)}</span>
               <span className="text-meta text-secondary">
@@ -197,7 +197,7 @@ function JuzArch({ juz, states, on, onPick }: { juz: number; states: Map<number,
 
 export function ProgressSkeleton() {
   return (
-    <main className="w-full lg:max-w-265 mx-auto flex flex-col gap-5 px-4 pt-4 pb-8 lg:pt-6">
+    <main className="w-full lg:max-w-310 mx-auto flex flex-col gap-5 px-4 lg:px-8 pt-4 pb-8 lg:pt-6">
       <Sk w="100%" h={128} r={16} />
       <Sk w="100%" h={420} r={16} />
     </main>

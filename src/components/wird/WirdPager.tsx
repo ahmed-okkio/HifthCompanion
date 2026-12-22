@@ -128,9 +128,9 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
       <StatePanel title={t('wird.allDoneTitle')} hint={t('wird.allDoneHint')} enter status={status} onNew={openNew}>
         {/* nextRef is where the NEXT portion begins, resolved server-side before
             Done is tapped, so it's right immediately — no wait on the refresh. */}
-        <ul className="list-none m-0 p-0 flex flex-col gap-2 w-full max-lg:hidden">
+        <ul className="list-none m-0 mt-2 p-0 flex flex-col w-full border-y border-subtle divide-y divide-subtle">
           {cards.map((c) => (
-            <li key={c.id} className="text-small font-semibold text-secondary text-center">
+            <li key={c.id} className="py-2.5 text-small text-secondary text-center">
               {/* The reference never breaks across lines: split the sentence around it. */}
               {t('wird.nextBegins', { name: c.name, ref: '\u0000' }).split('\u0000').flatMap((part, i) =>
                 i ? [<span key="r" className="whitespace-nowrap">{nextRefs[c.id] ?? c.nextRef}</span>, part] : [part])}
@@ -138,6 +138,7 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
           ))}
         </ul>
         <Link href={mushafHref} className="btn btn-outline btn-tall w-full mt-2">{t('wird.openMushaf')}</Link>
+        <Link href="/progress" className="btn btn-ghost w-full text-green-600">{t('wird.seeProgress')}</Link>
       </StatePanel>
     );
   } else {

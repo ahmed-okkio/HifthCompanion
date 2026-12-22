@@ -113,10 +113,10 @@ describe('logToMemorizedRanges + rangesTotals (hifth credit)', () => {
       .toEqual([{ surah: 1, from: 1, to: 7 }]);
   });
 
-  it('counts distinct surahs and juz over ranges', () => {
+  it('counts distinct surahs and pages over ranges', () => {
     const t = rangesTotals([{ surah: 1, from: 1, to: 7 }, { surah: 2, from: 1, to: 5 }]);
     expect(t.surahs).toBe(2);
-    expect(t.juz).toBe(1); // both sit in juz 1
+    expect(t.pages).toBe(2);
   });
 });
 

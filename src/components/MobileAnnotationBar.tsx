@@ -5,6 +5,7 @@ import { useI18n } from '@/components/I18nProvider';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 import { mountedSheets, openSheet } from './MobileSheet';
 import { ICON_PATHS } from './PanelCard';
+import { RecallIcon } from './RecallCover';
 
 interface Props {
   activeTool: Tool;
@@ -22,6 +23,8 @@ interface Props {
   onRedo: () => void;
   onClear: () => void;
   onFullScreen?: () => void;
+  /** Absent where there is nothing to test: a shared mushaf, the two opening pages. */
+  onRecall?: () => void;
 }
 
 type Popover = 'tools' | 'colors' | 'more' | null;
@@ -34,7 +37,7 @@ const labelCls = 'text-micro font-semibold leading-none';
 
 export default function MobileAnnotationBar({
   activeTool, activeColor, canUndo, canRedo, canClear, saving,
-  mode, onModeChange, onToolClick, onColorChange, onUndo, onRedo, onClear, onFullScreen,
+  mode, onModeChange, onToolClick, onColorChange, onUndo, onRedo, onClear, onFullScreen, onRecall,
 }: Props) {
   const { t } = useI18n();
   const toolLabel = (tool: Tool) => t(`tool.${tool}` as MessageKey);
@@ -140,6 +143,12 @@ export default function MobileAnnotationBar({
                 <path d={ICON_PATHS.share} />
               </svg>
               <span className="text-body font-semibold">{t('share.shareButton')}</span>
+            </button>
+          )}
+          {onRecall && (
+            <button onClick={() => { close(); onModeChange('move'); onRecall(); }} className="btn btn-ghost w-full justify-start gap-2.5 rounded-md text-primary [&>svg]:text-green-600">
+              <RecallIcon />
+              <span className="text-body font-semibold">{t('recall.title')}</span>
             </button>
           )}
           {/* Leaves draw mode: while drawing, a tap marks the page instead of bringing the bars back. */}

@@ -437,10 +437,12 @@ html[lang="ar"] :is(h1, h2, .text-heading-m, .wird-fit-name):is(.font-bold, .fon
   .home-float, .home-aurora-a, .home-aurora-b, .home-rise { animation: none !important; }
 }
 
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #c8c8c8 transparent;
+/* In a layer, so no-scrollbar and thin-scroll can override it. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c8c8c8 transparent;
+  }
 }
 
 

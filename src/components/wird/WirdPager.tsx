@@ -334,7 +334,7 @@ function Strip({
           // Snap off while a card leaves: snapping would keep re-centring the
           // shrinking slide, dragging the previous card in to collide with
           // the next one. Unsnapped, only the neighbour closing the gap moves.
-          className={`thin-scroll flex-1 min-w-0 max-w-130 ${rowWidth} flex gap-4 overflow-x-auto overflow-y-hidden no-scrollbar ${leavingId ? 'snap-none' : 'snap-x snap-mandatory'}`}
+          className={`flex-1 min-w-0 max-w-130 ${rowWidth} flex gap-4 overflow-x-auto overflow-y-hidden no-scrollbar ${leavingId ? 'snap-none' : 'snap-x snap-mandatory'}`}
         >
           {cards.map((c, i) => (
             <div

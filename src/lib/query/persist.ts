@@ -24,7 +24,7 @@ const persister = createAsyncStoragePersister({
 
 // Bump when a query's cached data shape changes incompatibly; that alone discards every
 // persisted cache. Deploys don't, so a new build still opens instantly on the user's data.
-export const CACHE_SCHEMA = 3; // 3: a teacher's circle holds its roster data under `signals`
+export const CACHE_SCHEMA = 4; // 4: roster signals gained reviews, overview students gained statuses
 export const buster = (userId: string) => `${userId}:${CACHE_SCHEMA}`;
 
 // Restore this user's cache (the lib discards it on buster mismatch or age > maxAge),

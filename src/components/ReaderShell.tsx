@@ -298,7 +298,8 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   // Desktop: hiding the surah list gives its width to the pages; the choice is remembered.
   const [listChoice, setListChoice] = useState<boolean | null>(null);
   const listStored = useClientValue(() => { try { return localStorage.getItem(SURAH_LIST_KEY) !== '0'; } catch { return true; } }, true);
-  const listOpen = listChoice ?? listStored;
+  // A review is about one page, so it starts without the list.
+  const listOpen = listChoice ?? (listStored && searchParams.get('task') !== 'review');
   const chooseList = (open: boolean) => {
     setListChoice(open);
     try { localStorage.setItem(SURAH_LIST_KEY, open ? '1' : '0'); } catch {}

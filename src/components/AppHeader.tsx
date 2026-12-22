@@ -30,6 +30,7 @@ function screenOf(path: string): { title: MessageKey; back?: string } | null {
   if (student) return { title: 'tracker.roleStudent', back: student[1] };
   if (path.startsWith('/wird/manage')) return { title: 'wird.manageTitle', back: '/wird' };
   if (path.startsWith('/wird')) return { title: 'nav.wird' };
+  if (path.startsWith('/progress')) return { title: 'nav.progress' };
   if (path.startsWith('/tracker')) return { title: 'nav.circles' };
   if (path.startsWith('/settings')) return { title: 'common.settings', back: '/wird' };
   if (path.startsWith('/sets')) return { title: 'nav.sets' };

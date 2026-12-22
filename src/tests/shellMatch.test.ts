@@ -22,6 +22,7 @@ const CASES: [string, string | null][] = [
   ['/tracker/join/code1', null],
   ['/tracker/a/b', null],
   ['/sets', null],
+  ['/progress', '/progress'],
   ['/shared', '/shared'],
   ['/settings', '/settings'],
   ['/install', '/install'],

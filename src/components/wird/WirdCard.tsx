@@ -19,10 +19,10 @@
  * exit) is M6 — this milestone only changes state.
  */
 
-import type { MessageKey } from '@/lib/i18n/dictionaries';
+import { pluralKey } from '@/lib/i18n/plural';
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/query/keys';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/tracker/ui';
 import { useI18n } from '@/components/I18nProvider';
@@ -41,11 +41,6 @@ function CheckGlyph() {
     </svg>
   );
 }
-
-/** Arabic counts pages in four ways: one, two, 3–10, and the rest (the plain key). */
-const PAGES_TO_GO: Partial<Record<Intl.LDMLPluralRule, MessageKey>> = {
-  one: 'wird.pagesToGoOne', two: 'wird.pagesToGoTwo', few: 'wird.pagesToGoFew',
-};
 
 // onExit lets WirdPager orchestrate the M6 card exit (J2–J7): WirdCard owns the
 // server write and the disc bounce, then hands off so the pager can slide the
@@ -118,6 +113,9 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
     ? { ...card, startPage: [...card.edit.passPages, ...card.edit.nextPassPages][card.edit.startIdx] }
     : advance(card, pending, locale);
 
+  const total = card.edit.passPages.length;
+  const share = total === 0 || view.pagesToGo > total ? 0 : (total - view.pagesToGo) / total;
+
   return (
     <div
       className="wird-card h-full flex flex-col bg-surface-main border border-subtle rounded-xl shadow-e2 overflow-hidden"
@@ -140,7 +138,7 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
           <div className="mt-4"><Week edit={card.edit} doneNow={done} /></div>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col justify-evenly max-lg:justify-start max-lg:mt-6">
+        <div className="flex-1 min-h-0 flex flex-col justify-center mt-5">
         {card.doneToday ? (
           /* I2: completed state. No next-portion task shown. */
           <div className="min-h-0 flex flex-col items-center justify-center gap-4">
@@ -150,10 +148,11 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
           </div>
         ) : (
           // Re-keyed per caught-up day so the next portion slides in.
-          <div key={pending} className={`min-h-0 flex flex-col items-center justify-center text-center${caught.length ? ' wird-alldone-enter' : ''}`}>
+          <div key={pending} className={`relative flex-1 min-h-0 flex flex-col items-center justify-end text-center px-4 pb-6 max-lg:pb-8${caught.length ? ' wird-alldone-enter' : ''}`}>
+            <Arch share={share} />
             <button
               type="button"
-              className="flex flex-col items-center max-w-full min-w-0 rounded-lg px-3 py-2 cursor-pointer bg-transparent border-0 text-inherit hover:bg-neutral-100 disabled:cursor-default disabled:hover:bg-transparent"
+              className="relative flex flex-col items-center max-w-full min-w-0 rounded-lg px-3 py-2 cursor-pointer bg-transparent border-0 text-inherit hover:bg-neutral-100 disabled:cursor-default disabled:hover:bg-transparent"
               aria-label={`${t('wird.edit.open')}: ${fmtNum(view.opening)}`}
               disabled={pending > 0}
               onClick={() => setEditing(true)}
@@ -179,23 +178,20 @@ export default function WirdCard({ card, onStart, onExit }: { card: WirdCardData
             </span>
             </button>
             {view.startPage && (
-              <Link href={`/reader/${view.startPage}`} className="wird-fit-open btn btn-outline mt-4 no-underline">
+              <Link href={`/reader/${view.startPage}`} className="relative wird-fit-open btn btn-outline mt-4 no-underline">
                 <Icon name="book" size={18} />
                 {t('homework.openInMushaf')}
               </Link>
             )}
+            <span className="relative mt-4 text-meta text-secondary">
+              {t(pluralKey(locale, view.pagesToGo, 'wird.pagesToGo', { one: 'wird.pagesToGoOne', two: 'wird.pagesToGoTwo', few: 'wird.pagesToGoFew' }), { n: view.pagesToGo })}
+            </span>
           </div>
         )}
         </div>
 
         {/* Footer: pages-to-go, then the button in the thumb zone (H7/I8). */}
         <div className="wird-fit-footer flex-none flex flex-col">
-          {/* Pass progress is Manage's job on a phone: the card keeps to today's portion. */}
-          {!card.doneToday && (
-            <span className="max-lg:hidden text-small font-medium text-muted text-center">
-              {t(PAGES_TO_GO[new Intl.PluralRules(locale).select(view.pagesToGo)] ?? 'wird.pagesToGo', { n: view.pagesToGo })}
-            </span>
-          )}
 
           {logError && (
             <div role="alert" className="bg-danger-muted text-danger rounded-md py-2 px-3 text-small font-semibold leading-snug text-center">
@@ -272,6 +268,19 @@ function advance(card: WirdCardData, n: number, locale: 'en' | 'ar') {
     portionSinglePage: s === e,
     pagesToGo,
   };
+}
+
+/** The logo's arch around the portion. The gold rises up both sides as this round is read and meets at the point. */
+function Arch({ share }: { share: number }) {
+  const d = 'M1 99V48C1 28 13 20 29 14C40 10 47 6 50 1C53 6 60 10 71 14C87 20 99 28 99 48V99';
+  const clip = useId();
+  return (
+    <svg className="wird-arch" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" aria-hidden>
+      <path d={d} strokeWidth={2} className="fill-green-soft stroke-neutral-200" />
+      <clipPath id={clip}><rect x="-5" width="110" height="105" transform={`translate(0 ${100 * (1 - share)})`} /></clipPath>
+      <path d={d} strokeWidth={3} clipPath={`url(#${clip})`} className="stroke-brand-gold" />
+    </svg>
+  );
 }
 
 /** The last seven days, read or not: between the name and the portion. */

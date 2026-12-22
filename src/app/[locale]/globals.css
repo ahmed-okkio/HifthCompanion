@@ -81,6 +81,7 @@
   --color-warning-strong: var(--warning-strong);
   --color-home-gold: var(--home-gold);
   --color-brand-gold: var(--brand-gold);
+  --color-strength-fading: var(--strength-fading);
   --color-home-marker: var(--home-marker);
   --color-home-note-green: var(--home-note-green);
   --color-home-note-orange: var(--home-note-orange);
@@ -209,6 +210,7 @@ html[lang="ar"] :is(h1, h2, .text-heading-m, .wird-fit-name):is(.font-bold, .fon
   --home-note-orange: #f59e0b; /* demo annotation note */
   --home-note-blue: #3b82f6;   /* demo annotation note */
   --home-gold: #C9A24B;        /* hero-gradient gold (page.tsx) */
+  --strength-fading: #8CC5B0;  /* Progress map: known, not read lately */
   --brand-gold: #AD854A;       /* the logo's bookmark ribbon (public/logo.png) */
   --home-marker: #ef4444;      /* demo marker red */
 
@@ -701,6 +703,10 @@ html[lang="ar"] :is(h1, h2, .text-heading-m, .wird-fit-name):is(.font-bold, .fon
 .wird-fit-name { font-size: min(var(--type-heading-m-size), 4cqh); }
 .wird-fit-hero { font-size: min(var(--type-xl-size), 7cqh); line-height: 1.3; }
 [dir='rtl'] .wird-fit-hero { line-height: 1.6; }
+/* The portion sits in the logo's arch; the gold climbs it as the round is read. */
+.wird-arch { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+[dir='rtl'] .wird-arch { transform: scaleX(-1); }
+.wird-arch path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .wird-fit-done { font-size: min(var(--type-heading-l-size), 5cqh); }
 .wird-fit-footer { gap: min(var(--space-12), 2.5cqh); margin-top: min(var(--space-16), 3cqh); }
 /* The disc is a labelled full-width button. */
@@ -899,7 +905,7 @@ input[type="number"] {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   border-radius: var(--radius-full);
   background: var(--accent-muted);

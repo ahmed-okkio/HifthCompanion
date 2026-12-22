@@ -38,7 +38,7 @@ export default function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="app-shell flex flex-col min-h-dvh overflow-x-clip lg:overflow-x-hidden bg-surface-app">
+    <div className="app-shell flex flex-col min-h-dvh overflow-x-clip bg-surface-app">
       {/* Header on top, full width (sticky) */}
       <AppHeader
         breadcrumb={breadcrumb}
@@ -58,8 +58,8 @@ export default function AppShell({
             grows with the page (align-stretch is the flex default). */}
         {/* z above the circle rail (z-20) so the right-edge shadow casts over it,
             reading as a separator between the two rails. */}
-        <div className="hidden lg:block flex-shrink-0 relative w-24 z-30 shadow-edge">
-          <NavRail />
+        <div className="hidden lg:block flex-shrink-0 relative w-24 z-30 shadow-edge bg-surface-main">
+          <div className="sticky top-18 h-[calc(100dvh-73px)]"><NavRail /></div>
         </div>
         {/* Secondary rail: left column on desktop, full-width strip on mobile
             (CircleRail is responsive — its own classes flip orientation).

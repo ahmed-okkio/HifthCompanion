@@ -221,7 +221,7 @@ export function Avatar({ seed, size = 36 }: { seed: string; size?: number }) {
       aria-hidden
       className="flex items-center justify-center font-semibold shrink-0 rounded-full"
       // eslint-disable-next-line shadcn/no-inline-styles -- size and hue come from props
-      style={{ width: size, height: size, fontSize: size * 0.4, color: `hsl(${hue} 55% 32%)`, background: `hsl(${hue} 70% 92%)` }}
+      style={{ width: size, height: size, fontSize: size * 0.4, color: `hsl(${hue} 55% 26%)`, background: `hsl(${hue} 70% 92%)` }}
     >
       {initial}
     </span>

@@ -1869,7 +1869,7 @@ export function ExamCard({
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-3 text-start bg-transparent border-none cursor-pointer p-0">
         <DateChip iso={`${exam.scheduled_date}T00:00`} locale={locale} />
         <span className="flex flex-col gap-0.5 min-w-0 flex-1">
-          <span className="text-sm font-medium truncate text-primary">{named ? `${t('exam.one')} · ${target}` : target}</span>
+          <span className="text-sm font-medium break-words text-primary">{named ? `${t('exam.one')} · ${target}` : target}</span>
           <span className="text-xs text-muted">
             {fmtWeekday(exam.scheduled_date, locale)} {fmtDay(exam.scheduled_date, locale)}
           </span>

@@ -33,9 +33,10 @@ import { LAST_CIRCLE_KEY, LAST_READER_PAGE_KEY } from '@/lib/tracker/lastCircle'
 /** Phone names (tab bar, drawer) where the rail's are too long. */
 export const SHORT_LABELS = { surahs: 'nav.short.mushaf', shared: 'nav.short.shared' } as const;
 
-export const LABEL_KEYS: Record<string, 'nav.wird' | 'nav.myMushaf' | 'nav.circles' | 'nav.sets' | 'nav.sharedMushafs'> = {
+export const LABEL_KEYS: Record<string, 'nav.wird' | 'nav.myMushaf' | 'nav.circles' | 'nav.sets' | 'nav.sharedMushafs' | 'nav.progress'> = {
   wird: 'nav.wird',
   surahs: 'nav.myMushaf',
+  progress: 'nav.progress',
   circles: 'nav.circles',
   sets: 'nav.sets',
   shared: 'nav.sharedMushafs',
@@ -69,6 +70,16 @@ function IconSurahs({ active }: { active: boolean }) {
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor(active)} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
       <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+function IconProgress({ active }: { active: boolean }) {
+  // The mushaf arch of the Progress map, part filled.
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor(active)} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 21V10.5C5 6.5 9 4.5 12 2c3 2.500 7 4.500 7 8.500V21z" />
+      <path d="M9 21v-5M12 21v-9M15 21v-3" />
     </svg>
   );
 }
@@ -134,6 +145,13 @@ export const RAIL_ITEMS: RailItemDef[] = ([
     icon: (active) => <IconSurahs active={active} />,
     href: '/reader',
     matchPrefixes: ['/reader'],
+  },
+  {
+    id: 'progress',
+    label: 'Progress',
+    icon: (active) => <IconProgress active={active} />,
+    href: '/progress',
+    matchPrefixes: ['/progress'],
   },
   {
     id: 'circles',

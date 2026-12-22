@@ -175,7 +175,7 @@ export default function AnnotationToolbar({
               key={c.value}
               onClick={() => onColorChange(c.value)}
               title={colorLabel(c.name)}
-              className={`h-5 w-5 flex-shrink-0 rounded-full border-2 outline-offset-2 transition-shadow duration-(--duration-fast) ease-out ${activeColor === c.value ? 'border-primary outline-2 outline-primary' : 'border-transparent'}`}
+              className={`size-6 flex-shrink-0 rounded-full border-2 outline-offset-2 transition-shadow duration-(--duration-fast) ease-out ${activeColor === c.value ? 'border-primary outline-2 outline-primary' : 'border-transparent'}`}
               // eslint-disable-next-line shadcn/no-inline-styles -- preset swatch colour (+ its tinted ring) from data
               style={{ backgroundColor: c.value, boxShadow: activeColor === c.value ? `0 0 0 2px ${c.value}40` : 'none' }}
             />

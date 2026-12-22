@@ -5,6 +5,7 @@
   "/tracker/overview": "/tracker/overview",
   "/tracker/:circleId": "/tracker/circle",
   "/tracker/:circleId/student/:membershipId": "/tracker/student",
+  "/progress": "/progress",
   "/shared": "/shared",
   "/settings": "/settings",
   "/install": "/install",

@@ -35,9 +35,15 @@ export function CircleRailLive() {
   return q.data ? <CircleRail circles={q.data.circles} /> : <RailSkeleton count={3} />;
 }
 
-// Phone strip only: on desktop the rail scrolls with the page, and this would push the header out of view.
+// The strip (phone) or column (desktop) scrolls itself; the page never moves for it.
 const intoView = (el: HTMLElement | null) => {
-  if (el && window.matchMedia('(max-width: 1023px)').matches) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const box = el?.parentElement?.getBoundingClientRect();
+  if (!el || !box) return;
+  const r = el.getBoundingClientRect();
+  el.parentElement!.scrollBy({
+    left: r.left < box.left ? r.left - box.left : Math.max(0, r.right - box.right),
+    top: r.top < box.top ? r.top - box.top : Math.max(0, r.bottom - box.bottom),
+  });
 };
 
 export default function CircleRail({ circles }: { circles: RailCircle[] }) {
@@ -46,7 +52,6 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
   const pathname = usePathname();
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<RailCircle | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
   const qc = useQueryClient();
   // Active circle derived from the URL (the rail lives in a persistent layout that
   // doesn't re-render per switch, so it can't get currentId from the server).
@@ -99,11 +104,11 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
   return (
     <nav
       aria-label={t('tracker.title')}
-      className={`${onStudent ? 'hidden lg:flex' : 'flex'} justify-center w-full lg:h-full lg:w-auto lg:items-stretch overflow-visible`}
+      className={`${onStudent ? 'hidden lg:flex' : 'flex'} justify-center w-full lg:sticky lg:top-18 lg:h-[calc(100dvh-73px)] lg:w-auto lg:items-stretch overflow-visible`}
     >
       {/* Horizontal strip on mobile, vertical column on desktop. */}
       <div
-        className="no-scrollbar max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-2 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-visible border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 lg:px-3 bg-surface-main border-subtle lg:shadow-e1"
+        className="no-scrollbar max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-ps-2 flex flex-row lg:flex-col items-start lg:items-center gap-1 lg:gap-4 w-full lg:w-auto lg:h-full overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto border-b lg:border-b-0 lg:border-e py-2 lg:py-5 px-2 bg-surface-main border-subtle lg:shadow-e1"
       >
       {circles.map((c) => {
         const active = c.id === selected;
@@ -120,14 +125,11 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
             // Phone: the open circle can sit past the edge of the strip.
             ref={active ? intoView : undefined}
             type="button"
+            title={label}
             aria-label={`${label}${c.pending ? ` · ${t('tracker.pendingInvite')}` : ''}`}
             aria-current={active ? 'page' : undefined}
             onClick={() => { setSelected(c.id); router.push(`/tracker/${c.id}`); }}
-            onMouseEnter={() => setHovered(c.id)}
-            onMouseLeave={() => setHovered(null)}
-            onFocus={() => setHovered(c.id)}
-            onBlur={() => setHovered(null)}
-            className={`group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-20 max-lg:pt-1 border-0 cursor-pointer p-0 rounded-md bg-transparent max-lg:snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 lg:focus-visible:ring-offset-2`}
+            className={`group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-22 max-lg:pt-1 border-0 cursor-pointer p-0 rounded-md bg-transparent max-lg:snap-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 lg:focus-visible:ring-offset-2`}
           >
             <span className={`relative rounded-full transition-transform duration-150 ease-out lg:group-hover:scale-110${c.pending ? ' opacity-55' : ''}${active ? ' ring-2 ring-green-600 ring-offset-2 ring-offset-surface-main' : ''}`}>
             {active && (
@@ -158,7 +160,6 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
             <span aria-hidden dir="auto" className={`w-full line-clamp-2 text-center text-meta leading-tight ${active ? 'font-semibold text-green-600' : 'text-secondary'}`}>
               {c.name || label}
             </span>
-            <Tooltip show={hovered === c.id} label={label} />
           </button>
         );
       })}
@@ -169,17 +170,12 @@ export default function CircleRail({ circles }: { circles: RailCircle[] }) {
         type="button"
         aria-label={t('tracker.createCircle')}
         onClick={() => setCreating(true)}
-        onMouseEnter={() => setHovered('__create__')}
-        onMouseLeave={() => setHovered(null)}
-        onFocus={() => setHovered('__create__')}
-        onBlur={() => setHovered(null)}
-        className="group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-20 max-lg:pt-1 p-0 border-0 bg-transparent rounded-md cursor-pointer text-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+        className="group relative flex-shrink-0 flex flex-col items-center gap-1.5 w-24 lg:w-22 max-lg:pt-1 p-0 border-0 bg-transparent rounded-md cursor-pointer text-green-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600"
       >
         <span className="flex items-center justify-center size-11 rounded-full border border-dashed border-strong transition duration-150 ease-out lg:group-hover:scale-110 lg:group-hover:bg-green-soft lg:group-hover:border-solid">
           <Icon name="plus" size={18} />
         </span>
         <span aria-hidden className="text-meta leading-tight text-secondary">{t('common.add')}</span>
-        <Tooltip show={hovered === '__create__'} label={t('tracker.createCircle')} />
       </button>
       </div>
       {current && (
@@ -224,19 +220,6 @@ function RailSkeleton({ count }: { count: number }) {
         ))}
       </div>
     </nav>
-  );
-}
-
-/** Discord-style hover label, pinned to the inline-end (content) side of the avatar. */
-function Tooltip({ show, label }: { show: boolean; label: string }) {
-  return (
-    <span
-      role="tooltip"
-      aria-hidden={!show}
-      className={`hidden lg:block absolute start-full ms-3 top-1/2 -translate-y-1/2 pointer-events-none whitespace-nowrap bg-neutral-800 text-white text-caption font-semibold px-3 py-1.5 rounded-md shadow-e2 transition duration-150 ease-out z-10 ${show ? 'opacity-100 scale-100' : 'opacity-0 scale-90'}`}
-    >
-      {label}
-    </span>
   );
 }
 

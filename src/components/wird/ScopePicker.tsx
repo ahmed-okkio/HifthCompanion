@@ -112,7 +112,7 @@ export function ScopePicker({
       <div className="lg:hidden grid grid-cols-2 gap-2">
         {presets.map((p) => (
           <button key={p.key} type="button" aria-pressed={preset === p.key} disabled={p.key === 'memorized' && !canUseMemorized}
-                  onClick={() => pickPreset(p.key)} className={`btn btn-lg px-2 ${preset === p.key ? 'btn-primary' : 'btn-outline'}`}>
+                  onClick={() => pickPreset(p.key)} className={`btn btn-lg px-2 whitespace-normal leading-tight ${preset === p.key ? 'btn-primary' : 'btn-outline'}`}>
             {p.label}
           </button>
         ))}

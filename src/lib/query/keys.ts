@@ -6,6 +6,8 @@ export const qk = {
   wird: ['wird'] as const,
   wirdDaily: ['wird', 'daily'] as const,
   wirdManage: ['wird', 'manage'] as const,
+  // Under qk.wird: marking a portion read freshens the map.
+  wirdProgress: ['wird', 'progress'] as const,
   bookmarks: ['bookmarks'] as const,
   sets: ['sets'] as const,
   notes: (setId: string, page: number) => ['notes', setId, page] as const,

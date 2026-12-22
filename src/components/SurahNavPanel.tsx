@@ -295,7 +295,7 @@ export default function SurahNavPanel({ onSelect, currentPage: currentPageProp, 
                 const label = t('reader.juz', { n: j });
                 return (
                   <li key={`juz-${j}`} data-testid="juz-divider" className="border-b border-neutral-100 text-meta font-bold text-green-600">
-                      <button type="button" onClick={() => jumpToPage(start)} className="flex w-full items-center justify-between px-4 py-1.5 cursor-pointer transition-colors duration-150 hover:bg-neutral-50">
+                      <button type="button" onClick={() => jumpToPage(start)} className="flex w-full items-center justify-between px-4 py-1.5 max-lg:min-h-11 cursor-pointer transition-colors duration-150 hover:bg-neutral-50">
                         <span>{label}</span>
                         <span className="tabular-nums font-semibold text-muted">{t('reader.pageNum', { n: start })}</span>
                       </button>

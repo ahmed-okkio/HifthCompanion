@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** Phone: a tall bottom sheet over a dimmed page. Closed, it stays in the DOM off-screen. */
-function Sheet({ open, onClose, label, testid, children }: { open: boolean; onClose: () => void; label: string; testid: string; children: ReactNode }) {
+export function Sheet({ open, onClose, label, testid, height = 'h-[85vh]', children }: { open: boolean; onClose: () => void; label: string; testid: string; height?: string; children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = 'hidden';
@@ -33,7 +33,7 @@ function Sheet({ open, onClose, label, testid, children }: { open: boolean; onCl
         aria-modal="true"
         aria-label={label}
         data-testid={testid}
-        className={`lg:hidden flex fixed bottom-0 left-0 right-0 z-50 h-[85vh] flex-col bg-surface-main rounded-t-xl shadow-e3 transition-all duration-300 ease-sheet will-change-transform ${open ? 'translate-y-0' : 'translate-y-full invisible'}`}
+        className={`lg:hidden flex fixed bottom-0 left-0 right-0 z-50 ${height} flex-col bg-surface-main rounded-t-xl shadow-e3 transition-all duration-300 ease-sheet will-change-transform ${open ? 'translate-y-0' : 'translate-y-full invisible'}`}
       >
         <div className="flex justify-center pt-3 pb-1 shrink-0">
           <div className="w-9 h-1 rounded-full bg-neutral-300" />
@@ -44,7 +44,7 @@ function Sheet({ open, onClose, label, testid, children }: { open: boolean; onCl
   );
 }
 
-function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} className="btn btn-ghost btn-icon absolute end-0">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>

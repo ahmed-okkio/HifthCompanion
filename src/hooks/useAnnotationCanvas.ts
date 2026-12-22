@@ -32,9 +32,11 @@ interface UseAnnotationCanvasProps {
    *  (objects.length; 0 on the empty-delete path). Lets the reader patch the Marked
    *  tab in place without refetching. */
   onSaved?: (setId: string, page: number, count: number, colors: MarkColors) => void;
+  /** Share of the page image that shows; 1 is the whole page. */
+  visibleWidth?: number;
 }
 
-export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet = false, tools, onCommit, onSaved }: UseAnnotationCanvasProps) {
+export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet = false, tools, onCommit, onSaved, visibleWidth = 1 }: UseAnnotationCanvasProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -50,7 +52,9 @@ export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet =
 
   const pageNumRef = useRef(pageNum);
   const imageUrlRef = useRef(imageUrl);
+  const visibleWidthRef = useRef(visibleWidth);
   useLayoutEffect(() => { pageNumRef.current = pageNum; });
+  useLayoutEffect(() => { visibleWidthRef.current = visibleWidth; });
   useLayoutEffect(() => { imageUrlRef.current = imageUrl; });
 
   const [selectedSetId, setSelectedSetId] = useState<string>(() => searchParams.get('set') ?? sets[0]?.id ?? '');
@@ -65,7 +69,7 @@ export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet =
   if (setFromUrl && setFromUrl !== selectedSetId) setSelectedSetId(setFromUrl);
   else if (!setFromUrl && !selectedSetId && sets[0]?.id) setSelectedSetId(sets[0].id);
 
-  const viewport = useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricRef, naturalSizeRef });
+  const viewport = useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricRef, naturalSizeRef, visibleWidthRef });
   
   const persistence = useCanvasPersistence({
     pageNum, imageUrl, user, selectedSetId, lockedSet, onCommit, onSaved,

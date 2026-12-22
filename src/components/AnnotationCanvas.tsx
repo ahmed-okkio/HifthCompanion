@@ -6,6 +6,8 @@ import type { AnnotationSet } from '@/types';
 import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
+import MeaningsPanel, { MeaningsButton, MeaningsSheet } from '@/components/MeaningsPanel';
+import { pageCrop } from '@/lib/pageCrop';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import { TOOL_ICONS } from '@/lib/canvasTools';
 import PageNavArrow from '@/components/PageNavArrow';
@@ -66,6 +68,9 @@ function AnnotationCanvasInner(
   { pageNum, imageUrl, sets, user, lockedSet = false, showSetsCard = true, tools, onCommit, onMarksChange, view, flush, sharePageBasePath, onSaved, onToggleFullScreen }: Props,
   ref: React.Ref<CanvasHandle>,
 ) {
+  // Two-page view keeps the printed book's layout, side columns included.
+  const crop = view ? null : pageCrop(pageNum);
+  const [meaningsOpen, setMeaningsOpen] = useState(false);
   const {
     containerRef, wrapperRef, canvasRef, fabricRef,
     selectedSetId, saving, accessRevoked, activeTool, activeColor, opacity, penWidth, eraserSize,
@@ -75,7 +80,7 @@ function AnnotationCanvasInner(
     handleUndo, handleRedo, handleClear, handleToolClick,
     updateSelectedSetInUrl, onHoverEnter, onHoverLeave, onHoverCancelLeave,
     applyBackingForZoom,
-  } = useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet, tools, onCommit, onSaved });
+  } = useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet, tools, onCommit, onSaved, visibleWidth: crop?.width });
   const { t } = useI18n();
 
   const onMarksChangeRef = useRef(onMarksChange);
@@ -332,10 +337,11 @@ function AnnotationCanvasInner(
                 aria-label={t('reader.nextPage')}
                 className={`absolute inset-y-0 right-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex${testing ? ' invisible' : ''}`}
               />
+            {crop && !testing && <MeaningsPanel page={pageNum} side={crop.side} open={meaningsOpen} onOpenChange={setMeaningsOpen} />}
             <div {...swipeProps} className="relative overflow-hidden rounded-page">
               {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime zoom/pan transform */}
               <div style={innerZoomStyle('center center')}>
-                <PageDisplayFrame containerRef={containerRef} size={canvasSize} maxHeightOffset={pageMaxHeightOffset} ready={canvasReady} align={flush}>
+                <PageDisplayFrame containerRef={containerRef} size={canvasSize} maxHeightOffset={pageMaxHeightOffset} ready={canvasReady} align={flush} crop={crop}>
                   <div className="relative inline-block">
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
@@ -373,15 +379,16 @@ function AnnotationCanvasInner(
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && testing && <div className="lg:hidden w-full px-4 pt-3"><RecallBar /></div>}
             {!controlled && !testing && !reviewing && (
-              <div className="page-arrows flex lg:hidden items-center justify-between w-full px-4 pt-2" dir="ltr">
+              <div className="page-arrows grid grid-cols-[1fr_auto_1fr] lg:hidden items-center w-full px-4 pt-2" dir="ltr">
                 <PageNavArrow
                   direction="left"
                   onClick={() => go(pageNum + 1)}
                   disabled={pageNum >= TOTAL_PAGES}
                   aria-label={t('reader.nextPage')}
                   label={wirdOpen ? undefined : t('reader.next')}
-                  className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
+                  className="justify-self-start h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
+                <div className="flex items-center gap-2">
                 <ReaderWird page={pageNum} />
                 <button
                   type="button"
@@ -392,16 +399,18 @@ function AnnotationCanvasInner(
                 >
                   <span className="contents [&>svg]:size-5.5">{TOOL_ICONS.pen}</span>
                 </button>
+                </div>
                 <PageNavArrow
                   direction="right"
                   onClick={() => go(pageNum - 1)}
                   disabled={pageNum <= 1}
                   aria-label={t('reader.prevPage')}
                   label={wirdOpen ? undefined : t('reader.previous')}
-                  className="h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
+                  className="justify-self-end h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
               </div>
             )}
+            {crop && !testing && !reviewing && interactionMode !== 'draw' && <MeaningsButton onClick={() => setMeaningsOpen(true)} />}
 
             {/* In spread mode the shell renders ONE set that scales both pages. */}
             {!controlled && (
@@ -416,6 +425,7 @@ function AnnotationCanvasInner(
           </div>
         </div>
       </div>
+      {crop && <MeaningsSheet page={pageNum} open={meaningsOpen} onOpenChange={setMeaningsOpen} />}
     </div>
   );
 }

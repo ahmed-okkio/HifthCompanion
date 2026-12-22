@@ -1027,7 +1027,10 @@ input[type="number"] {
 /* Mobile page-display-frame height: the page sits in scrolling document flow with no
    viewport-height cap. The frame height now comes from the JS-computed contain-fit size
    (width-derived on mobile), so this is just a belt-and-braces guard against any cap. */
+/* The page is as wide as the window lets it be, so a scrollbar that came and went would resize it
+   forever. Keep its space. */
 @media (max-width: 1023px) {
+  html:has(.page-display-frame) { scrollbar-gutter: stable; }
   .page-display-frame {
     max-height: none !important;
   }

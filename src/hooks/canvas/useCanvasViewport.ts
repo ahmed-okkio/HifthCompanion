@@ -27,9 +27,12 @@ interface UseCanvasViewportProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   fabricRef: React.MutableRefObject<fabric.Canvas | null>;
   naturalSizeRef: React.MutableRefObject<{ w: number; h: number }>;
+  /** Share of the page image that shows (its side column cut off). The canvas keeps the whole
+   *  page, so saved marks stay in place. A ref: a page turn must not rebuild the canvas. */
+  visibleWidthRef: React.RefObject<number>;
 }
 
-export function useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricRef, naturalSizeRef }: UseCanvasViewportProps) {
+export function useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricRef, naturalSizeRef, visibleWidthRef }: UseCanvasViewportProps) {
   const [canvasSize, setCanvasSize] = useState<PageCanvasSize | null>(null);
   const [pageMaxHeightOffset, setPageMaxHeightOffset] = useState(FALLBACK_PAGE_OFFSET);
   
@@ -64,8 +67,10 @@ export function useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricR
     const wrapperWidth = slot?.clientWidth || wrapperRef.current?.clientWidth || window.innerWidth - 72;
     const isMobile = window.innerWidth < 1024;
     const availableHeight = isMobile ? 100000 : Math.max(320, window.innerHeight - measurePageOffset());
-    return calculatePageCanvasSize(natW || 827, natH || 1158, wrapperWidth, availableHeight, 1);
-  }, [measurePageOffset, containerRef, wrapperRef]);
+    const visible = visibleWidthRef.current;
+    const fit = calculatePageCanvasSize((natW || 827) * visible, natH || 1158, wrapperWidth, availableHeight, 1);
+    return { width: Math.round(fit.width / visible), height: fit.height };
+  }, [measurePageOffset, containerRef, wrapperRef, visibleWidthRef]);
 
   const sizeCanvasForImage = useCallback((canvas: fabric.Canvas, natW: number, natH: number): PageCanvasSize => {
     naturalSizeRef.current = { w: natW, h: natH };

@@ -2,6 +2,7 @@
 
 import type { ReactNode, RefObject } from 'react';
 import type { PageCanvasSize } from '@/lib/pageCanvas';
+import type { PageCrop } from '@/lib/pageCrop';
 
 interface Props {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -16,9 +17,11 @@ interface Props {
   /** Spread mode: drop the per-page shadow — it bleeds across the gutter onto the neighbor page
    *  now that the slots don't clip. The whole book gets one shadow on the shared row instead. */
   noShadow?: boolean;
+  /** Show only this part of the page. `size` stays the whole page's. */
+  crop?: PageCrop | null;
 }
 
-export default function PageDisplayFrame({ containerRef, size, maxHeightOffset, children, ready, noAutoMargin, align, noShadow }: Props) {
+export default function PageDisplayFrame({ containerRef, size, maxHeightOffset, children, ready, noAutoMargin, align, noShadow, crop }: Props) {
   const marginClass = align === 'start' ? 'mr-auto ml-0' : align === 'end' ? 'ml-auto mr-0' : noAutoMargin ? '' : 'mx-auto';
   return (
     // V3 Story 11 — warm cream reader-canvas hero. The cream surface (#F6F1D9 via
@@ -42,7 +45,7 @@ export default function PageDisplayFrame({ containerRef, size, maxHeightOffset, 
           // wrapper) so consumers that read this frame's clientWidth before the image loads
           // (ReadOnlyCanvas on the share page) still measure a real column width.
           // eslint-disable-next-line shadcn/no-inline-styles -- runtime page size
-          width: size ? `${size.width}px` : 'clamp(280px, 90vw, 820px)',
+          width: size ? `${Math.floor(size.width * (crop?.width ?? 1))}px` : 'clamp(280px, 90vw, 820px)',
           // eslint-disable-next-line shadcn/no-inline-styles -- runtime page size
           height: size ? `${size.height}px` : 'auto',
         }}
@@ -61,7 +64,14 @@ export default function PageDisplayFrame({ containerRef, size, maxHeightOffset, 
         <div
           className={`flex h-full w-full items-center justify-center ${ready ? 'opacity-100 transition-opacity duration-350' : 'opacity-0 transition-none'}`}
         >
-          {children}
+          {/* Always this element, so a turn to or from a cropped page never remounts the canvas. */}
+          {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime page size */}
+          <div className={crop ? 'absolute top-0' : 'contents'} dir={crop ? 'ltr' : undefined} style={crop && size ? { width: size.width, left: -size.width * crop.start } : undefined}>{children}</div>
+          {/* The column starts right at the frame, so plain paper covers what is left of it. */}
+          {crop && size && (
+            // eslint-disable-next-line shadcn/no-inline-styles -- runtime page size
+            <div aria-hidden className={`pointer-events-none absolute inset-y-0 bg-(--mushaf-paper) ${crop.side === 'left' ? 'left-0' : 'right-0'}`} style={{ width: size.width * (crop.side === 'left' ? crop.sideWidth - crop.start : crop.start + crop.width - crop.sideStart) }} />
+          )}
         </div>
       </div>
     </div>

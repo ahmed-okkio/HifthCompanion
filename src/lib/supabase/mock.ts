@@ -17,6 +17,8 @@ interface MockAnnotation {
   page_number: number;
   canvas_json: unknown;
   updated_at: string;
+  mark_count?: number;
+  mark_colors?: Record<string, number> | null;
 }
 
 interface MockNote {
@@ -699,6 +701,10 @@ export class MockSupabaseClient {
   async rpc(fn: string, args?: Row) {
     if (fn === 'covering_sessions') {
       return await this.from('covering').select('*').eq('substitute_user_id', this.userId);
+    }
+    if (fn === 'marked_pages') {
+      const data = getAnnotations().filter((a) => a.set_id === args?.p_set_id).map((a) => ({ page: a.page_number, count: a.mark_count ?? 0, colors: a.mark_colors }));
+      return { data, error: null };
     }
     if (fn === 'circle_roster') {
       const { data: members } = await this.from('membership').select('*').eq('circle_id', args?._circle) as unknown as { data: Row[] };

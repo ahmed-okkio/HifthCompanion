@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { TOTAL_PAGES, clampPage } from '@/lib/quran';
+import { TOTAL_PAGES, clampPage, getSurahForPage, getSurahName } from '@/lib/quran';
 import SurahNavPanel from './SurahNavPanel';
-import MobileSurahDrawer from './MobileSurahDrawer';
+import { TOOL_ICONS } from '@/lib/canvasTools';
+import MobileSurahDrawer, { MobileMarkedSheet } from './MobileSurahDrawer';
 import { BookmarkButton, BookmarkSync } from './Bookmark';
 import MobileNavDrawer from './MobileNavDrawer';
 import NavRail from './NavRail';
@@ -38,10 +39,12 @@ interface Props {
  * toolbar, so there is no fixed bottom bar to pad against.
  */
 export default function ShareShell({ basePath, pageNum, setName, ownerName, children, account = null }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const surah = getSurahName(getSurahForPage(pageNum), locale);
   const navRef = useRef<HTMLDivElement>(null);
   const [navHeight, setNavHeight] = useState(FALLBACK_NAV_HEIGHT);
   const [surahOpen, setSurahOpen] = useState(false);
+  const [markedOpen, setMarkedOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
@@ -99,22 +102,12 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
                   <line x1="3" y1="18" x2="21" y2="18" />
                 </svg>
               </button>
-              <button
-                type="button"
-                onClick={() => setSurahOpen(true)}
-                title={t('share.openSurahList')}
-                aria-label={t('share.openSurahList')}
-                className={navStyles.surahButton}
-              >
-                <svg width="16" height="16" className={navStyles.navIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <line x1="8" y1="6" x2="21" y2="6" />
-                  <line x1="8" y1="12" x2="21" y2="12" />
-                  <line x1="8" y1="18" x2="21" y2="18" />
-                  <line x1="3" y1="6" x2="3.01" y2="6" />
-                  <line x1="3" y1="12" x2="3.01" y2="12" />
-                  <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-              </button>
+              {markedRows.length > 0 && (
+                <button type="button" onClick={() => setMarkedOpen(true)} title={t('reader.marked')} aria-label={t('reader.marked')} className={navStyles.surahButton}>
+                  <span className="contents [&>svg]:size-4.5">{TOOL_ICONS.pen}</span>
+                </button>
+              )}
+              <span className="hidden lg:contents">
               <Link href="/reader" className={navStyles.brand}>
                 <span className={navStyles.brandIcon}>
                   <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -143,9 +136,27 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
                   </>
                 )}
               </span>
+              </span>
             </div>
 
             <div className={navStyles.navigator}>
+              <button
+                type="button"
+                onClick={() => setSurahOpen(true)}
+                title={t('share.openSurahList')}
+                aria-haspopup="dialog"
+                aria-label={`${t('share.openSurahList')}: ${surah}, ${t('reader.pageNum', { n: pageNum })}`}
+                className={navStyles.surahCapsule}
+              >
+                <span className="flex flex-col items-start min-w-0 leading-tight">
+                  <span className="truncate max-w-full text-small font-bold text-primary">{surah}</span>
+                  <span className="text-meta text-secondary whitespace-nowrap">{t('reader.pageNum', { n: pageNum })}</span>
+                </span>
+                <svg width="16" height="16" className="shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+              <span className="hidden lg:contents">
               <Link
                 href={`${basePath}/${nextPage}`}
                 title={t('share.nextPage')}
@@ -175,10 +186,11 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
                 </svg>
               </Link>
+              </span>
+              <span className="lg:-me-2.5"><BookmarkButton pages={[pageNum]} basePath={basePath} /></span>
             </div>
 
             <div className={navStyles.actions}>
-              <BookmarkButton pages={[pageNum]} basePath={basePath} />
               {account ? (
                 <ProfileMenu name={account.name} email={account.email} />
               ) : (
@@ -214,7 +226,8 @@ export default function ShareShell({ basePath, pageNum, setName, ownerName, chil
         </div>
       </div>
 
-      <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={basePath} markedPages={markedRows} />
+      <MobileSurahDrawer open={surahOpen} onOpenChange={setSurahOpen} basePath={basePath} />
+      <MobileMarkedSheet open={markedOpen} onOpenChange={setMarkedOpen} basePath={basePath} currentPage={pageNum} rows={markedRows} />
       <BookmarkSync />
       <MobileNavDrawer open={navOpen} onOpenChange={setNavOpen} />
     </div>

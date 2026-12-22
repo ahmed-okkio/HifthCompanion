@@ -338,32 +338,29 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect.poll(wrapperPE).toBe('none');
   });
 
-  // Mobile parity with the desktop sidebar's Surahs | Annotations tabs.
-  test('surah sheet has an Annotations tab that swaps the surah list for marked pages', async ({ page }) => {
+  test('Surahs and Annotations are separate sheets: the surah name opens one, the page menu the other', async ({ page, context }) => {
     listenForErrors(page);
+    const me = await asNewUser(context);
+    const setId = await seedSet(page.request, `Marked-${Date.now()}`, me);
+    await page.addInitScript((set_id) => localStorage.setItem('mock_supabase_annotations', JSON.stringify([{ id: 'a1', set_id, page_number: 77, canvas_json: { objects: [] }, mark_count: 2, mark_colors: { '#ef4444': 2 } }])), setId);
+    await page.goto(`/reader/50?set=${setId}`);
+    const surahs = page.getByTestId('mobile-surah-sheet');
+    const marked = page.getByTestId('mobile-marked-sheet');
+
     await page.getByRole('button', { name: 'Open surah list' }).click();
-    const sheet = page.getByTestId('mobile-surah-sheet');
-    await expect(sheet.getByTestId('mobile-surah-scroll-list')).toBeVisible();
+    await expect(surahs.getByLabel('Search surah')).toBeInViewport();
+    await expect(surahs.getByRole('tab')).toHaveCount(0);
+    await surahs.getByRole('button', { name: 'Close surah list' }).click();
+    await expect(surahs).toBeHidden();
 
-    await sheet.getByRole('tab', { name: 'Annotations' }).click();
-    await expect(sheet.getByTestId('mobile-marked-scroll-list')).toBeVisible();
-    await expect(sheet.getByTestId('mobile-surah-scroll-list')).toBeHidden();
-    await expect(sheet.getByLabel('Search surah')).toHaveCount(0);
-
-    await sheet.getByRole('tab', { name: 'Surahs' }).click();
-    await expect(sheet.getByTestId('mobile-surah-scroll-list')).toBeVisible();
-    await expect(sheet.getByTestId('mobile-marked-scroll-list')).toHaveCount(0);
-  });
-
-  test('Annotations opens from the page menu; the surah name still opens the surahs', async ({ page }) => {
-    listenForErrors(page);
-    const sheet = page.getByTestId('mobile-surah-sheet');
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Annotations' }).click();
-    await expect(sheet.getByTestId('mobile-marked-scroll-list')).toBeInViewport();
-    await sheet.getByRole('button', { name: 'Close surah list' }).click();
-    await page.getByRole('button', { name: 'Open surah list' }).click();
-    await expect(sheet.getByTestId('mobile-surah-scroll-list')).toBeInViewport();
+    await expect(marked.getByRole('heading', { name: 'Annotations' })).toBeInViewport();
+    await expect(marked.getByLabel('Search surah')).toHaveCount(0);
+    await marked.locator('summary').click();
+    await marked.getByRole('button', { name: /Page 77/ }).click();
+    await expect(page).toHaveURL(/\/reader\/77/);
+    await expect(marked).toBeHidden();
   });
 
   test('surah sheet lists all 30 juz; a mid-surah juz divider jumps to its page', async ({ page }) => {
@@ -448,6 +445,28 @@ test.describe('Mobile share view (Pixel 5)', () => {
 
     const bodyScrollWidth = await page.evaluate(() => document.body.scrollWidth);
     expect(bodyScrollWidth, 'no horizontal overflow on share view at mobile width').toBeLessThanOrEqual(viewport!.width + 1);
+  });
+
+  test('share view: the top bar fits, Annotations opens its own sheet, and Next turns the page', async ({ page }) => {
+    listenForErrors(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.addInitScript(() => localStorage.setItem('mock_supabase_annotations', JSON.stringify([{ id: 'a1', set_id: 'test-set', page_number: 77, canvas_json: { objects: [] }, mark_count: 2, mark_colors: { '#ef4444': 2 } }])));
+    await page.goto('/share/test-set/1');
+    const open = page.getByRole('button', { name: 'Annotations' });
+    await expect(open).toBeVisible();
+    const clash = await page.locator('header').evaluate((bar) => {
+      const boxes = [...bar.querySelectorAll('button, a')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+      return boxes.some((a, i) => a.right > innerWidth || boxes.slice(i + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1));
+    });
+    expect(clash, 'top bar controls overlap or leave the screen').toBe(false);
+
+    await open.click();
+    const marked = page.getByTestId('mobile-marked-sheet');
+    await expect(marked.locator('summary')).toBeInViewport();
+    await marked.getByRole('button', { name: 'Close' }).click();
+    await expect(marked).toBeHidden();
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect(page).toHaveURL(/\/share\/test-set\/2/);
   });
 
   test('(e) share view shows read-only badge at mobile width', async ({ page }) => {

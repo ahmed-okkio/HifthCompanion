@@ -15,7 +15,6 @@ function Items({ page, onFullScreen, onOpenMarked }: Props) {
   const recall = useRecall();
   return (
     <>
-      {/* Also a tab of the surah list, but a surah's name gives no hint of that. */}
       {onOpenMarked && <button type="button" role="menuitem" className={itemCls} onClick={onOpenMarked}>{t('reader.marked')}</button>}
       {mountedSheets.has('notes-card') && <button type="button" role="menuitem" className={itemCls} onClick={() => openSheet('notes-card')}>{t('notes.title')}</button>}
       {mountedSheets.has('share-card') && <button type="button" role="menuitem" data-testid="share-card-button" className={itemCls} onClick={() => openSheet('share-card')}>{t('share.shareButton')}</button>}

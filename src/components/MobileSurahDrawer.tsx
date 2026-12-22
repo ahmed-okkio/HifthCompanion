@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePathname } from '@/lib/i18n/usePathname';
 import { activeGroupPage, filterSurahGroups, getJuzForPage, getJuzStartPage, getSurahName, pageFromLocation, type SurahPageGroup } from '@/lib/quran';
@@ -9,7 +9,6 @@ import { useGoToPage } from '@/hooks/useGoToPage';
 import { sortMarked, type MarkedPage } from '@/lib/markedPages';
 import MarkedPagesList from '@/components/MarkedPagesList';
 import PageJump from '@/components/PageJump';
-import { SegmentedControl } from '@/components/ui';
 
 interface Props {
   open: boolean;
@@ -17,20 +16,67 @@ interface Props {
   basePath?: string;
   /** M6: when true, surah jumps target the spread URL containing the page (D3). */
   isSpread?: boolean;
-  /** Marked pages for the active set; undefined hides the Annotations tab (as in SurahNavPanel). */
-  markedPages?: MarkedPage[];
-  /** Opens on the Annotations tab. */
-  startMarked?: boolean;
 }
 
-export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/reader', isSpread = false, markedPages, startMarked = false }: Props) {
+/** Phone: a tall bottom sheet over a dimmed page. Closed, it stays in the DOM off-screen. */
+function Sheet({ open, onClose, label, testid, children }: { open: boolean; onClose: () => void; label: string; testid: string; children: ReactNode }) {
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = ''; };
+  }, [open]);
+  return (
+    <>
+      {open && <div onClick={onClose} aria-hidden className="fixed inset-0 z-(--z-sticky) bg-overlay" />}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        data-testid={testid}
+        className={`lg:hidden flex fixed bottom-0 left-0 right-0 z-50 h-[85vh] flex-col bg-surface-main rounded-t-xl shadow-e3 transition-all duration-300 ease-sheet will-change-transform ${open ? 'translate-y-0' : 'translate-y-full invisible'}`}
+      >
+        <div className="flex justify-center pt-3 pb-1 shrink-0">
+          <div className="w-9 h-1 rounded-full bg-neutral-300" />
+        </div>
+        {children}
+      </div>
+    </>
+  );
+}
+
+function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="btn btn-ghost btn-icon absolute end-0">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+  );
+}
+
+/** Phone: every annotated page of this mushaf, by surah; a tap opens the page. */
+export function MobileMarkedSheet({ open, onOpenChange, basePath = '/reader', isSpread = false, currentPage, rows }: Props & { currentPage: number; rows: MarkedPage[] }) {
+  const { t } = useI18n();
+  const { goToPage } = useGoToPage({ basePath, isSpread });
+  return (
+    <Sheet open={open} onClose={() => onOpenChange(false)} label={t('reader.marked')} testid="mobile-marked-sheet">
+      <div className="relative mx-3 my-2 flex h-11 shrink-0 items-center justify-center">
+        <h2 className="m-0 text-heading-m font-bold text-primary">{t('reader.marked')}</h2>
+        <CloseButton label={t('common.close')} onClick={() => onOpenChange(false)} />
+      </div>
+      {/* Mounted per opening, so it starts on the surah being read. */}
+      {open && (
+        <div className="thin-scroll flex-1 overflow-y-auto pb-8">
+          <MarkedPagesList rows={sortMarked(rows)} currentPage={currentPage} onJump={(page) => { onOpenChange(false); void goToPage(page); }} />
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/reader', isSpread = false }: Props) {
   const { t, locale, fmtNum } = useI18n();
-  const [tab, setTab] = useState<'surahs' | 'marked'>('surahs');
-  // Each opening starts on the list that was asked for.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) { setWasOpen(open); if (open) setTab(startMarked ? 'marked' : 'surahs'); }
-  const markedRows = useMemo(() => sortMarked(markedPages ?? []), [markedPages]);
-  const showMarked = markedPages !== undefined && tab === 'marked';
   const [query, setQuery] = useState('');
   const [bookmarkedPage, toggleBookmarkedPage] = usePinnedPage(basePath);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -77,15 +123,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
   }, [open, activePage, query]);
 
   useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-      if (open) setQuery(''); // closing clears the search
-    };
+    if (open) return () => setQuery(''); // closing clears the search
   }, [open]);
 
   const handleSelect = (group: SurahPageGroup) => {
@@ -94,29 +132,7 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
   };
 
   return (
-    <>
-      {/* Backdrop */}
-      {open && (
-        <div
-          onClick={() => onOpenChange(false)}
-          aria-hidden
-          className="fixed inset-0 z-(--z-sticky) bg-overlay"
-        />
-      )}
-
-      {/* Bottom sheet — V3 Story 16: white surface (--surface-main), token radius, e3 shadow */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('reader.surahNavigation')}
-        data-testid="mobile-surah-sheet"
-        className={`lg:hidden flex fixed bottom-0 left-0 right-0 z-50 h-[85vh] flex-col bg-surface-main rounded-t-xl shadow-e3 transition-transform duration-300 ease-sheet will-change-transform ${open ? 'translate-y-0' : 'translate-y-full'}`}
-      >
-        {/* Drag handle */}
-        <div className="flex justify-center pt-3 pb-1 shrink-0">
-          <div className="w-9 h-1 rounded-full bg-neutral-300" />
-        </div>
-
+    <Sheet open={open} onClose={() => onOpenChange(false)} label={t('reader.surahNavigation')} testid="mobile-surah-sheet">
         {/* Header */}
         <div className="px-3 pt-2 pb-3 shrink-0">
           {/* Only while open: closed, the sheet is off-screen but still in the DOM. */}
@@ -128,40 +144,10 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 onGo={page => { onOpenChange(false); void goToPage(page); }}
               />
             )}
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              aria-label={t('reader.closeSurahList')}
-              className="btn btn-ghost btn-icon absolute end-0"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <CloseButton label={t('reader.closeSurahList')} onClick={() => onOpenChange(false)} />
           </div>
           <div>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              {markedPages === undefined ? (
-                <span className="text-heading-m text-primary">
-                  {t('reader.surahs')}
-                </span>
-              ) : (
-                <div className="flex-1 min-w-0">
-                <SegmentedControl
-                  tabs
-                  options={[
-                    { key: 'surahs', label: t('reader.surahs') },
-                    { key: 'marked', label: t('reader.marked') },
-                  ]}
-                  value={tab}
-                  onChange={k => setTab(k as 'surahs' | 'marked')}
-                />
-                </div>
-              )}
-            </div>
-
-            {!showMarked && <div className="relative">
+            <div className="relative">
               <svg
                 className="absolute start-3.5 top-1/2 -translate-y-1/2 size-4.5 text-muted pointer-events-none"
                 viewBox="0 0 24 24"
@@ -179,24 +165,14 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
                 className="input input-sm w-full bg-transparent ps-11"
                 aria-label={t('reader.searchSurah')}
               />
-            </div>}
+            </div>
           </div>
         </div>
-
-        {showMarked && (
-          <div data-testid="mobile-marked-scroll-list" className="thin-scroll flex-1 overflow-y-auto pb-8">
-            <MarkedPagesList
-              rows={markedRows}
-              currentPage={currentPage}
-              onJump={page => { onOpenChange(false); void goToPage(page); }}
-            />
-          </div>
-        )}
 
         {/* Scrollable list */}
         <div
           data-testid="mobile-surah-scroll-list"
-          className={`thin-scroll flex-1 overflow-y-auto px-2 pb-8 ${showMarked ? 'hidden' : ''}`}
+          className="thin-scroll flex-1 overflow-y-auto px-2 pb-8"
         >
           <ul className="flex flex-col gap-1">
             {filtered.map((group, i) => {
@@ -283,7 +259,6 @@ export default function MobileSurahDrawer({ open, onOpenChange, basePath = '/rea
             })}
           </ul>
         </div>
-      </div>
-    </>
+    </Sheet>
   );
 }

@@ -12,6 +12,8 @@ import { useNotesQuery } from '@/hooks/useNotesQuery';
 import QueryFallback from '@/components/QueryFallback';
 import ReaderShell, { ReaderShellSkeleton } from '@/components/ReaderShell';
 import ReadOnlyCanvas from '@/components/ReadOnlyCanvas';
+import PageNavArrow from '@/components/PageNavArrow';
+import { useGoToPage } from '@/hooks/useGoToPage';
 import ShareShell from '@/components/ShareShell';
 import ReaderTaskBanner from '@/components/ReaderTaskBanner';
 import NotesPanel from '@/components/NotesPanel';
@@ -132,6 +134,8 @@ function ReadOnlyView({ c, setId, pageNum }: { c: Visible; setId: string; pageNu
     queryFn: () => createAnnotationStore(createClient()).load(setId, pageNum),
   });
   const notes = useNotesQuery(setId, pageNum);
+  const { goToPage } = useGoToPage({ basePath: `/share/${setId}` });
+  const arrowCls = 'h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!';
 
   return (
     <ShareShell basePath={`/share/${setId}`} pageNum={pageNum} setName={c.set.name} ownerName={c.ownerName} account={c.account}>
@@ -144,7 +148,7 @@ function ReadOnlyView({ c, setId, pageNum }: { c: Visible; setId: string; pageNu
               <svg className="w-4 h-4 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
-              <span>{t('share.readOnlyLabel')}</span>
+              <span>{t('share.readOnlyLabel')}<span className="lg:hidden"> · <bdi>{c.ownerName || c.set.name}</bdi></span></span>
             </div>
             <div className="mx-auto w-full flex justify-center">
               {anno.data === undefined ? (
@@ -152,6 +156,11 @@ function ReadOnlyView({ c, setId, pageNum }: { c: Visible; setId: string; pageNu
               ) : (
                 <ReadOnlyCanvas pageNum={pageNum} imageUrl={getPageImageUrl(pageNum)} canvasJson={anno.data} setId={setId} notes={notes.data ?? []} />
               )}
+            </div>
+            {/* Phone: page turns, as in the reader (dir:ltr keeps next physically on the left). */}
+            <div className="flex lg:hidden items-center justify-between" dir="ltr">
+              <PageNavArrow direction="left" className={arrowCls} disabled={pageNum >= TOTAL_PAGES} aria-label={t('reader.nextPage')} label={t('reader.next')} onClick={() => void goToPage(pageNum + 1)} />
+              <PageNavArrow direction="right" className={arrowCls} disabled={pageNum <= 1} aria-label={t('reader.prevPage')} label={t('reader.previous')} onClick={() => void goToPage(pageNum - 1)} />
             </div>
           </div>
           <div className={COLUMN}>

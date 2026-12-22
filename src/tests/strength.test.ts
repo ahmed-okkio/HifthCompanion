@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isDue, pageStates, portions, reviseNext, weeklyPages } from '@/lib/strength';
+import { duePages, isDue, pageStates, portions, reviseNext, weeklyPages } from '@/lib/strength';
 
 const today = '2026-12-21';
 const run = (o: Partial<Parameters<typeof pageStates>[0]>) => pageStates({ memorized: [562, 563, 564, 582], reads: [], marked: [], ...o });
@@ -15,22 +15,36 @@ describe('page state', () => {
     expect([562, 563, 564].map((p) => isDue(s.get(p)!, today))).toEqual([false, true, true]);
   });
 
+  it('lists the pages past due, longest unread first', () => {
+    const s = run({ reads: [{ date: '2026-12-01', pages: [562] }, { date: '2026-11-01', pages: [563] }, { date: today, pages: [582] }] });
+    expect(duePages(s, today)).toEqual([564, 563, 562]);
+  });
+
   it('only covers memorized pages', () => {
     expect(run({ marked: [{ page: 1, count: 9 }], reads: [{ date: today, pages: [1] }] }).has(1)).toBe(false);
   });
 
-  it('a run has the marks of all its pages and the date of the oldest', () => {
+  it('joins only unmarked pages, dated by the oldest; a marked page keeps its own count', () => {
     const reads = [{ date: '2026-12-20', pages: [562, 564] }, { date: '2026-12-10', pages: [563] }];
-    const marked = [562, 563, 564].map((page) => ({ page, count: 2 }));
-    expect(portions(run({ memorized: [562, 563, 564], reads, marked }))).toEqual([{ start: 562, end: 564, level: 'few', marks: 6, lastRead: '2026-12-10' }]);
+    const marked = [{ page: 564, count: 2 }, { page: 565, count: 2 }];
+    expect(portions(run({ memorized: [562, 563, 564, 565], reads, marked }))).toEqual([
+      { start: 562, end: 563, level: 'clear', marks: 0, lastRead: '2026-12-10' },
+      { start: 564, end: 564, level: 'few', marks: 2, lastRead: '2026-12-20' },
+      { start: 565, end: 565, level: 'few', marks: 2, lastRead: null },
+    ]);
   });
 });
 
 describe('revise next', () => {
-  it('puts the most marked pages first, then the longest waiting, at most five pages at a time', () => {
+  it('puts the most marked pages first, then the longest waiting, at most three pages at a time', () => {
     const s = pageStates({ memorized: [1, 2, 3, 4, 5, 6, 7, 562, 582], marked: [{ page: 562, count: 8 }, { page: 582, count: 1 }],
       reads: [{ date: '2026-12-20', pages: [562, 582] }] });
-    expect(reviseNext(s, today).map((p) => [p.start, p.end])).toEqual([[562, 562], [582, 582], [1, 5]]);
+    expect(reviseNext(s, today).map((p) => [p.start, p.end])).toEqual([[562, 562], [582, 582], [1, 3]]);
+  });
+
+  it('ranks by the count itself, not by how long the page has waited', () => {
+    const s = run({ marked: [{ page: 562, count: 6 }, { page: 582, count: 12 }], reads: [{ date: '2026-12-20', pages: [582, 563, 564] }] });
+    expect(reviseNext(s, today).map((p) => p.marks)).toEqual([12, 6]);
   });
 
   it('leaves out pages read today, and pages read lately without marks', () => {

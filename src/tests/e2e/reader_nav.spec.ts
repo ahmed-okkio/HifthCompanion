@@ -229,7 +229,7 @@ test('word meanings open beside the page and follow it; the opening pages have n
   await expect(page.getByRole('button', { name: /meanings/i }).locator('visible=true')).toHaveCount(0);
 });
 
-test('Progress shows the marks on each page and offers the most marked one first', async ({ page, context }) => {
+test('Progress shows the annotations on each page and offers the most annotated one first', async ({ page, context }) => {
   page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(msg.text()); });
   const uid = await asNewUser(context);
   const set = `set-${uid}`, now = new Date().toISOString();
@@ -243,7 +243,10 @@ test('Progress shows the marks on each page and offers the most marked one first
   await page.goto('/progress');
   const rows = page.getByRole('listitem').filter({ has: page.locator('a[href*="recall="]') }).filter({ visible: true });
   await expect(rows.nth(0)).toContainText('An-Naba');
-  await expect(rows.nth(0)).toContainText('8 marks');
-  await expect(rows.nth(1)).toContainText('2 marks');
-  await expect(rows.nth(2)).toContainText('No marks');
+  await expect(rows.nth(0)).toContainText('8 annotations');
+  await expect(rows.nth(1)).toContainText('2 annotations');
+  await expect(rows.nth(2)).toContainText('No annotations');
+  // The unread line leads to a covered test of those pages.
+  await page.getByRole('link', { name: 'Test the ones left longest' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/reader\/562\?recall=562,/);
 });

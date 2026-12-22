@@ -1,28 +1,28 @@
 'use client';
-import { getSurahName } from '@/lib/quran';
+import { getPageImageUrl } from '@/lib/quran';
 import { MEANINGS } from '@/lib/meanings';
 import type { PageCrop } from '@/lib/pageCrop';
 import { useI18n } from './I18nProvider';
 import { CloseButton, Sheet } from './MobileSurahDrawer';
 
+const SCALE = 1.4;
+
+/** Each entry is its own piece of the page picture, on white, in the book's order (right to left). */
 function Words({ page }: { page: number }) {
-  const { locale } = useI18n();
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-5 px-5 pt-2 pb-8 lg:px-4 lg:pb-4">
-      {(MEANINGS[page] ?? []).map(([surah, words]) => (
-        <section key={surah}>
-          <h3 className="m-0 text-small font-bold text-green-600">{getSurahName(surah, locale)}</h3>
-          <dl lang="ar" dir="rtl" className="m-0 divide-y divide-subtle">
-            {words.map(([word, meaning]) => (
-              <div key={word} className="grid grid-cols-[2fr_3fr] items-baseline gap-x-4 py-3 lg:grid-cols-1 lg:py-2">
-                <dt className="text-heading-m font-bold text-primary lg:text-body">{word}</dt>
-                <dd className="m-0 text-body text-secondary lg:text-small">{meaning}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+    <ul aria-label={t('reader.meanings')} dir="rtl" className="m-0 grid list-none grid-cols-2 gap-2 px-4 pt-1 pb-8 lg:grid-cols-1 lg:px-3 lg:pb-3">
+      {(MEANINGS[page] ?? []).map(([x, y, w, h]) => (
+        <li key={y} className="flex items-center justify-center rounded-md border border-subtle p-2.5">
+          <span
+            aria-hidden
+            className="block shrink-0 grayscale brightness-105 contrast-125"
+            // eslint-disable-next-line shadcn/no-inline-styles -- crop of the page image
+            style={{ width: w * SCALE, height: h * SCALE, backgroundImage: `url(${getPageImageUrl(page)})`, backgroundSize: `${776 * SCALE}px auto`, backgroundPosition: `${-x * SCALE}px ${-y * SCALE}px` }}
+          />
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -70,12 +70,23 @@ export function MeaningsSheet({ page, open, onOpenChange }: Props) {
   );
 }
 
-export function MeaningsButton({ onClick }: { onClick: () => void }) {
+/** Prototype only: `?place=row|foot|menu` picks where the phone button sits. */
+export type MeaningsPlace = 'row' | 'foot' | 'menu';
+export const OPEN_MEANINGS = 'hifth:open-meanings';
+
+/** On the page's own paper, beside its number. */
+export function MeaningsFoot({ onClick }: { onClick: () => void }) {
   const { t } = useI18n();
   return (
-    <button type="button" onClick={onClick} aria-haspopup="dialog" className="page-arrows btn btn-ghost mx-auto gap-1 text-small font-semibold text-green-600 lg:hidden">
+    <button type="button" onClick={onClick} aria-haspopup="dialog" className="page-arrows absolute right-3 bottom-0 z-4 flex h-11 cursor-pointer items-end border-0 bg-transparent p-0 pb-0.5 text-meta font-semibold text-green-600 underline underline-offset-2 lg:hidden">
       {t('reader.meanings')}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>
     </button>
+  );
+}
+
+/** In the row, one each side of the pen, so the pen stays in the middle. */
+export function RowButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-haspopup="dialog" className="btn flex-1 bg-surface-main px-0 text-small font-semibold text-secondary shadow-e1">{label}</button>
   );
 }

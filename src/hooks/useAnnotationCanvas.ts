@@ -176,22 +176,27 @@ export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet =
       canvas.on('object:added', (e) => { persistence.commitRef.current(); lockMark(e.target); });
     };
 
-    const ro = new ResizeObserver(() => {
+    const refit = () => {
       const c = fabricRef.current;
       const { w, h } = naturalSizeRef.current;
       if (!c || !w || !h) return;
       const prevW = c.getWidth();
+      const next = viewport.computeFitSize(w, h);
+      if (next.width === prevW && next.height === c.getHeight()) return;
       const fitSize = viewport.sizeCanvasForImage(c, w, h);
       viewport.rescaleObjects(c, prevW ? fitSize.width / prevW : 1);
       const bg = c.backgroundImage as fabric.Image | undefined;
       if (bg && typeof bg.scaleToWidth === 'function') bg.scaleToWidth(fitSize.width);
       c.renderAll();
-    });
+    };
+    const ro = new ResizeObserver(refit);
     if (wrapperRef.current) ro.observe(wrapperRef.current);
+    window.addEventListener('resize', refit); // a height-only change leaves the wrapper alone
 
     return () => {
       isMounted = false;
       ro.disconnect();
+      window.removeEventListener('resize', refit);
       if (window.fabricCanvas === fabricRef.current) delete window.fabricCanvas;
       if (fabricRef.current) { fabricRef.current.dispose(); fabricRef.current = null; }
       // The next canvas instance must flip ready false→true so effects keyed on canvasReady

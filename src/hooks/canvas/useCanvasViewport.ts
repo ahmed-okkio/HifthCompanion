@@ -6,6 +6,7 @@ const SHARPNESS = 1.5;
 const MAX_PIXEL_RATIO = 3;
 const PAGE_BOTTOM_GAP = 72; // the bookmark ribbon hanging below the page (44) + air
 const FALLBACK_PAGE_OFFSET = 200;
+const PHONE_BELOW_PAGE = 144; // the row of buttons (60), a gap (24) and the tab bar (60)
 
 function applyHiQ(canvas: fabric.Canvas): void {
   const ctx = canvas.getContext();
@@ -66,8 +67,14 @@ export function useCanvasViewport({ containerRef, wrapperRef, canvasRef, fabricR
     const slot = containerRef.current?.closest('[data-page-slot]') as HTMLElement | null;
     const wrapperWidth = slot?.clientWidth || wrapperRef.current?.clientWidth || window.innerWidth - 72;
     const isMobile = window.innerWidth < 1024;
-    const availableHeight = isMobile ? 100000 : Math.max(320, window.innerHeight - measurePageOffset());
     const visible = visibleWidthRef.current;
+    let availableHeight = isMobile ? 100000 : Math.max(320, window.innerHeight - measurePageOffset());
+    if (isMobile && visible < 1) {
+      // Fit page and buttons on one screen, but never smaller than the uncropped page was.
+      // clientHeight, unlike innerHeight, holds still while the browser's address bar slides.
+      const top = (containerRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      availableHeight = Math.max(document.documentElement.clientHeight - top - PHONE_BELOW_PAGE, wrapperWidth * ((natH || 1158) / (natW || 827)));
+    }
     const fit = calculatePageCanvasSize((natW || 827) * visible, natH || 1158, wrapperWidth, availableHeight, 1);
     return { width: Math.round(fit.width / visible), height: fit.height };
   }, [measurePageOffset, containerRef, wrapperRef, visibleWidthRef]);

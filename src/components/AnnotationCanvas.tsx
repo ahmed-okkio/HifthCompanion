@@ -6,7 +6,8 @@ import type { AnnotationSet } from '@/types';
 import { TOTAL_PAGES } from '@/lib/quran';
 import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
-import MeaningsPanel, { MeaningsButton, MeaningsSheet } from '@/components/MeaningsPanel';
+import { openSheet } from '@/components/MobileSheet';
+import MeaningsPanel, { MeaningsFoot, MeaningsSheet, OPEN_MEANINGS, RowButton, type MeaningsPlace } from '@/components/MeaningsPanel';
 import { pageCrop } from '@/lib/pageCrop';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import { TOOL_ICONS } from '@/lib/canvasTools';
@@ -71,6 +72,12 @@ function AnnotationCanvasInner(
   // Two-page view keeps the printed book's layout, side columns included.
   const crop = view ? null : pageCrop(pageNum);
   const [meaningsOpen, setMeaningsOpen] = useState(false);
+  const place = (useSearchParams().get('place') ?? 'row') as MeaningsPlace;
+  useEffect(() => {
+    const open = () => setMeaningsOpen(true);
+    window.addEventListener(OPEN_MEANINGS, open);
+    return () => window.removeEventListener(OPEN_MEANINGS, open);
+  }, []);
   const {
     containerRef, wrapperRef, canvasRef, fabricRef,
     selectedSetId, saving, accessRevoked, activeTool, activeColor, opacity, penWidth, eraserSize,
@@ -103,6 +110,7 @@ function AnnotationCanvasInner(
   const recall = useRecall();
   const testing = !!recall?.on;
   const reviewing = useSearchParams().get('task') === 'review';
+  const inRow = !!crop && place === 'row' && !wirdOpen;
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
@@ -337,6 +345,7 @@ function AnnotationCanvasInner(
                 aria-label={t('reader.nextPage')}
                 className={`absolute inset-y-0 right-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex${testing ? ' invisible' : ''}`}
               />
+            {crop && !testing && !reviewing && place === 'foot' && interactionMode !== 'draw' && <MeaningsFoot onClick={() => setMeaningsOpen(true)} />}
             {crop && !testing && <MeaningsPanel page={pageNum} side={crop.side} open={meaningsOpen} onOpenChange={setMeaningsOpen} />}
             <div {...swipeProps} className="relative overflow-hidden rounded-page">
               {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime zoom/pan transform */}
@@ -379,16 +388,17 @@ function AnnotationCanvasInner(
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
             {!controlled && testing && <div className="lg:hidden w-full px-4 pt-3"><RecallBar /></div>}
             {!controlled && !testing && !reviewing && (
-              <div className="page-arrows grid grid-cols-[1fr_auto_1fr] lg:hidden items-center w-full px-4 pt-2" dir="ltr">
+              <div className={`page-arrows grid lg:hidden items-center w-full px-4 pt-2 ${inRow ? 'grid-cols-[auto_1fr_auto] gap-2' : 'grid-cols-[1fr_auto_1fr]'}`} dir="ltr">
                 <PageNavArrow
                   direction="left"
                   onClick={() => go(pageNum + 1)}
                   disabled={pageNum >= TOTAL_PAGES}
                   aria-label={t('reader.nextPage')}
-                  label={wirdOpen ? undefined : t('reader.next')}
+                  label={wirdOpen || inRow ? undefined : t('reader.next')}
                   className="justify-self-start h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
                 <div className="flex items-center gap-2">
+                {inRow && <RowButton label={t('reader.meaningsShort')} onClick={() => setMeaningsOpen(true)} />}
                 <ReaderWird page={pageNum} />
                 <button
                   type="button"
@@ -399,18 +409,18 @@ function AnnotationCanvasInner(
                 >
                   <span className="contents [&>svg]:size-5.5">{TOOL_ICONS.pen}</span>
                 </button>
+                {inRow && <RowButton label={t('notes.title')} onClick={() => openSheet('notes-card')} />}
                 </div>
                 <PageNavArrow
                   direction="right"
                   onClick={() => go(pageNum - 1)}
                   disabled={pageNum <= 1}
                   aria-label={t('reader.prevPage')}
-                  label={wirdOpen ? undefined : t('reader.previous')}
+                  label={wirdOpen || inRow ? undefined : t('reader.previous')}
                   className="justify-self-end h-11 gap-1 px-3 text-small font-semibold text-secondary bg-surface-main! shadow-e1!"
                 />
               </div>
             )}
-            {crop && !testing && !reviewing && interactionMode !== 'draw' && <MeaningsButton onClick={() => setMeaningsOpen(true)} />}
 
             {/* In spread mode the shell renders ONE set that scales both pages. */}
             {!controlled && (

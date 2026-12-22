@@ -472,7 +472,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
             <div
               data-testid="context-panel"
               data-mobile-testid="mobile-context-panel"
-              className={`w-full px-4 sm:px-6 ${testing ? 'hidden' : 'lg:flex'} lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 pt-6 lg:pt-4`}
+              className={`w-full px-4 sm:px-6 ${testing ? 'hidden' : 'lg:flex'} lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 lg:pt-4`}
             >
               <div className={panelOpen ? 'max-lg:contents lg:w-68 lg:h-full lg:overflow-y-auto thin-scroll lg:pb-4' : 'contents lg:hidden'}>
                 <div className="hidden lg:flex items-center justify-between mb-1">

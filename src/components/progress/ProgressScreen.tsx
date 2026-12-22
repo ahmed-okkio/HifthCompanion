@@ -6,7 +6,7 @@ import { useQuery } from '@/lib/query/useQuery';
 import { createClient } from '@/lib/supabase/client';
 import { qk } from '@/lib/query/keys';
 import { loadProgress } from '@/lib/progressRead';
-import { FRESH_DAYS, pageStates, weeklyPages, portions, reviseNext, type PageState, type Portion, type Strength } from '@/lib/strength';
+import { FRESH_DAYS, isDue, pageStates, weeklyPages, portions, reviseNext, type Level, type PageState, type Portion } from '@/lib/strength';
 import { getSurahForPage, getSurahName, juzPageBounds, TOTAL_JUZ, TOTAL_PAGES } from '@/lib/quran';
 import { spanPages } from '@/lib/wirdRate';
 import { useI18n } from '@/components/I18nProvider';
@@ -18,15 +18,14 @@ import { fmtDay } from '@/lib/i18n/dates';
 import { pluralKey } from '@/lib/i18n/plural';
 import { closingRef } from '@/components/wird/ref';
 
-const FILL: Record<Strength | 'none', string> = {
-  strong: 'fill-green-600', fading: 'fill-accent-border stroke-green-600', weak: 'fill-brand-gold', none: 'fill-neutral-200',
-};
-const SWATCH: Record<Strength, string> = { strong: 'bg-green-600', fading: 'bg-accent-border border border-green-600', weak: 'bg-brand-gold' };
+const FILL: Record<Level | 'none', string> = { clear: 'fill-green-600', few: 'fill-brand-gold/45', many: 'fill-brand-gold', none: 'fill-neutral-200' };
+const SWATCH: Record<Level, string> = { clear: 'bg-green-600', few: 'bg-brand-gold/45', many: 'bg-brand-gold' };
 /** Pages offered as one self-test. */
 const SITTING = 10;
-const ORDER: Strength[] = ['strong', 'fading', 'weak'];
+const ORDER: Level[] = ['clear', 'few', 'many'];
 
 const pagesKey = (locale: string, n: number) => pluralKey(locale, n, 'progress.pages', { one: 'progress.pagesOne', two: 'progress.pagesTwo', few: 'progress.pagesFew' });
+const marksKey = (locale: string, n: number) => (n === 0 ? 'progress.clear' : pluralKey(locale, n, 'progress.marks', { one: 'progress.marksOne', two: 'progress.marksTwo', few: 'progress.marksFew' }));
 
 export default function ProgressScreen() {
   const { t, locale } = useI18n();
@@ -34,7 +33,7 @@ export default function ProgressScreen() {
   const q = useQuery({ queryKey: qk.wirdProgress, queryFn: () => loadProgress(createClient()) });
   const states = useMemo(() => (q.data ? pageStates(q.data) : new Map<number, PageState>()), [q.data]);
   const [picked, setPicked] = useState<number | null>(null);
-  const [meaning, setMeaning] = useState<Strength | null>(null);
+  const [meaning, setMeaning] = useState<Level | null>(null);
   if (!q.data) return <QueryFallback q={q} skeleton={<ProgressSkeleton />} />;
 
   const today = q.data.today;
@@ -51,9 +50,9 @@ export default function ProgressScreen() {
     );
   }
 
-  const count = (s: Strength) => [...states.values()].filter((v) => v.strength === s).length;
-  const next = reviseNext(states);
-  const due = count('fading') + count('weak');
+  const count = (s: Level) => [...states.values()].filter((v) => v.level === s).length;
+  const next = reviseNext(states, today);
+  const due = [...states.values()].filter((s) => isDue(s, today)).length;
   const sitting = next.flatMap((p) => spanPages(p.start, p.end)).slice(0, SITTING);
   const weeks = weeklyPages(q.data.reads, today);
   const detail = picked && <JuzDetail juz={picked} states={states} today={today} />;
@@ -81,7 +80,8 @@ export default function ProgressScreen() {
           </li>
         ))}
       </ul>
-      {meaning && <p className="m-0 text-small text-secondary">{t(`progress.${meaning}Means`, { n: FRESH_DAYS })}</p>}
+      {meaning && <p className="m-0 text-small text-secondary">{t(`progress.${meaning}Means`)}</p>}
+      {due > 0 && <p className="m-0 pt-3 border-t border-subtle text-small text-secondary">{t('progress.due', { pages: t(pagesKey(locale, due), { n: due }), n: FRESH_DAYS })}</p>}
     </section>
   );
 
@@ -188,7 +188,7 @@ function PortionList({ rows, today, test }: { rows: Portion[]; today: string; /*
               {p.lastRead && <span className="block">{p.lastRead === today ? t('progress.readToday') : t('progress.lastRead', { day: fmtDay(p.lastRead, locale) })}</span>}
             </span>
           </span>
-          <span className="flex items-center gap-1.5 text-meta font-semibold text-primary whitespace-nowrap"><span aria-hidden className={`size-2.5 rounded-xs ${SWATCH[p.strength]}`} />{t(`progress.${p.strength}`)}</span>
+          <span className="flex items-center gap-1.5 text-meta font-semibold text-primary whitespace-nowrap"><span aria-hidden className={`size-2.5 rounded-xs ${SWATCH[p.level]}`} />{t(marksKey(locale, p.marks), { n: p.marks })}</span>
           <Chevron />
           </Link>
         </li>
@@ -233,7 +233,7 @@ function JuzArch({ juz, states, on, onPick }: { juz: number; states: Map<number,
           {pages.map((p, i) => {
             // Pages run the way the mushaf does: right to left, whatever the interface language.
             const x = 3.5 + (3 - (i % 4)) * 10.5;
-            return <rect key={p} x={x} y={25 + Math.floor(i / 4) * h} width="9.5" height={h - 1} rx="1" strokeWidth="1.2" className={FILL[states.get(p)?.strength ?? 'none']} />;
+            return <rect key={p} x={x} y={25 + Math.floor(i / 4) * h} width="9.5" height={h - 1} rx="1" strokeWidth="1.2" className={FILL[states.get(p)?.level ?? 'none']} />;
           })}
         </g>
         <path d={ARCH} fill="none" strokeWidth={on ? 2 : 1} className={on ? 'stroke-green-600' : 'stroke-neutral-300 group-hover:stroke-green-600'} />

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { asNewUser } from './e2eUser';
 
 test('page jumper navigates to the typed page (not page 1)', async ({ page }) => {
   await page.goto('/reader/1');
@@ -226,4 +227,23 @@ test('word meanings open beside the page and follow it; the opening pages have n
   await page.goto('/reader/1');
   await expect(page.locator('.upper-canvas')).toBeVisible();
   await expect(page.getByRole('button', { name: /meanings/i }).locator('visible=true')).toHaveCount(0);
+});
+
+test('Progress shows the marks on each page and offers the most marked one first', async ({ page, context }) => {
+  page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(msg.text()); });
+  const uid = await asNewUser(context);
+  const set = `set-${uid}`, now = new Date().toISOString();
+  await page.request.post('/api/test/tracker', { data: { seed: {
+    user_hifth: [{ user_id: uid, memorized_ranges: [{ surah: 67, from: 1, to: 30 }, { surah: 78, from: 1, to: 40 }], weakest_surahs: [], onboarded_at: now, updated_at: now }],
+    annotation_sets: [{ id: set, user_id: uid, name: 'My Mushaf', is_default: true, created_at: now }],
+  } } });
+  await page.addInitScript(([key, id]) => localStorage.setItem(key, JSON.stringify(
+    [[562, 2], [582, 8]].map(([page_number, mark_count]) => ({ id: `${id}-${page_number}`, set_id: id, page_number, mark_count, canvas_json: { objects: [] } })))), ['mock_supabase_annotations', set]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/progress');
+  const rows = page.getByRole('listitem').filter({ has: page.locator('a[href*="recall="]') }).filter({ visible: true });
+  await expect(rows.nth(0)).toContainText('An-Naba');
+  await expect(rows.nth(0)).toContainText('8 marks');
+  await expect(rows.nth(1)).toContainText('2 marks');
+  await expect(rows.nth(2)).toContainText('No marks');
 });

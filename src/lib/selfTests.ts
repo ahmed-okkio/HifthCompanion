@@ -7,8 +7,8 @@ type Saved = Record<string, { date: string; rating: 'positive' | 'negative' }>;
 
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved; } catch { return {}; } };
 
-/** The latest result for each page, in the shape the strength rules read. */
-export const selfTests = (): Read[] => Object.entries(load()).map(([page, r]) => ({ ...r, pages: [Number(page)] }));
+/** When each page was last tested: a test counts as a read. */
+export const selfTests = (): Read[] => Object.entries(load()).map(([page, r]) => ({ date: r.date, pages: [Number(page)] }));
 
 /** False when the browser refuses storage. */
 export function saveSelfTest(page: number, rating: 'positive' | 'negative') {

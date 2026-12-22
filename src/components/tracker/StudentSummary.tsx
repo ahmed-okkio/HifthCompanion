@@ -31,8 +31,7 @@ export function StudentSummary({ member: m, signals, now, circleName }: {
   return (
     <div className="flex items-center gap-3 min-w-0 flex-1">
       <Avatar seed={displayName(m)} size={40} />
-      {/* Desktop: one row, the same facts in the same column for every student. */}
-      <div className={`flex flex-col gap-0.5 min-w-0 flex-1 lg:grid lg:items-center lg:gap-4 ${circleName ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+      <div className={`flex flex-col gap-0.5 min-w-0 flex-1`}>
         <span className="text-sm font-semibold truncate text-primary">
           <bdi>{displayName(m)}</bdi>
         </span>
@@ -57,8 +56,7 @@ export function StudentSummary({ member: m, signals, now, circleName }: {
           </span>
         )}
       </div>
-      {/* A fixed column on desktop, so the ones before it line up from row to row. */}
-      <span className="flex flex-col lg:flex-row items-end lg:justify-end gap-1 lg:gap-2 shrink-0 lg:w-50">
+      <span className="flex flex-col lg:flex-row items-end lg:justify-end gap-1 lg:gap-2 shrink-0">
           {review > 0 && <span className="badge text-micro bg-warning-muted text-warning-strong">{t('tracker.toReview', { n: review })}</span>}
           {overdue > 0 && <span className="badge text-micro bg-danger-muted text-danger">{t('tracker.overdueCount', { n: overdue })}</span>}
       </span>

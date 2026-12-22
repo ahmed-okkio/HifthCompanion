@@ -7,7 +7,7 @@ import { useNow } from '@/hooks/useNow';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { fmtDate, fmtDay, fmtRelativeDay, fmtTime, fmtWeekday } from '@/lib/i18n/dates';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@/components/I18nProvider';
 import type {
   AgendaTask, AttendanceStatus, Circle, Exam, ExamStatus, Homework, LogType, MemberWithProfile,
@@ -120,7 +120,7 @@ export default function TeacherStudent({
   const { t, locale } = useI18n();
   const router = useRouter();
   // 0014 D5/E1: Agenda is the landing tab, and it never depends on the clock.
-  const [tab, setTab] = useState('agenda');
+  const [tab, setTab] = useState(useSearchParams().get('tab') ?? 'agenda');
   // 0014 I1: shared by both StudentSessions mounts — see useSessionsState.
   const sessionsState = useSessionsState(initialSessions, member.schedule);
   // Homework/logs live here too, so the KPI + Agenda counts move with them.
@@ -183,6 +183,7 @@ export default function TeacherStudent({
             membershipId={member.id}
             initial={initialAgenda ?? []}
             /* H2: live rule, so clearing the schedule swaps the card for the link. */
+            beside={!isMobile && !hasExtras}
             hasSchedule={sessionsState.weekdays.length > 0}
             /* F7: already-loaded props, no extra fetch. */
             context={{ homework: homeworkState.items, logs: homeworkState.logRows, sessions: sessionsState.sessions, exams: initialExams }}
@@ -208,14 +209,16 @@ export default function TeacherStudent({
           />
         )}
         {tab === 'homework' && (
+          <div className={hasExtras ? 'contents' : 'contents lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:items-start'}>
           <HomeworkPanel
             membershipId={member.id} state={homeworkState} teacherStatuses={circle.teacher_statuses}
             setId={defaultSetId}
             /* Work set today is due at the next lesson (the form still overrides). */
             defaultDeadline={nextSessionDate(sessionsState.rule, sessionsState.sessions) ?? ''}
           />
+          <ExamsPanel membershipId={member.id} initial={initialExams} locale={locale} setId={defaultSetId} />
+          </div>
         )}
-        {tab === 'homework' && <ExamsPanel membershipId={member.id} initial={initialExams} locale={locale} setId={defaultSetId} />}
         {tab === 'notes' && <NotesThread membershipId={member.id} initial={initialNotes} />}
         {isMobile && tab === 'notes' && (
           <div className="card flex flex-col gap-2 pt-4 px-0 pb-2">
@@ -459,7 +462,7 @@ function AttendanceLine({ marked, rate }: { marked: number; rate: number }) {
       {/* eslint-disable-next-line shadcn/no-inline-styles -- colour from status data */}
       <span className="flex items-center gap-1.5 font-semibold" style={{ color }}>
         <StatusDot color={color} />
-        {t(key)} ({fmtNum(Math.round(rate * 100))}{t('analytics.percent')})
+        <span className="sr-only">{t(key)}</span>{fmtNum(Math.round(rate * 100))}{t('analytics.percent')}
       </span>
     </div>
   );
@@ -1237,6 +1240,7 @@ export function HomeworkPanel({
         return rows.length > 0 && (
           <div key={section} className="flex flex-col gap-2 mt-2">
             <SectionTitle>{t(titleKey)}</SectionTitle>
+            <div className="row-list flex flex-col gap-2">
             {rows.map((entry) =>
               entry.kind === 'rx' ? (
                 <PrescriptionCard
@@ -1252,6 +1256,7 @@ export function HomeworkPanel({
                 </div>
               ),
             )}
+            </div>
           </div>
         );
       })}

@@ -1,4 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { type Tool } from '@/lib/canvasTools';
 
 export interface CanvasView {
@@ -15,19 +17,27 @@ export interface CanvasView {
   resetView: () => void;
 }
 
-export function useViewportState(resetDeps: unknown[]): CanvasView {
+/** Desktop, opened to read today's portion: the hand is picked, so a click never leaves a pen mark. */
+export function useReadingFirst() {
+  const reading = useSearchParams().get('task') === 'wird';
+  return !useIsMobile() && reading;
+}
+
+export function useViewportState(resetDeps: unknown[], reading = false): CanvasView {
   const [zoom, setZoom] = useState(100);
   const clampZoom = useCallback((z: number) => Math.min(200, Math.max(50, z)), []);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<{ sx: number; sy: number; bx: number; by: number } | null>(null);
-  const [moveTool, setMoveTool] = useState(false);
+  const [moveTool, setMoveTool] = useState(reading);
+  const [wasReading, setWasReading] = useState(reading);
+  if (wasReading !== reading) { setWasReading(reading); setMoveTool(reading); }
 
   const resetView = useCallback(() => {
     setZoom(100);
     setPan({ x: 0, y: 0 });
-    setMoveTool(false);
-  }, []);
+    if (!reading) setMoveTool(false);
+  }, [reading]);
 
   // Reset view when dependencies (like pageNum) change
   const [prevResetDeps, setPrevResetDeps] = useState(resetDeps);

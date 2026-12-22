@@ -23,6 +23,7 @@ import { useGoToPage } from '@/hooks/useGoToPage';
 import AnnotationCanvas from './AnnotationCanvas';
 import SpreadAnnotation from './SpreadAnnotation';
 import NavRail from './NavRail';
+import { RecallProvider } from './Recall';
 import { createClient } from '@/lib/supabase/client';
 import { markedPages as fetchMarkedPages } from '@/lib/services/markedPages';
 import type { MarkColors, MarkedPage } from '@/lib/markedPages';
@@ -281,10 +282,14 @@ export default function ReaderShell({ children, user, sets, account = null, lock
   // Desktop: Notes and Share stay closed so the mushaf gets the width; the choice is remembered.
   // Open from the start where the panel is the point: a task to mark, someone else's mushaf, a login prompt.
   const { t } = useI18n();
+  // A wird sits in the top bar instead, so the mushaf keeps its width.
+  const hasTask = searchParams.has('task') && searchParams.get('task') !== 'wird';
+  // A self-test clears everything but the page.
+  const testing = !sharePageBasePath && searchParams.has('recall');
   const [panelChoice, setPanelChoice] = useState<boolean | null>(null);
   const panelStored = useClientValue(() => { try { return localStorage.getItem(SIDE_PANEL_KEY) === '1'; } catch { return false; } }, false);
-  const panelOpen = panelChoice ?? (panelStored || !user || !!sharePageBasePath || searchParams.has('task'));
-  const taskOnly = panelChoice === null && !panelStored && !!user && !sharePageBasePath && searchParams.has('task');
+  const panelOpen = panelChoice ?? (panelStored || !user || !!sharePageBasePath || hasTask);
+  const taskOnly = panelChoice === null && !panelStored && !!user && !sharePageBasePath && hasTask;
   const choosePanel = (open: boolean) => {
     setPanelChoice(open);
     try { localStorage.setItem(SIDE_PANEL_KEY, open ? '1' : '0'); } catch {}
@@ -322,9 +327,9 @@ export default function ReaderShell({ children, user, sets, account = null, lock
     return () => ro.disconnect();
   }, []);
 
-  return (
+  const shell = (
     <div
-      data-full-screen={fullScreen || undefined}
+      data-full-screen={(fullScreen && !testing) || undefined}
       className="app-shell lg:h-dvh lg:flex lg:flex-col lg:overflow-hidden bg-surface-app"
     >
       <div ref={navRef} className="lg:flex-shrink-0">
@@ -396,7 +401,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               </div>
               {/* Surah sidebar. Hidden, not unmounted: it keeps its scroll position and tab. */}
               <div
-                className={`${listOpen ? 'flex' : 'hidden'} flex-col flex-shrink-0 w-64 h-full overflow-hidden bg-surface-main shadow-e2`}
+                className={`${listOpen && !testing ? 'flex' : 'hidden'} flex-col flex-shrink-0 w-64 h-full overflow-hidden bg-surface-main shadow-e2`}
               >
                 <SurahNavPanel currentPage={pageNum} topOffset={navHeight} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
               </div>
@@ -462,7 +467,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
             <div
               data-testid="context-panel"
               data-mobile-testid="mobile-context-panel"
-              className="w-full px-4 sm:px-6 lg:flex lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 pt-6 lg:pt-4"
+              className={`w-full px-4 sm:px-6 ${testing ? 'hidden' : 'lg:flex'} lg:gap-3 lg:flex-shrink-0 lg:w-auto lg:px-0 lg:pb-0 lg:h-full lg:min-h-0 pt-6 lg:pt-4`}
             >
               <div className={panelOpen ? 'max-lg:contents lg:w-68 lg:h-full lg:overflow-y-auto thin-scroll lg:pb-4' : 'contents lg:hidden'}>
                 <div className="hidden lg:flex justify-end mb-1">
@@ -513,4 +518,5 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       {fullScreen && <button type="button" className="sr-only lg:hidden" onClick={() => setFullScreen(false)}>{t('reader.exitFullScreen')}</button>}
     </div>
   );
+  return sharePageBasePath ? shell : <RecallProvider pages={spread ?? [pageNum]} isSpread={!!spread}>{shell}</RecallProvider>;
 }

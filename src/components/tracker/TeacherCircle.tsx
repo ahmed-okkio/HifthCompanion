@@ -19,7 +19,8 @@ import { displayName } from '@/lib/displayName';
 import { getManageSlots, type RosterSignals } from '@/lib/tracker/reads';
 import { StudentSummary, needsAttention } from './StudentSummary';
 import ReviewQueue from './ReviewQueue';
-import { useSynced, ActionButton, EmptyState, SectionTitle, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
+import ComingUp from './ComingUp';
+import { useSynced, ActionButton, EmptyState, SectionTitle, Icon, Chevron, DateChip, TabBar, TimeSelect, vt, vtName } from './ui';
 import { SubAssignForm, CoveredBy } from './subs';
 
 interface AgendaItem {
@@ -95,6 +96,7 @@ export default function TeacherCircle({
   const [weekAnchor] = useState(() => new Date().setHours(0, 0, 0, 0));
   // Desktop week grid: the session whose row, with its actions, is open below it.
   const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const [popAt, setPopAt] = useState({ top: 0, left: 0 });
   const [manageWeek, setManageWeek] = useState(0);
   // PRD 0016 E1: browser read under qk.tracker, so every tracker write (tracked()) invalidates it.
   const horizon = (manageWeek + 2) * 7;
@@ -273,7 +275,7 @@ export default function TeacherCircle({
     <div className={`flex flex-col ${inviteOpen ? 'card p-4 gap-4' : ''}`}>
       {/* One green CTA for the whole invite component — expands link + email. */}
       <button onClick={() => setInviteOpen((o) => !o)}
-              className="btn btn-primary btn-lg flex items-center justify-center gap-2"
+              className="btn btn-primary btn-lg flex max-lg:hidden items-center justify-center gap-2"
               aria-expanded={inviteOpen}>
         {t('tracker.invite')}
       </button>
@@ -344,11 +346,20 @@ export default function TeacherCircle({
           />
 
           {/* Roster + agenda share the main tab (sessions stay inline, not their own tab) */}
-          {tab === 'roster' && (<>
-          <div className="flex flex-col gap-2">
+          {tab === 'roster' && (
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 lg:items-start">
+          <div className="flex flex-col gap-2 min-w-0">
             {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
             <ReviewQueue logs={allSignals.reviews ?? []} students={students} statusesOf={() => circle.teacher_statuses} />
-            {!!allSignals.reviews?.length && <SectionTitle>{t('tracker.roster')}</SectionTitle>}
+            <div className="flex items-center justify-between gap-3 max-lg:min-h-11">
+              <SectionTitle>{t('tracker.roster')}</SectionTitle>
+              {isMobile && (
+                <button type="button" aria-expanded={inviteOpen} aria-label={t('tracker.invite')} onClick={() => setInviteOpen((o) => !o)} className="btn btn-ghost text-green-600 -me-2">
+                  <Icon name="plus" size={16} />{t('tracker.inviteShort')}
+                </button>
+              )}
+            </div>
+            {isMobile && inviteOpen && invitePanel}
             <div className="row-list grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {roster.map((m) => {
                 const active = m.status === 'active';
@@ -385,11 +396,10 @@ export default function TeacherCircle({
             </div>
           </div>
 
-          {isMobile && invitePanel}
-
           {/* Sessions themselves live in the Manage-sessions tab (reschedule,
               cancel, substitute) — the roster tab is roster only. */}
-          </>)}
+          <ComingUp students={students} signals={allSignals} now={now} />
+          </div>)}
 
           {/* Manage sessions (F1) — bulk substitute assignment, gated behind the
               "Substitute teacher" button. Default: plain paginated list. */}
@@ -447,15 +457,24 @@ export default function TeacherCircle({
               ) : manageRows.length === 0 ? (
                 <EmptyState>{t('sessions.none')}</EmptyState>
               ) : (<>
+                <div className="relative flex flex-col gap-2">
                 {!isMobile && (
                   <WeekGrid start={weekAnchor + manageWeek * 7 * DAY_MS} rows={manageRows} subName={subName}
                     isOn={(key) => (selectMode ? selected.has(key) : pickedKey === key)} selecting={selectMode}
-                    onPick={(key) => (selectMode ? toggleSelected(key) : setPickedKey((k) => (k === key ? null : key)))} />
+                    onPick={(key, el) => {
+                      if (selectMode) { toggleSelected(key); return; }
+                      const grid = el.closest('[data-week]')!;
+                      const [a, b] = [el.getBoundingClientRect(), grid.getBoundingClientRect()];
+                      setPopAt({ top: a.bottom - b.top + 6, left: Math.max(0, Math.min(a.left - b.left, b.width - POP_WIDTH)) });
+                      setPickedKey((k) => (k === key ? null : key));
+                    }} />
                 )}
                 {(isMobile ? manageRows : manageRows.filter((r) => !selectMode && r.key === pickedKey)).map((item) => {
                   const editing = reschedKey === item.key;
                   return (
-                  <div key={item.key} className={`card flex flex-col gap-2 px-4 py-3${item.canceled ? ' opacity-50' : ''}`}>
+                  <div key={item.key} className={`card flex flex-col gap-2 px-4 py-3${isMobile ? '' : ' absolute z-10 w-110 shadow-e3'}${item.canceled && isMobile ? ' opacity-50' : ''}`}
+                       // eslint-disable-next-line shadcn/no-inline-styles -- under the session it belongs to
+                       style={isMobile ? undefined : popAt} onKeyDown={(e) => { if (e.key === 'Escape') setPickedKey(null); }}>
                     {/* Wraps on narrow screens: the action group drops to its own
                         line instead of overflowing the card. */}
                     <div className="flex flex-wrap items-center gap-2">
@@ -517,6 +536,7 @@ export default function TeacherCircle({
                   </div>
                   );
                 })}
+                </div>
               </>)}
             </div>
           )}
@@ -546,7 +566,10 @@ export default function TeacherCircle({
   );
 }
 
-/** Desktop: the week as seven days, so its shape shows at a glance. A session opens its row below. */
+/** The popover's width in px (`w-110`). */
+const POP_WIDTH = 440;
+
+/** Desktop: the week as seven days, so its shape shows at a glance. A session opens beside itself. */
 function WeekGrid({ start, rows, subName, isOn, selecting, onPick }: {
   start: number;
   rows: AgendaItem[];
@@ -554,13 +577,13 @@ function WeekGrid({ start, rows, subName, isOn, selecting, onPick }: {
   isOn: (key: string) => boolean;
   /** Picking sessions for a substitute: a cancelled one can't be covered. */
   selecting: boolean;
-  onPick: (key: string) => void;
+  onPick: (key: string, el: HTMLElement) => void;
 }) {
   const { t, locale } = useI18n();
   const first = new Date(start);
   const days = Array.from({ length: 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
   return (
-    <div className="card grid grid-cols-7 divide-x rtl:divide-x-reverse divide-subtle overflow-hidden min-h-55">
+    <div data-week className="card grid grid-cols-7 divide-x rtl:divide-x-reverse divide-subtle overflow-hidden min-h-120">
       {days.map((d) => (
         <div key={d.getTime()} className="flex flex-col gap-2 min-w-0 p-2">
           <span className="flex flex-col items-center py-1 text-meta text-secondary">
@@ -568,7 +591,7 @@ function WeekGrid({ start, rows, subName, isOn, selecting, onPick }: {
             <span className={`text-body font-semibold ${d.toDateString() === new Date().toDateString() ? 'rounded-full px-2.5 bg-accent text-accent-contrast' : 'text-primary'}`}>{fmtDay(d.toISOString(), locale)}</span>
           </span>
           {rows.filter((r) => new Date(r.scheduled_at).toDateString() === d.toDateString()).map((r) => (
-            <button key={r.key} type="button" aria-pressed={isOn(r.key)} disabled={selecting && r.canceled} onClick={() => onPick(r.key)}
+            <button key={r.key} type="button" aria-pressed={isOn(r.key)} disabled={selecting && r.canceled} onClick={(e) => onPick(r.key, e.currentTarget)}
                     className={`flex flex-col gap-0.5 w-full p-2 rounded-md border text-start cursor-pointer transition-colors duration-150 ${isOn(r.key) ? 'border-green-600 bg-accent-muted' : 'border-transparent bg-green-soft hover:border-green-600'} ${r.canceled ? 'opacity-50' : ''}`}>
               <span className="text-meta text-secondary">{fmtTime(r.scheduled_at, locale)}</span>
               <span className={`text-small font-semibold text-primary break-words ${r.canceled ? 'line-through' : ''}`}><bdi>{r.student}</bdi></span>

@@ -23,7 +23,7 @@ const DAY = 24 * 60 * 60_000;
 const dayLabel = (iso: string, locale: string) => `${fmtWeekday(iso, locale, 'short')} ${fmtDay(iso, locale)}`;
 
 export default function AgendaPanel({
-  membershipId, initial, sessionCard, context, onNavigate, hasSchedule,
+  membershipId, initial, sessionCard, context, onNavigate, hasSchedule, beside,
 }: {
   membershipId: string;
   /** Already sectioned by `listAgenda` — open oldest-first, then recent done. */
@@ -31,6 +31,8 @@ export default function AgendaPanel({
   sessionCard?: ReactNode;
   /** H2: false + no session rows means there is no Next card to render at all. */
   hasSchedule?: boolean;
+  /** Room for two columns: the plan, and what is coming beside it. */
+  beside?: boolean;
   /** Props the page already loaded; the waiting-on-you block derives from these (F7). */
   context?: { homework: Homework[]; logs: ProgressLog[]; sessions: Session[]; exams: Exam[] };
   /** Switches the parent's tab — the block links into the existing surfaces (F2). */
@@ -112,7 +114,8 @@ export default function AgendaPanel({
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={beside ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-6 items-start' : 'flex flex-col gap-4'}>
+      <div className={beside ? 'order-last flex flex-col gap-4' : 'contents'}>
       {/* M4: derived from props already on the page — no fetch of its own (F7). What needs the teacher comes first. */}
       {waiting && now && <WaitingBlock w={waiting} now={now} onNavigate={onNavigate} />}
 
@@ -124,14 +127,18 @@ export default function AgendaPanel({
         </WaitingRow>
       )}
 
+      </div>
+
       <div className="flex flex-col gap-2">
         <SectionTitle>{t('agenda.title')}</SectionTitle>
         <p className="text-xs text-muted max-lg:hidden">{t('agenda.studentVisible')}</p>
 
         {open.length === 0 && !allEmpty && <EmptyState>{t('agenda.empty')}</EmptyState>}
-        {open.map((item) => (
-          <Row key={item.id} item={item} now={now} onToggle={toggle} onSave={save} />
-        ))}
+        <div className="row-list flex flex-col gap-2 empty:hidden">
+          {open.map((item) => (
+            <Row key={item.id} item={item} now={now} onToggle={toggle} onSave={save} />
+          ))}
+        </div>
 
         {adding ? (
           <input

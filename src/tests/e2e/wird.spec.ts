@@ -104,7 +104,7 @@ test.describe('Wird daily screen', () => {
     await expect(nextLine).toBeVisible({ timeout: 3000 });
     // Position advanced (page 1 → page 2 = a different sūra), so it is NOT the
     // original opening ref.
-    const nextText = await nextLine.innerText();
+    const nextText = (await nextLine.textContent())!;
     expect(nextText).not.toContain(openingRef);
     release();
     await written;

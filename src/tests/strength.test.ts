@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pageStates, portions, reviseNext } from '@/lib/strength';
+import { pageStates, portions, reviseNext, weeklyPages } from '@/lib/strength';
 
 const today = '2026-12-21';
 const run = (o: Partial<Parameters<typeof pageStates>[0]>) => pageStates({ memorized: [562, 563, 564, 582], reads: [], weakest: [], today, ...o });
@@ -36,4 +36,9 @@ describe('page strength', () => {
     expect(reviseNext(s).map((p) => [p.start, p.end])).toEqual([[562, 562], [1, 5], [582, 582]]);
     expect(portions(s).map((p) => [p.start, p.end])).toEqual([[1, 7], [562, 562], [582, 582]]);
   });
+});
+
+it('counts different pages per week, the current one last', () => {
+  const reads = [{ date: '2026-12-20', pages: [1, 2] }, { date: '2026-12-18', pages: [2, 3] }, { date: '2026-12-10', pages: [9] }, { date: '2026-01-01', pages: [5] }];
+  expect(weeklyPages(reads, '2026-12-20', 3)).toEqual([0, 1, 3]);
 });

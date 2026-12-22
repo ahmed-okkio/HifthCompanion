@@ -5,7 +5,7 @@ import { useI18n } from '@/components/I18nProvider';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 import { mountedSheets, openSheet } from './MobileSheet';
 import { ICON_PATHS } from './PanelCard';
-import { RecallIcon } from './RecallCover';
+import { RecallIcon } from './Recall';
 
 interface Props {
   activeTool: Tool;

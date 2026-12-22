@@ -58,6 +58,16 @@ export function portions(states: Map<number, PageState>): Portion[] {
   return out;
 }
 
+/** Different pages read in each of the last `n` weeks, the current seven days last. */
+export function weeklyPages(reads: Read[], today: string, n = 8): number[] {
+  const weeks = Array.from({ length: n }, () => new Set<number>());
+  for (const r of reads) {
+    const ago = Math.floor(daysBetween(r.date, today) / 7);
+    if (ago >= 0 && ago < n) for (const p of r.pages) weeks[n - 1 - ago].add(p);
+  }
+  return weeks.map((w) => w.size);
+}
+
 /** What to revise next: weak before fading, then whatever has waited longest. */
 export function reviseNext(states: Map<number, PageState>, n = 3): Portion[] {
   return portions(states)

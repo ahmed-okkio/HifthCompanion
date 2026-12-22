@@ -9,8 +9,8 @@ import { loadDaily } from '@/lib/wirdRead';
 import { completeWird } from '@/lib/services/wird';
 import { qk } from '@/lib/query/keys';
 import { useI18n } from '@/components/I18nProvider';
-import { Icon, pageRange } from '@/components/tracker/ui';
-import { closingRef, openingRef } from './ref';
+import { Icon } from '@/components/tracker/ui';
+import { closingRef } from './ref';
 import { portionEdit } from './PortionSheet';
 
 type Daily = Awaited<ReturnType<typeof loadDaily>>;
@@ -19,10 +19,10 @@ type Daily = Awaited<ReturnType<typeof loadDaily>>;
  * Today's portion, inside the mushaf it is read from (`/reader/<page>?task=wird&id=…`, linked by
  * WirdCard), so reading and marking it read are one flow. `page` given: the phone's row under
  * the page, which counts the pages and offers the button on the last one. Otherwise the desktop
- * panel's card.
+ * top bar.
  */
 export default function ReaderWird({ page }: { page?: number }) {
-  const { t, locale, fmtNum } = useI18n();
+  const { t, locale } = useI18n();
   const params = useSearchParams();
   const id = params.get('task') === 'wird' ? params.get('id') : null;
   const qc = useQueryClient();
@@ -71,17 +71,15 @@ export default function ReaderWird({ page }: { page?: number }) {
   }
 
   return (
-    <div data-testid="reader-wird" className="card hidden lg:flex flex-col gap-3 px-4 py-4 mb-4">
-      <span className="flex flex-col gap-0.5">
-        <span className="text-small font-semibold text-secondary truncate"><bdi>{w.name}</bdi></span>
-        {!w.done_today && <>
-          <span className="text-body font-bold text-primary">{fmtNum(openingRef(w.portion_start, locale).label)}</span>
-          <span className="text-small text-secondary">{t('wird.readTo', { ref: closingRef(w.portion_end, locale).label })}</span>
-          <span className="text-meta text-secondary">{pageRange(t, w.portion_start, w.portion_end)}</span>
-        </>}
-      </span>
-      {w.done_today ? done : button}
+    <div data-testid="reader-wird" className="hidden lg:flex items-center gap-3 me-2">
+      {!w.done_today && (
+        <span className="hidden xl:flex flex-col items-end min-w-0 leading-tight">
+          <span className="text-small font-semibold text-primary truncate max-w-52"><bdi>{w.name}</bdi></span>
+          <span className="text-meta text-secondary whitespace-nowrap">{t('wird.readTo', { ref: closingRef(w.portion_end, locale).label })}</span>
+        </span>
+      )}
       {failed && <span role="alert" className="text-small text-danger">{t('common.failed')}</span>}
+      {w.done_today ? done : button}
     </div>
   );
 }

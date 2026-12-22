@@ -6,10 +6,11 @@ import type { MarkColors } from '@/lib/markedPages';
 import { type Tool } from '@/lib/canvasTools';
 import { useToolState } from '@/hooks/useAnnotationCanvas';
 import AnnotationCanvas, { type CanvasHandle } from '@/components/AnnotationCanvas';
-import { useViewportState, useHoverState } from '@/hooks/canvas/useViewportState';
+import { useReadingFirst, useViewportState, useHoverState } from '@/hooks/canvas/useViewportState';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import ToolHoverPopover from '@/components/ToolHoverPopover';
+import { RecallBar, useRecall } from '@/components/Recall';
 import ViewControls from '@/components/ViewControls';
 import { useI18n } from '@/components/I18nProvider';
 
@@ -92,7 +93,8 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
     leftRef.current?.clear();
   }, [canClear]);
 
-  const view = useViewportState([pages[0], pages[1]]);
+  const testing = !!useRecall()?.on;
+  const view = useViewportState([pages[0], pages[1]], useReadingFirst());
   const { zoom, dragging, moveTool, setMoveTool, onPanDown, onPanMove, endPan, clampZoom, setZoom, resetView } = view;
 
   // Drive the drag off window listeners while active, so leaving the overlay bounds (the gutter
@@ -113,7 +115,7 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
   return (
     <div data-page-column className="flex w-full flex-col items-stretch gap-3">
       <div className="hidden lg:block lg:pt-3">
-        <AnnotationToolbar
+        {testing ? <RecallBar /> : <AnnotationToolbar
           activeTool={activeTool}
           activeColor={activeColor}
           canUndo={canUndo}
@@ -129,7 +131,7 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
           onHoverLeave={onHoverLeave}
           moveActive={moveTool}
           onMoveToggle={() => setMoveTool(m => !m)}
-        />
+        />}
       </div>
 
       <ToolHoverPopover
@@ -150,7 +152,7 @@ export default function SpreadAnnotation({ pages, sets, user, lockedSet = false,
           logical-flipped under ar's dir=rtl (which double-flipped the pages). */}
       {/* mb-9 leaves the ribbon room below the page (PAGE_BOTTOM_GAP in useCanvasViewport). */}
       <div className="relative mb-9">
-      <BookmarkRibbon pages={pages} basePath={sharePageBasePath} />
+      {!testing && <BookmarkRibbon pages={pages} basePath={sharePageBasePath} />}
       <div
         className="relative flex flex-row-reverse items-start overflow-hidden rounded-page shadow-e2"
         dir="ltr"

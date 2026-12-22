@@ -169,7 +169,7 @@ test('desktop keys: arrows turn the page, letters pick a tool, typing is left al
 test('test yourself: the page is covered, opens line by line, and the result reaches Progress', async ({ page }) => {
   page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(msg.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/reader/604');
+  await page.goto('/reader/603');
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Test yourself' }).click();
@@ -180,10 +180,29 @@ test('test yourself: the page is covered, opens line by line, and the result rea
   await page.getByRole('button', { name: 'Show all' }).click();
   await expect(covered).toHaveCount(0);
   await page.getByRole('button', { name: 'I knew it' }).click();
-  await expect(page.getByText('Saved to Progress')).toBeVisible();
-  // What the map reads: page 604, rated well, today.
+  await expect(page.getByText('Saved to Progress').filter({ visible: true })).toHaveCount(1);
+  await expect(page).toHaveURL(/\/reader\/604\?recall=1/); // straight on to the next page, covered
+  await expect(covered).toHaveCount(14);
+  // What the map reads: page 603, rated well, today.
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hifth:self-tests')!));
-  expect(saved['604'].rating).toBe('positive');
+  expect(saved['603'].rating).toBe('positive');
   await page.getByRole('button', { name: 'Stop testing' }).click();
   await expect(page.getByTestId('recall')).toHaveCount(0);
+});
+
+test('a test over chosen pages visits only those and ends with the result', async ({ page }) => {
+  page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(msg.text()); });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/reader/562?recall=562,582');
+  const bar = page.getByTestId('recall-bar').filter({ visible: true });
+  await expect(bar).toContainText('1 of 2');
+  await bar.getByRole('button', { name: 'Show all' }).click();
+  await bar.getByRole('button', { name: 'Needs work' }).click();
+  await expect(bar).toContainText('Page 582');
+  await bar.getByRole('button', { name: 'Show all' }).click();
+  await bar.getByRole('button', { name: 'I knew it' }).click();
+  await expect(bar).toContainText('2 pages tested');
+  await expect(bar).toContainText('1 known, 1 to work on');
+  await bar.getByRole('button', { name: 'Repeat weak pages' }).click();
+  await expect(bar).toContainText('Page 562');
 });

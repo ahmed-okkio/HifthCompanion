@@ -8,7 +8,7 @@ import type { MarkColors } from '@/lib/markedPages';
 import PageDisplayFrame from '@/components/PageDisplayFrame';
 import { BookmarkRibbon } from '@/components/Bookmark';
 import PageNavArrow from '@/components/PageNavArrow';
-import RecallCover, { useRecall } from '@/components/RecallCover';
+import { RecallBar, RecallCover, useRecall } from '@/components/Recall';
 import ReaderWird from '@/components/wird/ReaderWird';
 import { useShortcuts } from '@/hooks/useShortcuts';
 import AnnotationToolbar from '@/components/AnnotationToolbar';
@@ -22,7 +22,7 @@ import { useAnnotationCanvas, type ToolState } from '@/hooks/useAnnotationCanvas
 import { useGoToPage } from '@/hooks/useGoToPage';
 import { useI18n } from '@/components/I18nProvider';
 
-import { useViewportState, useHoverState, type CanvasView } from '@/hooks/canvas/useViewportState';
+import { useReadingFirst, useViewportState, useHoverState, type CanvasView } from '@/hooks/canvas/useViewportState';
 
 /** Imperative handle the spread shell controller drives for the unified undo timeline (F4). */
 export interface CanvasHandle {
@@ -96,6 +96,7 @@ function AnnotationCanvasInner(
   // The wird's own button takes the middle of the row, so the arrows drop their words.
   const wirdOpen = useSearchParams().get('task') === 'wird';
   const recall = useRecall();
+  const testing = !!recall?.on;
   const go = (page: number) => { void goToPage(page); };
 
   // Spread-mode arrows navigate straight to the target SPREAD segment ("N-M") so
@@ -129,7 +130,7 @@ function AnnotationCanvasInner(
     setSetsSlot(document.getElementById('sets-card-portal'));
   }, []);
 
-  const internalView = useViewportState([pageNum]);
+  const internalView = useViewportState([pageNum], useReadingFirst());
   const eff: CanvasView = view ?? internalView;
 
   // Zoom-in (>100) keeps the layout box fixed and clips (via the overflow wrapper) so it never
@@ -194,7 +195,8 @@ function AnnotationCanvasInner(
           bar above the page automatically shifts the available height used to fit the page —
           desktop still fits with no document scroll. */}
       <div data-page-column className="flex w-full flex-col items-stretch gap-4 sm:gap-5">
-        {!controlled && (
+        {!controlled && testing && <div className="max-lg:hidden"><RecallBar /></div>}
+        {!controlled && !testing && (
         <div className="hidden lg:block">
           <AnnotationToolbar
             activeTool={activeTool}
@@ -216,7 +218,7 @@ function AnnotationCanvasInner(
         </div>
         )}
 
-        {!controlled && (
+        {!controlled && !testing && (
         <MobileAnnotationBar
           activeTool={activeTool}
           activeColor={activeColor}
@@ -227,7 +229,7 @@ function AnnotationCanvasInner(
           mode={interactionMode}
           onModeChange={setInteractionMode}
           onFullScreen={onToggleFullScreen}
-          onRecall={sharePageBasePath || pageNum < 3 ? undefined : () => recall.set(!recall.on)}
+          onRecall={!recall || pageNum < 3 ? undefined : () => recall.start()}
           onToolClick={handleToolClick}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
@@ -291,7 +293,7 @@ function AnnotationCanvasInner(
                 onClick={() => goSpread(pageNum + 2)}
                 disabled={pageNum >= TOTAL_PAGES - (controlled ? 1 : 0)}
                 aria-label={t('reader.nextPage')}
-                className="relative z-4 w-10 shrink-0"
+                className={`relative z-4 w-10 shrink-0 ${testing ? 'invisible' : ''}`}
               />
               )}
             {/* Spread: no per-slot clip. The shared parent row (SpreadAnnotation) owns the single
@@ -305,9 +307,7 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
-                    {recall.on && !sharePageBasePath && canvasReady && pageNum > 2 && (
-                      <RecallCover key={pageNum} page={pageNum} onNext={flush === 'start' || pageNum >= TOTAL_PAGES ? undefined : () => (controlled ? goSpread(pageNum + 1) : go(pageNum + 1))} />
-                    )}
+                    {canvasReady && <RecallCover page={pageNum} />}
                   </div>
                 </PageDisplayFrame>
               </div>
@@ -320,7 +320,7 @@ function AnnotationCanvasInner(
                 onClick={() => goSpread(pageNum - 2)}
                 disabled={pageNum <= 1}
                 aria-label={t('reader.prevPage')}
-                className="relative z-4 w-10 shrink-0"
+                className={`relative z-4 w-10 shrink-0 ${testing ? 'invisible' : ''}`}
               />
               )}
             </div>
@@ -331,7 +331,7 @@ function AnnotationCanvasInner(
                 onClick={() => go(pageNum + (controlled ? 2 : 1))}
                 disabled={pageNum >= TOTAL_PAGES - (controlled ? 1 : 0)}
                 aria-label={t('reader.nextPage')}
-                className="absolute inset-y-0 right-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex"
+                className={`absolute inset-y-0 right-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex${testing ? ' invisible' : ''}`}
               />
             <div {...swipeProps} className="relative overflow-hidden rounded-page">
               {/* eslint-disable-next-line shadcn/no-inline-styles -- runtime zoom/pan transform */}
@@ -341,9 +341,7 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
-                    {recall.on && !sharePageBasePath && canvasReady && pageNum > 2 && (
-                      <RecallCover key={pageNum} page={pageNum} onNext={flush === 'start' || pageNum >= TOTAL_PAGES ? undefined : () => (controlled ? goSpread(pageNum + 1) : go(pageNum + 1))} />
-                    )}
+                    {canvasReady && <RecallCover page={pageNum} />}
                   </div>
                 </PageDisplayFrame>
               </div>
@@ -366,15 +364,16 @@ function AnnotationCanvasInner(
                 onClick={() => go(pageNum - (controlled ? 2 : 1))}
                 disabled={pageNum <= 1}
                 aria-label={t('reader.prevPage')}
-                className="absolute inset-y-0 left-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex"
+                className={`absolute inset-y-0 left-[calc(100%+20px)] z-4 hidden w-[16vw] lg:flex${testing ? ' invisible' : ''}`}
               />
-              <BookmarkRibbon pages={[pageNum]} basePath={sharePageBasePath} />
+              {!testing && <BookmarkRibbon pages={[pageNum]} basePath={sharePageBasePath} />}
             </div>
             )}
 
             {/* Mobile page nav: the big side arrows are off-canvas on a phone, so small
                 buttons sit under the page (dir:ltr keeps next/left physically on the left). */}
-            {!controlled && (
+            {!controlled && testing && <div className="lg:hidden w-full px-4 pt-3"><RecallBar /></div>}
+            {!controlled && !testing && (
               <div className={`page-arrows flex lg:hidden items-center justify-between w-full pt-2 ${wirdOpen ? 'px-9' : 'px-4'}`} dir="ltr">
                 <PageNavArrow
                   direction="left"

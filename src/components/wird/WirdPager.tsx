@@ -125,15 +125,17 @@ export default function WirdPager({ cards, memorizedPages }: { cards: WirdCardDa
   } else if (outstanding.length === 0) {
     // J7: arrives from the inline-end, the direction a next card would come from.
     content = (
-      <StatePanel title={t('wird.allDoneTitle')} hint={t('wird.allDoneHint')} enter status={status} onNew={openNew}>
+      <StatePanel title={t('wird.allDoneTitle')} enter status={status} onNew={openNew}>
         {/* nextRef is where the NEXT portion begins, resolved server-side before
             Done is tapped, so it's right immediately — no wait on the refresh. */}
         <ul className="list-none m-0 mt-2 p-0 flex flex-col w-full border-y border-subtle divide-y divide-subtle">
           {cards.map((c) => (
-            <li key={c.id} className="py-2.5 text-small text-secondary text-center">
-              {/* The reference never breaks across lines: split the sentence around it. */}
-              {t('wird.nextBegins', { name: c.name, ref: '\u0000' }).split('\u0000').flatMap((part, i) =>
-                i ? [<span key="r" className="whitespace-nowrap">{nextRefs[c.id] ?? c.nextRef}</span>, part] : [part])}
+            <li key={c.id} className="flex items-baseline justify-between gap-4 py-3 text-start">
+              <span className="text-body font-semibold text-primary min-w-0 truncate"><bdi>{c.name}</bdi></span>
+              <span className="flex flex-col items-end shrink-0">
+                <span className="text-meta text-secondary">{t('wird.nextBegins')}</span>
+                <span className="text-small font-semibold text-green-600 whitespace-nowrap">{nextRefs[c.id] ?? c.nextRef}</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -290,7 +292,7 @@ function Strip({
   const useCount = cards.length > DOTS_MAX;
   // Desktop shows up to three cards side by side; more than that stays a carousel.
   const row = cards.length <= 3;
-  const rowWidth = ['', 'lg:max-w-130', 'lg:max-w-204', 'lg:max-w-308'][row ? cards.length : 1];
+  const rowWidth = ['', 'lg:max-w-130', 'lg:max-w-204', 'lg:max-w-294'][row ? cards.length : 1];
 
   return (
     <main
@@ -404,7 +406,7 @@ function ArrowButton({ dir, label, disabled, hidden, onClick }: { dir: 'prev' | 
   );
 }
 
-function StatePanel({ title, hint, children, enter, showCreate, status, onNew }: { title: string; hint: string; children?: React.ReactNode; enter?: boolean; showCreate?: boolean; status?: React.ReactNode; onNew: () => void }) {
+function StatePanel({ title, hint, children, enter, showCreate, status, onNew }: { title: string; hint?: string; children?: React.ReactNode; enter?: boolean; showCreate?: boolean; status?: React.ReactNode; onNew: () => void }) {
   const { t } = useI18n();
   return (
     <main className="fit-screen w-full flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -416,7 +418,7 @@ function StatePanel({ title, hint, children, enter, showCreate, status, onNew }:
           {status ? <path strokeWidth={3} strokeLinecap="round" d="M19 28.5l6.5 6.5L38 22.5" /> : <circle cx="28" cy="28" r="8" />}
         </svg>
         <h1 className="m-0 text-heading-m font-semibold">{title}</h1>
-        <p className="m-0 text-small text-muted leading-normal">{hint}</p>
+        {hint && <p className="m-0 text-small text-muted leading-normal">{hint}</p>}
         {children}
         {showCreate && (
           <button

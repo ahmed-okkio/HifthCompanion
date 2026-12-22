@@ -26,12 +26,12 @@ export default function SettingsPage() {
 
   return (
     <main className="max-w-2xl lg:max-w-310 mx-auto px-4 lg:px-8 py-4 lg:py-6 animate-fade-in w-full lg:overflow-y-auto lg:h-full">
-      <div className="flex flex-col gap-6 lg:gap-8 lg:max-w-2xl">
+      <div className="flex flex-col gap-6">
         <SettingsHeader />
         {!d ? (
           <QueryFallback q={q} skeleton={<div className="flex flex-col gap-8">{[0, 1].map((i) => <Sk key={i} h={220} r={16} />)}</div>} />
         ) : (
-          <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <SettingsSection labelKey="settings.sectionNotifications">
               <PushToggle />
               <WirdReminderRow key={`${d.reminder}-${d.hasWirds}`} initial={d.reminder} hasWirds={d.hasWirds} />
@@ -40,7 +40,7 @@ export default function SettingsPage() {
             <SettingsSection labelKey="settings.sectionHifth">
               <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
             </SettingsSection>
-          </>
+          </div>
         )}
       </div>
     </main>

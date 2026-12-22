@@ -7,6 +7,7 @@ import type { OverviewStudent, RosterSignals } from '@/lib/tracker/reads';
 import { displayName } from '@/lib/displayName';
 import { Chevron, EmptyState, SectionTitle } from './ui';
 import ReviewQueue from './ReviewQueue';
+import ComingUp from './ComingUp';
 import { StudentSummary, needsAttention } from './StudentSummary';
 
 /** All of a teacher's students in one list: who needs something first, then by next session. */
@@ -40,9 +41,14 @@ export default function TeacherOverview({ students, signals: all }: { students: 
       {/* On a phone the switcher already names this list. */}
       <h1 className="max-lg:sr-only font-bold tracking-tight text-primary text-heading-m">{t('tracker.allStudents')}</h1>
       {students.length === 0 && <EmptyState>{t('tracker.noStudents')}</EmptyState>}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 lg:items-start">
+      <div className="flex flex-col gap-5 lg:gap-6 min-w-0">
       <ReviewQueue logs={all.reviews ?? []} students={students} statusesOf={(id) => students.find((s) => s.circle_id === id)?.statuses ?? []} />
       {group(t('waiting.title'), waiting)}
       {group(waiting.length > 0 ? t('tracker.everyoneElse') : all.reviews?.length ? t('tracker.allStudents') : null, rest)}
+      </div>
+      <ComingUp students={students} signals={all} now={now} />
+      </div>
     </div>
   );
 }

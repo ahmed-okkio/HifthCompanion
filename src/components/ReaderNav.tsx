@@ -5,6 +5,7 @@ import { BookmarkButton } from './Bookmark';
 import PageJump from './PageJump';
 import ProfileMenu from './ProfileMenu';
 import Brand from './Brand';
+import ReaderWird from './wird/ReaderWird';
 import Link from 'next/link';
 import styles from './ReaderNav.module.css';
 import { useI18n } from './I18nProvider';
@@ -104,6 +105,7 @@ export default function ReaderNav({
         </div>
 
         <div className={styles.actions}>
+          {!sharePageBasePath && account && <ReaderWird />}
           {account ? (
             <ProfileMenu name={account.name} email={account.email} />
           ) : (

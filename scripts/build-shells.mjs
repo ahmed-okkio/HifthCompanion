@@ -1,7 +1,7 @@
 // PRD 0016 C5: copy complete prerendered route documents to public/_shell/{buildId}/{locale}/
 // for the service worker to serve cache-first. Fails the build if a listed route is still
 // postponed (its HTML would be an open document waiting for a resume).
-import { readFileSync, rmSync, mkdirSync, copyFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, mkdirSync, copyFileSync, writeFileSync, existsSync, globSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // Visible route -> prerendered file under .next/server/app/{locale}/. Extend per converted route.
@@ -22,9 +22,17 @@ rmSync('public/_shell', { recursive: true, force: true });
 const out = join('public/_shell', buildId);
 const assets = {}; // "{locale}/{file}.html" -> /_next/static URLs that shell boots with
 
+// With a deployment adapter (Vercel), Next writes prerenders under route-cache/{kind}/{hash}/$/ instead.
+function prerendered(path) {
+  if (existsSync(join(app, `${path}.meta`))) return join(app, path);
+  const found = globSync(`.next/server/route-cache/APP_PAGE/*/$/${path}.meta`);
+  if (found.length !== 1) throw new Error(`build-shells: ${found.length} prerenders for ${path}`);
+  return found[0].slice(0, -'.meta'.length);
+}
+
 for (const locale of LOCALES) {
   for (const file of Object.values(ROUTES)) {
-    const src = join(app, locale, file);
+    const src = prerendered(`${locale}/${file}`);
     const meta = JSON.parse(readFileSync(`${src}.meta`, 'utf8'));
     const html = readFileSync(`${src}.html`, 'utf8');
     if (meta.postponed || !html.trimEnd().endsWith('</html>')) {

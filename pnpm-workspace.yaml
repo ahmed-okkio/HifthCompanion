@@ -1,0 +1,16 @@
+# Packages live once in the pnpm store; each worktree only links to them. pnpm turns this off in CI.
+virtualStoreType: global
+overrides:
+  # canvas 2 has no Node 24 binary; fabric works without it in the browser and in SSR.
+  'fabric>canvas': '-'
+allowBuilds:
+  sharp: true
+  unrs-resolver: true
+packageExtensions:
+  # Its types augment 'vitest' without declaring it, which the shared store cannot resolve.
+  '@testing-library/jest-dom':
+    peerDependencies:
+      vitest: '*'
+    peerDependenciesMeta:
+      vitest:
+        optional: true

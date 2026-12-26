@@ -1,7 +1,7 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { test as setup } from '@playwright/test';
 
-setup('authenticate', async ({ page, context }) => {
+setup('authenticate', async ({ page, context, baseURL }) => {
   // Inject a mock auth cookie directly into the context, so middleware picks it up
   // Ensure the user ID is a valid UUID
   const mockUserId = '52345ff6-3348-40d5-b6d8-1234567890ab';
@@ -27,6 +27,7 @@ setup('authenticate', async ({ page, context }) => {
   // Save auth state. Desktop defaults to double page; specs were written against single page,
   // so pin it here (the spread default has its own test in reader_nav.spec.ts).
   const state = await page.context().storageState();
-  state.origins = [{ origin: 'http://localhost:3100', localStorage: [{ name: 'reader-spread-mode', value: '0' }] }];
+  state.origins = [{ origin: baseURL!, localStorage: [{ name: 'reader-spread-mode', value: '0' }] }];
+  mkdirSync('playwright/.auth', { recursive: true }); // absent in a fresh worktree
   writeFileSync('playwright/.auth/user.json', JSON.stringify(state));
 });

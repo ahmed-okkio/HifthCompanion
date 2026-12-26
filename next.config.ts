@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { sep } from "node:path";
 
 // One id per deployment, shared by Next and the client (query-cache buster, PRD 0016 E5).
 // ponytail: commit sha, so local rebuilds of a dirty tree share an id; fine outside prod.
@@ -8,8 +10,16 @@ const buildId =
   process.env.VERCEL_GIT_COMMIT_SHA ??
   (() => { try { return execSync("git rev-parse HEAD").toString().trim(); } catch { return "dev"; } })();
 
+// pnpm's shared store lives outside the project, so Turbopack has to be told it may read it.
+const real = realpathSync(`${__dirname}/node_modules/next`);
+const storeAt = real.indexOf(`${sep}links${sep}`);
+const store = storeAt < 0 ? undefined : real.slice(0, storeAt + 6);
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Without this a lockfile further up (e.g. in the home folder) becomes the workspace root.
+  turbopack: { root: __dirname },
+  ...(store && { experimental: { turbopackAdditionalRoots: { pnpm: { path: store } } } }),
   generateBuildId: () => buildId,
   env: {
     NEXT_PUBLIC_BUILD_ID: buildId,

@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E runs against a production build on its own port: `next dev` recompiles
 // routes mid-run and stalls 10-100s per request under parallel workers.
-const PORT = 3100;
+// One port per checkout, so parallel worktrees can run e2e at once and never reuse each other's server.
+export const PORT = Number(process.env.E2E_PORT) || 3100 + [...__dirname].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 900, 0);
 
 const desktop = {
   ...devices['Desktop Chrome'],
@@ -38,7 +39,7 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `npm run build && npx next start -p ${PORT}`,
+    command: `pnpm build && pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     timeout: 300_000,
     reuseExistingServer: !process.env.CI,

@@ -122,34 +122,28 @@ async function patchOwnProfile(patch: Record<string, unknown>, { signedOutOk = f
 /** The caller's own memorized ranges + onboarding timestamp (empty/null if none). */
 export async function getMyMemorization(): Promise<{
   ranges: MemorizedRange[];
-  weakest: number[];
   onboarded_at: string | null;
 }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { ranges: [], weakest: [], onboarded_at: null };
+  if (!user) return { ranges: [], onboarded_at: null };
 
   const { data, error } = await supabase
     .from('user_hifth')
-    .select('memorized_ranges, weakest_surahs, onboarded_at')
+    .select('memorized_ranges, onboarded_at')
     .eq('user_id', user.id)
     .maybeSingle();
 
   if (error) throw error;
   return {
     ranges: data?.memorized_ranges ?? [],
-    weakest: data?.weakest_surahs ?? [],
     onboarded_at: data?.onboarded_at ?? null,
   };
 }
 
 /** Upsert the caller's own hifth path. Re-validates+normalizes server-side;
- *  user_id is always the caller — client is never trusted for it. Weakest surahs
- *  are clamped to valid surah numbers that actually appear in the saved ranges. */
-export async function saveMemorization(
-  ranges: MemorizedRange[],
-  weakest: number[] = [],
-): Promise<void> {
+ *  user_id is always the caller — client is never trusted for it. */
+export async function saveMemorization(ranges: MemorizedRange[]): Promise<void> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
@@ -157,12 +151,9 @@ export async function saveMemorization(
   if (!validate(ranges)) throw new Error('Invalid memorized ranges');
   const clean = normalize(ranges);
 
-  const memorizedSurahs = new Set(clean.map((r) => r.surah));
-  const weak = [...new Set(weakest)].filter((s) => memorizedSurahs.has(s)).sort((a, b) => a - b);
-
   const now = new Date().toISOString();
   const { error } = await supabase.from('user_hifth').upsert(
-    { user_id: user.id, memorized_ranges: clean, weakest_surahs: weak, onboarded_at: now, updated_at: now },
+    { user_id: user.id, memorized_ranges: clean, onboarded_at: now, updated_at: now },
     { onConflict: 'user_id' },
   );
   if (error) throw error;

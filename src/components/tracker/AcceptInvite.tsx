@@ -67,7 +67,7 @@ export default function AcceptInvite({
           </ActionButton>
           <button
             onClick={() => router.push('/tracker')}
-            disabled={busy}
+            disabled={busy} data-busy={busy || undefined}
             className="btn btn-outline btn-lg"
           >
             {t('accept.decline')}

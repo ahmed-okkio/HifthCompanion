@@ -359,7 +359,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
       {/* On mobile the nav is position:fixed so content starts at top-0;
           --nav-h drives the mobile padding-top via CSS; lg: resets it to 0. */}
       {/* V3 Story 3 — desktop three-region workspace shell:
-            [icon rail 72px + surah sidebar 260px] | flexible workspace | context panel 320px,
+            [icon rail 72px + surah sidebar 288px] | flexible workspace | context panel 320px,
           24px gutters, against the fixed 100dvh app-shell. The left sidebar and the right
           context panel scroll internally; the workspace centers the canvas and does NOT scroll
           (lg:overflow-hidden preserves the no-document-scroll behavior). Mobile is unchanged:
@@ -390,7 +390,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
           <>
             {/* REGION 1 — left navigation + surah sidebar.
                 Icon rail (72px) is an empty placeholder column for now (Story 4 fills it); the
-                surah sidebar (260px) carries the existing SurahNavPanel and its scroll logic. */}
+                surah sidebar (288px) carries the existing SurahNavPanel and its scroll logic. */}
             <div
               className="hidden lg:flex flex-shrink-0 h-full overflow-hidden z-1"
             >
@@ -402,7 +402,7 @@ export default function ReaderShell({ children, user, sets, account = null, lock
               </div>
               {/* Surah sidebar. Hidden, not unmounted: it keeps its scroll position and tab. */}
               <div
-                className={`${listOpen && !testing ? 'flex' : 'hidden'} flex-col flex-shrink-0 w-64 h-full overflow-hidden bg-surface-main shadow-e2`}
+                className={`${listOpen && !testing ? 'flex' : 'hidden'} flex-col flex-shrink-0 w-72 h-full overflow-hidden bg-surface-main shadow-e2`}
               >
                 <SurahNavPanel currentPage={pageNum} topOffset={navHeight} basePath={sharePageBasePath} isSpread={!!spread} markedPages={markedRows} />
               </div>

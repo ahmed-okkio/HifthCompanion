@@ -66,7 +66,7 @@ export function useNotes(setId: string, pageNum: number, initialNotes: Note[] = 
 
   // bodyArg lets a shared composer (spread mode) create against this page without
   // routing through this hook's own newBody state; omitted ⇒ single-panel behavior.
-  const handleCreate = (bodyArg?: string, fabricObjectId?: string | null) => {
+  const handleCreate = (bodyArg?: string, fabricObjectId?: string | null, onFail?: () => void) => {
     const body = (bodyArg ?? newBody).trim();
     if (!body) return;
     // Optimistic: show the note (and clear the input) immediately; reconcile with the server row
@@ -84,6 +84,7 @@ export function useNotes(setId: string, pageNum: number, initialNotes: Note[] = 
           console.error('[NotesPanel] Create error:', error);
           setNotes(prev => prev.filter(n => n.id !== tempId));
           if (bodyArg === undefined) setNewBody(body); // give the text back to retry
+          onFail?.();
           return;
         }
         setNotes(prev => prev.map(n => n.id === tempId ? data : n)); // temp → real row
@@ -92,6 +93,7 @@ export function useNotes(setId: string, pageNum: number, initialNotes: Note[] = 
         fail(err);
         setNotes(prev => prev.filter(n => n.id !== tempId));
         if (bodyArg === undefined) setNewBody(body);
+        onFail?.();
       }
     });
   };

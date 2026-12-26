@@ -307,8 +307,8 @@ test.describe('Notes Panel', () => {
     await expect.poll(async () => (await main.boundingBox())!.width).toBeLessThan(closed);
 
     // Add a note
-    await page.fill('textarea[placeholder="Write a note…"]', 'Test note content');
-    await page.click('button:has-text("Add note")');
+    await page.fill('textarea[placeholder="Write a comment…"]', 'Test note content');
+    await page.click('button:has-text("Add comment")');
 
     // Note appears in list
     await expect(page.locator('text=Test note content')).toBeVisible();
@@ -320,8 +320,8 @@ test.describe('Notes Panel', () => {
     await setupAuthenticatedReader(page, setName);
 
     await openSidePanel(page);
-    await page.fill('textarea[placeholder="Write a note…"]', 'Note to delete');
-    await page.click('button:has-text("Add note")');
+    await page.fill('textarea[placeholder="Write a comment…"]', 'Note to delete');
+    await page.click('button:has-text("Add comment")');
     await expect(page.locator('text=Note to delete')).toBeVisible();
 
     // Hover over the note to reveal delete button
@@ -337,13 +337,13 @@ test.describe('Notes Panel', () => {
     await setupAuthenticatedReader(page, setName);
     await openSidePanel(page);
 
-    await expect(page.locator('textarea[placeholder="Write a note…"]')).toBeVisible();
+    await expect(page.locator('textarea[placeholder="Write a comment…"]')).toBeVisible();
 
     await page.getByTestId('notes-card').getByRole('button', { name: /Hide/ }).click();
-    await expect(page.locator('textarea[placeholder="Write a note…"]')).not.toBeVisible();
+    await expect(page.locator('textarea[placeholder="Write a comment…"]')).not.toBeVisible();
 
     await page.getByTestId('notes-card').getByRole('button', { name: /Show/ }).click();
-    await expect(page.locator('textarea[placeholder="Write a note…"]')).toBeVisible();
+    await expect(page.locator('textarea[placeholder="Write a comment…"]')).toBeVisible();
   });
 });
 

@@ -42,7 +42,7 @@ export default function SettingsPage() {
             </SettingsSection>
             </div>
             <SettingsSection labelKey="settings.sectionHifth">
-              <ProfileClient key={JSON.stringify([d.ranges, d.weakest])} initialRanges={d.ranges} initialWeakest={d.weakest} />
+              <ProfileClient key={JSON.stringify(d.ranges)} initialRanges={d.ranges} />
             </SettingsSection>
           </div>
         )}

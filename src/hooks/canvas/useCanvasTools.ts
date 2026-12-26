@@ -337,8 +337,10 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
         setLinking(false);
         return;
       }
+      const isNew = !(hit as fabric.Object & { id?: string }).id;
       const fabricObjectId = ensureObjectId(hit);
-      void saveNow(); // persist the freshly-stamped id so reconcile sees it present
+      if (isNew) commit(true); // marks the page dirty, or saveNow skips and the id is lost
+      void saveNow();
       window.dispatchEvent(new CustomEvent('hifth:note-link-picked', {
         detail: { setId: selectedSetId, pageNum, fabricObjectId },
       }));
@@ -362,7 +364,7 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
       ring.remove();
       hint.remove();
     };
-  }, [linking, selectedSetId, pageNum, saveNow, fabricRef]);
+  }, [linking, selectedSetId, pageNum, commit, saveNow, fabricRef]);
 
   // Highlighter cursor: same disc as the eraser, filled with the live colour + opacity so the
   // pointer previews the mark it lays down.
@@ -439,7 +441,8 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
       if (activeTool === 'underline') {
         shape = new fabric.Line([startX, startY, startX, startY], { stroke: activeColor, strokeWidth: 2, selectable: false, hasBorders: false, hasControls: false });
       }
-      if (shape) { canvas.add(shape); }
+      // Id before add: every snapshot and save carries what a quick note binds to.
+      if (shape) { ensureObjectId(shape); canvas.add(shape); }
     };
 
     const handleMouseMove = (opt: fabric.IEvent) => {
@@ -462,7 +465,10 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
         if (obj.type === 'rect') tooSmall = (obj.width ?? 0) < 2 || (obj.height ?? 0) < 2;
         else if (obj.type === 'line') tooSmall = Math.abs((obj.x2 ?? 0) - (obj.x1 ?? 0)) < 2 && Math.abs((obj.y2 ?? 0) - (obj.y1 ?? 0)) < 2;
         if (tooSmall) { canvas.remove(shape); }
-        else { commit(true); void saveNow(); }
+        else {
+          commit(true); void saveNow();
+          canvas.fire('mark:created', { target: shape });
+        }
         shape = null;
       }
     };

@@ -35,17 +35,17 @@ export default function NotesThread({
   return (
     <div className="flex flex-col gap-2">
       <SectionTitle trailing={notes.length > 0 && <span className="badge badge-muted">{fmtNum(notes.length)}</span>}>
-        {t('notes.title')}
+        {t('thread.title')}
       </SectionTitle>
       <div className="flex gap-2 items-end">
         <input value={body} onChange={(e) => setBody(e.target.value)}
                onKeyDown={(e) => e.key === 'Enter' && handlePost()}
-               placeholder={t('notes.placeholder')} className="input flex-1" />
+               placeholder={t('thread.placeholder')} className="input flex-1" />
         <ActionButton onClick={handlePost} disabled={!body.trim() || busy} className="btn btn-primary btn-lg">
           {t('notes.post')}
         </ActionButton>
       </div>
-      {notes.length === 0 && <EmptyState>{t('notes.empty')}</EmptyState>}
+      {notes.length === 0 && <EmptyState>{t('thread.empty')}</EmptyState>}
       <PagedList items={notes} loadMoreLabel={t('grade.loadMore')} render={(n) => <NoteCard key={n.id} note={n} />} />
     </div>
   );

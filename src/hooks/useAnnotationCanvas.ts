@@ -8,6 +8,7 @@ import { CanvasHistory } from '@/lib/canvasHistory';
 import { getToolCursor } from '@/lib/canvasTools';
 import type { MarkColors } from '@/lib/markedPages';
 
+import { ensureObjectId } from '@/lib/canvasHistory';
 import { useToolState, useCanvasTools, type ToolState } from './canvas/useCanvasTools';
 import { useCanvasViewport } from './canvas/useCanvasViewport';
 import { useCanvasPersistence, lockMark } from './canvas/useCanvasPersistence';
@@ -170,6 +171,10 @@ export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet =
         persistence.commitRef.current();
         void persistence.saveNowRef.current();
       };
+      // Before the stroke is added, so every snapshot and save carries the id a quick note binds to.
+      canvas.on('before:path:created' as string, (e: fabric.IEvent) => {
+        ensureObjectId((e as fabric.IEvent & { path: fabric.Object }).path);
+      });
       canvas.on('path:created', handleCompletedDraw);
       canvas.on('object:modified', () => { persistence.commitRef.current(); persistence.scheduleSaveRef.current(); });
       canvas.on('object:removed', () => { persistence.commitRef.current(); persistence.scheduleSaveRef.current(); });

@@ -16,8 +16,8 @@ import type { MemorizedRange } from '@/types';
 export default function OnboardingPage() {
   const { t } = useI18n();
 
-  const onSave = async (ranges: MemorizedRange[], weakest: number[]) => {
-    await saveMemorization(ranges, weakest);
+  const onSave = async (ranges: MemorizedRange[]) => {
+    await saveMemorization(ranges);
     window.location.assign(safeNext(new URLSearchParams(location.search).get('next')));
   };
 

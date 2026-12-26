@@ -55,6 +55,29 @@ export function useNoteFocus(setId: string, pages: number[], onReveal?: () => vo
   return { listRef, highlighted };
 }
 
+/** A note typed beside a fresh mark (QuickNote). The panel owns the list, so it does the
+ *  optimistic create; `handled` tells the sender someone took it. */
+export interface NoteAdd {
+  setId: string; pageNum: number; body: string; fabricObjectId: string;
+  onFail: () => void; handled?: boolean;
+}
+
+export function useNoteAdd(setId: string, pages: number[], add: (d: NoteAdd) => void) {
+  const addRef = useRef(add);
+  useEffect(() => { addRef.current = add; });
+  const key = pages.join(',');
+  useEffect(() => {
+    const onAdd = (e: Event) => {
+      const d = (e as CustomEvent<NoteAdd>).detail;
+      if (d.setId !== setId || !key.split(',').includes(String(d.pageNum))) return;
+      d.handled = true;
+      addRef.current(d);
+    };
+    window.addEventListener('hifth:note-add', onAdd);
+    return () => window.removeEventListener('hifth:note-add', onAdd);
+  }, [setId, key]);
+}
+
 /** Panel → badge (D5): selecting a bound note flashes its badge on the canvas. */
 export function flashBadge(setId: string, pageNum: number, fabricObjectId?: string | null) {
   if (!fabricObjectId) return;
@@ -73,6 +96,7 @@ export default function NotesPanel({ setId, pageNum, initialNotes, readOnly = fa
   // existing note's id waits. null = not linking.
   const [linkTarget, setLinkTarget] = useState<'draft' | string | null>(null);
   const { listRef, highlighted } = useNoteFocus(setId, [pageNum], () => setCollapsed(false));
+  useNoteAdd(setId, readOnly ? [] : [pageNum], d => handleCreate(d.body, d.fabricObjectId, d.onFail));
 
   const startLink = (target: 'draft' | string) => {
     setLinkTarget(target);

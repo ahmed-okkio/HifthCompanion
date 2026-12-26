@@ -115,7 +115,7 @@ export default function PushToggle() {
       <span className="text-sm font-medium text-primary">{t('push.label')}</span>
       <button
         onClick={enabled ? disable : enable}
-        disabled={busy}
+        disabled={busy} data-busy={busy || undefined}
         className="btn btn-outline btn-lg self-start"
       >
         {enabled ? t('push.disable') : t('push.enable')}

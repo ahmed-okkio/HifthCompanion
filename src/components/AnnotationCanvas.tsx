@@ -22,6 +22,7 @@ import SetsCard from '@/components/SetsCard';
 import ViewControls from '@/components/ViewControls';
 import { SETS_ENABLED } from '@/lib/features';
 import NoteBadgeLayer from '@/components/NoteBadgeLayer';
+import QuickNote from '@/components/QuickNote';
 import { useAnnotationCanvas, type ToolState } from '@/hooks/useAnnotationCanvas';
 import { useGoToPage } from '@/hooks/useGoToPage';
 import { useI18n } from '@/components/I18nProvider';
@@ -307,6 +308,7 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
+                    <QuickNote fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
                     {canvasReady && <RecallCover page={pageNum} />}
                   </div>
                 </PageDisplayFrame>
@@ -342,6 +344,7 @@ function AnnotationCanvasInner(
                     {/* eslint-disable-next-line shadcn/no-inline-styles -- Fabric rewrites this element's inline style; keep ours inline alongside */}
                     <canvas ref={canvasRef} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%' }} />
                     <NoteBadgeLayer fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
+                    <QuickNote fabricRef={fabricRef} setId={selectedSetId} pageNum={pageNum} canvasReady={canvasReady} />
                     {canvasReady && <RecallCover page={pageNum} />}
                   </div>
                 </PageDisplayFrame>

@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
 
             <button
               onClick={handleSend}
-              disabled={loading || !email}
+              disabled={loading || !email} data-busy={loading || undefined}
               className="btn btn-primary w-full min-h-11 text-body mt-1"
             >
               {loading ? t('auth.sending') : t('auth.sendResetAction')}

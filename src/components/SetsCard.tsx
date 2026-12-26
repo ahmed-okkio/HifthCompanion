@@ -93,7 +93,7 @@ export default function SetsCard({ user, sets, selectedSetId, saving, onSetChang
                 />
                 {error && <p className="text-meta text-danger">{error}</p>}
                 <div className="flex gap-2">
-                  <button onClick={handleCreate} disabled={!name.trim() || busy}
+                  <button onClick={handleCreate} disabled={!name.trim() || busy} data-busy={busy || undefined}
                           className="btn btn-primary btn-sm flex-1">
                     {t('common.create')}
                   </button>

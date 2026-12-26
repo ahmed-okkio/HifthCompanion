@@ -66,7 +66,7 @@ export default function ResetPasswordPage() {
 
               <button
                 onClick={handleSave}
-                disabled={loading || !password || hasSession !== true}
+                disabled={loading || !password || hasSession !== true} data-busy={loading || undefined}
                 className="btn btn-primary w-full min-h-11 text-body mt-1"
               >
                 {loading ? t('auth.saving') : t('auth.saveAction')}

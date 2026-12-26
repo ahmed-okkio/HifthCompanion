@@ -18,7 +18,7 @@ test('a collaborator edits the shared set; page turns keep the canvas and the vi
   await expect(page.getByText(name)).toBeVisible();
   await expect(page.locator('[title="Click to jump to page"]')).toHaveText('5');
   await expect(page.locator('.upper-canvas')).toBeVisible();
-  await expect(page.getByPlaceholder('Write a note…')).toBeVisible();
+  await expect(page.getByPlaceholder('Write a comment…')).toBeVisible();
 
   await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
   const next = page.locator('button[aria-label="Next page"]:visible');
@@ -35,15 +35,15 @@ test('an offline note write on share shows the offline error and is not applied 
   guardConsole(page, /You're offline|ERR_INTERNET_DISCONNECTED|Failed to load resource|Failed to fetch/);
   const { id } = await seedShare(page.request, 'collaborator');
   await page.goto(`/share/${id}/3`);
-  const box = page.getByPlaceholder('Write a note…');
+  const box = page.getByPlaceholder('Write a comment…');
   await expect(box).toBeVisible();
-  await expect(page.getByText('No notes yet.')).toBeVisible();
+  await expect(page.getByText('No comments yet.')).toBeVisible();
 
   await context.setOffline(true);
   await box.fill('offline note');
-  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.getByRole('button', { name: 'Add comment' }).click();
   await expect(page.getByText("You're offline. This change was not saved.")).toBeVisible();
-  await expect(page.getByText('No notes yet.')).toBeVisible(); // rolled back
+  await expect(page.getByText('No comments yet.')).toBeVisible(); // rolled back
   await expect(box).toHaveValue('offline note'); // draft given back
   await context.setOffline(false);
 });
@@ -56,7 +56,7 @@ test('[SEC] a user without access sees not found, not the set (C3)', async ({ pa
   await expect(page.getByText(/not found|404/i).first()).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
   await expect(page.locator('.upper-canvas')).toHaveCount(0);
-  await expect(page.getByPlaceholder('Write a note…')).toHaveCount(0);
+  await expect(page.getByPlaceholder('Write a comment…')).toHaveCount(0);
 });
 
 test('/shared lists sets shared with me, linking to the share route', async ({ page }) => {

@@ -78,7 +78,7 @@ export default function NotifyBanner() {
         <span className="font-semibold text-body">{t('notify.title')}</span>
         <span className="text-muted text-small">{t('notify.body')}</span>
       </div>
-      <button onClick={enable} disabled={busy} className="btn btn-primary">
+      <button onClick={enable} disabled={busy} data-busy={busy || undefined} className="btn btn-primary">
         {t('notify.action')}
       </button>
       <button

@@ -18,17 +18,15 @@ const save = guarded(qk.wird, guarded(qk.me, saveMemorization));
 
 export default function ProfileClient({
   initialRanges,
-  initialWeakest,
 }: {
   initialRanges: MemorizedRange[];
-  initialWeakest: number[];
 }) {
   const { t } = useI18n();
   const totals = rangesTotals(initialRanges);
   const [editing, setEditing] = useState(false);
 
-  const onSave = async (ranges: MemorizedRange[], weakest: number[]) => {
-    await save(ranges, weakest);
+  const onSave = async (ranges: MemorizedRange[]) => {
+    await save(ranges);
   };
 
   return (
@@ -40,7 +38,6 @@ export default function ProfileClient({
         </div>
       ) : <MemorizationEditor
         initialRanges={initialRanges}
-        initialWeakest={initialWeakest}
         saveLabel={t('common.save')}
         savedLabel={t('profile.saved')}
         onSave={onSave}

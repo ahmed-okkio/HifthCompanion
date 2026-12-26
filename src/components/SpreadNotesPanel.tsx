@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Note } from '@/types';
 import { useNotes } from '@/hooks/useNotes';
 import NoteItem from '@/components/NoteItem';
-import { flashBadge, useNoteFocus } from '@/components/NotesPanel';
+import { flashBadge, useNoteAdd, useNoteFocus } from '@/components/NotesPanel';
 import PanelCard, { PanelIcon, ICON_PATHS } from '@/components/PanelCard';
 import { useI18n } from '@/components/I18nProvider';
 
@@ -38,6 +38,8 @@ export default function SpreadNotesPanel({ setId, pages, initialNotes, readOnly 
     // A draft may land on empty page area (places it on that page, unbound); relink may not.
     window.dispatchEvent(new CustomEvent('hifth:note-link-start', { detail: { setId, allowEmpty: target === 'draft' } }));
   };
+
+  useNoteAdd(setId, readOnly ? [] : pages, d => hookFor(d.pageNum).handleCreate(d.body, d.fabricObjectId, d.onFail));
 
   // Canvas reports the picked annotation (with its page); apply to the pending target.
   useEffect(() => {

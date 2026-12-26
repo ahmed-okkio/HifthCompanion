@@ -51,7 +51,7 @@ describe('NotesPanel', () => {
 
   it('shows empty state when no notes', () => {
     render(<NotesPanel {...defaultProps} />);
-    expect(screen.getByText(/No notes yet/)).toBeDefined();
+    expect(screen.getByText(/No comments yet/)).toBeDefined();
   });
 
   it('renders existing notes', () => {
@@ -64,8 +64,8 @@ describe('NotesPanel', () => {
     vi.mocked(notesService.createNote).mockResolvedValue({ data: newNote, error: null });
 
     render(<NotesPanel {...defaultProps} />);
-    fireEvent.change(screen.getByPlaceholderText(/Write a note/), { target: { value: 'New note' } });
-    fireEvent.click(screen.getByText('Add note'));
+    fireEvent.change(screen.getByPlaceholderText(/Write a comment/), { target: { value: 'New note' } });
+    fireEvent.click(screen.getByText('Add comment'));
 
     await waitFor(() => {
       expect(notesService.createNote).toHaveBeenCalledWith('set-1', 1, 'New note', undefined, undefined, undefined);
@@ -75,7 +75,7 @@ describe('NotesPanel', () => {
 
   it('does not create note with empty body', () => {
     render(<NotesPanel {...defaultProps} />);
-    fireEvent.click(screen.getByText('Add note'));
+    fireEvent.click(screen.getByText('Add comment'));
     expect(notesService.createNote).not.toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe('NotesPanel', () => {
     render(<NotesPanel {...defaultProps} initialNotes={[makeNote()]} readOnly />);
     expect(screen.queryByText('Edit')).toBeNull();
     expect(screen.queryByText('Delete')).toBeNull();
-    expect(screen.queryByPlaceholderText(/Write a note/)).toBeNull();
+    expect(screen.queryByPlaceholderText(/Write a comment/)).toBeNull();
   });
 
   it('updates note text on save', async () => {

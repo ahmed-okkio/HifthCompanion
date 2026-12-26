@@ -36,5 +36,5 @@ export async function seedSet(request: APIRequestContext, name: string, userId =
 
 /** Desktop reader: Notes and Share stay closed until asked for. */
 export async function openSidePanel(page: Page) {
-  await page.getByTestId('context-panel').getByRole('button', { name: 'Notes', exact: true }).click();
+  await page.getByTestId('context-panel').getByRole('button', { name: 'Comments', exact: true }).click();
 }

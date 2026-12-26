@@ -171,7 +171,7 @@ export default function TeacherStudent({
             { key: 'agenda', label: t('agenda.tab') },
             { key: 'sessions', label: t('sessions.tabSessions') },
             { key: 'homework', label: t('homework.title') },
-            { key: 'notes', label: t('notes.title') },
+            { key: 'notes', label: t('thread.title') },
             ...(isMobile ? [] : [{ key: 'settings', label: t('common.settings') }]),
           ]}
           active={tab}

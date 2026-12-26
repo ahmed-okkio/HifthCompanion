@@ -73,7 +73,7 @@ export default function LoginPage() {
 
             <button
               onClick={handleLogin}
-              disabled={loading}
+              disabled={loading} data-busy={loading || undefined}
               className="btn btn-primary w-full min-h-11 text-body mt-1"
             >
               {loading ? (

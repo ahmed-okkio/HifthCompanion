@@ -389,7 +389,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // Notes sit in the tool picker; their sheet slides in.
     await page.getByRole('button', { name: 'Tools' }).click();
     const notesBtn = page.getByTestId('notes-card-button');
-    await expect(notesBtn).toHaveText('Notes');
+    await expect(notesBtn).toHaveText('Comments');
     await expect(page.getByTestId('notes-card-sheet')).not.toBeInViewport();
     await notesBtn.click();
     await expect(page.getByTestId('notes-card-sheet')).toBeInViewport();

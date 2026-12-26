@@ -8,12 +8,10 @@ import { juzToRanges, normalize, subtractRanges } from '@/lib/memorization';
 import { SectionTitle, SurahCombobox, NumberStepper, Chevron, Icon } from '@/components/tracker/ui';
 
 /**
- * Three-step memorization editor (PRD 0008, revised UX).
+ * Two-step memorization editor (PRD 0008, revised UX).
  *  Step 1: tap the juz you've memorized *completely* (lit/unlit grid).
  *  Step 2: add any extra surahs + ayah ranges (partials outside a full juz).
- *  Step 3: mark your weakest surahs (from the ones you just declared memorized).
- *  Saved ranges = union(selected juz) + the added ranges; weakest = a subset of
- *  those surahs. Pure editor — parents mount it and supply saveLabel + onSave.
+ *  Saved ranges = union(selected juz) + the added ranges. Pure editor — parents mount it and supply saveLabel + onSave.
  */
 
 const juzUnion = (juz: Set<number>): MemorizedRange[] =>
@@ -31,14 +29,12 @@ const fullyMemorizedJuz = (ranges: MemorizedRange[]): Set<number> => {
 
 export default function MemorizationEditor({
   initialRanges,
-  initialWeakest = [],
   onSave,
   saveLabel,
   savedLabel,
 }: {
   initialRanges: MemorizedRange[];
-  initialWeakest?: number[];
-  onSave: (ranges: MemorizedRange[], weakest: number[]) => void | Promise<void>;
+  onSave: (ranges: MemorizedRange[]) => void | Promise<void>;
   saveLabel: string;
   /** When set, the save button flashes this (with a check) for ~2s after a
    *  successful save, then animates back to `saveLabel`. */
@@ -47,14 +43,13 @@ export default function MemorizationEditor({
   const { t, locale, fmtNum } = useI18n();
   const rtl = locale === 'ar';
 
-  const LAST_STEP = 2;
+  const LAST_STEP = 1;
   const [step, setStep] = useState(0);
   // Prefill: full juz from the saved ranges; extras = whatever's left over.
   const [selected, setSelected] = useState<Set<number>>(() => fullyMemorizedJuz(initialRanges));
   const [extras, setExtras] = useState<MemorizedRange[]>(() =>
     subtractRanges(normalize(initialRanges), juzUnion(fullyMemorizedJuz(initialRanges)))
   );
-  const [weakest, setWeakest] = useState<Set<number>>(() => new Set(initialWeakest));
 
   const [surah, setSurah] = useState(0);
   const [from, setFrom] = useState(1);
@@ -75,26 +70,10 @@ export default function MemorizationEditor({
     return a === b ? a : `${a} – ${b}`;
   };
 
-  // Surahs the user has declared memorized — the pool step 3 picks weakest from.
-  const memorizedSurahs = [
-    ...new Set(normalize([...juzUnion(selected), ...extras]).map((r) => r.surah)),
-  ].sort((a, b) => a - b);
-
-  // Step-3 dropdown: only offer memorized surahs not already marked weak.
-  const weakOptions = memorizedSurahs.filter((s) => !weakest.has(s));
-
   // Step-2 dropdown: hide surahs already added as extras.
   const extraOptions = Array.from({ length: TOTAL_SURAHS }, (_, i) => i + 1).filter(
     (s) => !extras.some((r) => r.surah === s),
   );
-
-  const addWeak = (s: number) => setWeakest((prev) => new Set(prev).add(s));
-  const removeWeak = (s: number) =>
-    setWeakest((prev) => {
-      const next = new Set(prev);
-      next.delete(s);
-      return next;
-    });
 
   const toggleJuz = (j: number) =>
     setSelected((prev) => {
@@ -130,10 +109,7 @@ export default function MemorizationEditor({
     setSaving(true);
     setError('');
     try {
-      const ranges = normalize([...juzUnion(selected), ...extras]);
-      const memSet = new Set(ranges.map((r) => r.surah));
-      const weak = [...weakest].filter((s) => memSet.has(s));
-      await onSave(ranges, weak);
+      await onSave(normalize([...juzUnion(selected), ...extras]));
       if (savedLabel) {
         setJustSaved(true);
         setTimeout(() => setJustSaved(false), 2000);
@@ -278,55 +254,6 @@ export default function MemorizationEditor({
             </div>
           </div>
 
-          {/* ── Step 3: weakest surahs ───────────────────────────────────── */}
-          <div className={pane(2)} inert={step !== 2}>
-            <div className="flex flex-col gap-2">
-              <h2 className="text-body font-bold text-primary">
-                {t('memorization.step3Title')}
-              </h2>
-              <p className="text-body text-secondary">
-                {t('memorization.step3Hint')}
-              </p>
-              {memorizedSurahs.length === 0 ? (
-                <p className="text-body mt-1 text-muted">
-                  {t('memorization.step3Empty')}
-                </p>
-              ) : (
-                <>
-                  <div className="mt-1 lg:max-w-60">
-                    <SurahCombobox
-                      value={0}
-                      onChange={(s) => s && addWeak(s)}
-                      locale={locale}
-                      placeholder={t('homework.searchSurah')}
-                      surahs={weakOptions}
-                    />
-                  </div>
-
-                  {weakest.size > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {[...weakest].sort((a, b) => a - b).map((s) => (
-                        <span
-                          key={s}
-                          className="badge gap-1 ps-3 pe-1 text-small font-medium bg-danger-muted text-danger"
-                        >
-                          {getSurahName(s, locale)}
-                          <button
-                            type="button"
-                            aria-label={t('memorization.remove')}
-                            onClick={() => removeWeak(s)}
-                            className="flex items-center justify-center size-8 max-lg:size-11 rounded-full"
-                          >
-                            <Icon name="x" size={16} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
@@ -357,6 +284,8 @@ export default function MemorizationEditor({
             type="button"
             onClick={save}
             disabled={saving || justSaved}
+            data-busy={saving || undefined}
+            data-done={justSaved || undefined}
             className={`btn btn-primary btn-lg ms-auto transition-colors duration-(--duration-normal) ease-out ${saving ? 'opacity-60' : 'opacity-100'} ${justSaved ? 'bg-success border-success' : ''}`}
           >
             {saving ? (

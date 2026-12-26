@@ -156,7 +156,7 @@ export default function ReminderSheet({ start, onClose }: { start: ReminderSheet
             aria-label={t('wird.reminder.timeLabel')} className="w-auto min-h-10"
           />
         </div>
-        <button ref={primaryRef} type="button" className="btn btn-primary btn-tall" onClick={enable} disabled={phase === 'busy'}>
+        <button ref={primaryRef} type="button" className="btn btn-primary btn-tall" onClick={enable} disabled={phase === 'busy'} data-busy={phase === 'busy' || undefined}>
           {phase === 'busy' ? <span className="spinner" aria-hidden /> : null}
           {t('wird.reminder.remindAt', { t: shown })}
         </button>
@@ -165,7 +165,7 @@ export default function ReminderSheet({ start, onClose }: { start: ReminderSheet
             {t('wird.reminder.enableError')}
           </span>
         )}
-        <button type="button" className="btn btn-ghost btn-lg -mt-2" onClick={notNow} disabled={phase === 'busy'}>
+        <button type="button" className="btn btn-ghost btn-lg -mt-2" onClick={notNow} disabled={phase === 'busy'} data-busy={phase === 'busy' || undefined}>
           {t('wird.reminder.notNow')}
         </button>
       </>

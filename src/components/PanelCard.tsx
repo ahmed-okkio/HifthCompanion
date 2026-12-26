@@ -57,6 +57,6 @@ export function PanelIcon({ d }: { d: string }) {
 
 export const ICON_PATHS = {
   layers: 'm12 2 9 4.9-9 4.9-9-4.9L12 2zm-9 9.8 9 4.9 9-4.9M3 16.7l9 4.9 9-4.9',
-  note: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z',
+  note: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   share: 'M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13',
 } as const;

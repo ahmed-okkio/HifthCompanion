@@ -42,6 +42,17 @@ test('a bookmark set on one device shows on another, which jumps to it', async (
   await expect(ribbon(a)).toHaveCount(0);
   await expect.poll(() => savedPages(a, id)).toEqual([293]);
 
+  // Spread: the ribbon lies beside the fold, never across it, on the side of the bookmarked page.
+  for (const [url, later] of [['/reader/11-12', true], ['/reader/401-402', false]] as const) {
+    await a.goto(url);
+    await a.waitForSelector('[data-canvas-ready="true"]');
+    const r = (await ribbon(a).locator('span').boundingBox())!;
+    const f = (await a.locator('[data-page-column] [dir="ltr"].overflow-hidden').boundingBox())!;
+    const fold = f.x + f.width / 2;
+    if (later) expect(r.x + r.width).toBeLessThan(fold - 2);
+    else expect(r.x).toBeGreaterThan(fold + 2);
+  }
+
   // Other device: the ribbon jumps there, and opening the mushaf lands there too.
   await b.goto('/reader/10');
   await ribbon(b).click();
@@ -106,6 +117,22 @@ test('moving the bookmark can be undone; the ribbon hangs from the page without 
   await expectScaled();
   await ribbon(page).click();
   await expect(page).toHaveURL(/\/reader\/5$/);
+});
+
+test('the ribbon appears with the page, not before it', async ({ page, context }) => {
+  guardConsole(page, /fonts\.gstatic\.com|net::ERR_FAILED/);
+  const id = await asNewUser(context);
+  await page.goto('/reader/5');
+  await toggle(page).click();
+  await expect.poll(() => savedPages(page, id)).toEqual([5]);
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route('**/quran-pages/040.png', async (route) => { await held; await route.continue(); });
+  await page.goto('/reader/40', { waitUntil: 'domcontentloaded' });
+  await expect(ribbon(page)).toBeAttached();
+  await expect(ribbon(page)).toBeHidden();
+  release();
+  await expect(ribbon(page)).toBeVisible();
 });
 
 test('on a phone the ribbon stays clear of the buttons under the page', async ({ page, context }) => {

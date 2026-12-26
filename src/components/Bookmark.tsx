@@ -33,8 +33,8 @@ export function BookmarkButton({ pages, basePath }: { pages: number[]; basePath?
 
 /**
  * Ribbon hanging off the mushaf's bottom edge while the bookmark is on another page; tap to jump.
- * Sits on the inside edge (odd pages are right-hand, so their inside is the left), or on the
- * centre fold of a spread. Below lg a row of buttons sits right under the page, so there it hangs
+ * Sits on the inside edge (odd pages are right-hand, so their inside is the left), or just
+ * beside the centre fold of a spread. Below lg a row of buttons sits right under the page, so there it hangs
  * from the legend instead, over the page's empty bottom margin, and ends above the buttons. The parent must be `relative`, hug the page and not clip.
  */
 export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?: string }) {
@@ -43,14 +43,17 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
   const spread = pages.length > 1;
   const { goToPage } = useGoToPage({ basePath, isSpread: spread });
   if (pinned === null || pages.includes(pinned)) return null;
+  // Never on the fold itself: as in a bound book, it lies on one page, toward the bookmarked one (later pages are leftward).
+  const later = pinned > pages[0];
   const label = t('reader.goToBookmark', { n: pinned });
   return (
     // Spans the page's width so cqw units scale the ribbon with it (capped at the gap above the zoom row).
     // 3% of one page in both views; a spread is two pages plus 40px of arrow gutter each side.
     // ltr: left/right follow the printed page, not the UI language.
+    // Hidden while a page beside it is still loading, so it never hangs from a blank sheet.
     <div
       dir="ltr"
-      className={`@container pointer-events-none absolute inset-x-0 top-full z-5 flex ${
+      className={`@container pointer-events-none absolute inset-x-0 top-full z-5 flex transition-opacity duration-350 [:has(.page-display-frame:not([data-canvas-ready]))>&]:invisible [:has(.page-display-frame:not([data-canvas-ready]))>&]:opacity-0 ${
         spread ? 'justify-center' : pages[0] % 2 ? 'justify-start' : 'justify-end'
       }`}
     >
@@ -61,7 +64,7 @@ export function BookmarkRibbon({ pages, basePath }: { pages: number[]; basePath?
         title={label}
         onClick={() => { void goToPage(pinned); }}
         className={`group pointer-events-auto flex h-11 w-11 cursor-pointer drop-shadow-sm ${spread ? '' : 'max-lg:-mt-9.75'} ${
-          spread ? 'justify-center' : pages[0] % 2 ? 'justify-start pl-[min(3.5cqw,16px)]' : 'justify-end pr-[min(3.5cqw,16px)]'
+          spread ? (later ? '-translate-x-1/2 justify-end pr-[min(1.75cqw,16px)]' : 'translate-x-1/2 justify-start pl-[min(1.75cqw,16px)]') : pages[0] % 2 ? 'justify-start pl-[min(3.5cqw,16px)]' : 'justify-end pr-[min(3.5cqw,16px)]'
         }`}
       >
         <span

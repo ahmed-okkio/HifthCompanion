@@ -307,19 +307,17 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     });
     expect(rowFits, 'toolbar row must not overflow horizontally').toBe(true);
 
-    // The common tools are one tap; the rest sit under More, which shows the one held.
+    // Tools sit in a pop-up; picking one closes it and the button shows what is held.
     // JS-dispatch the triggers (the Next dev indicator overlaps the leftmost button in dev).
     const tap = (label: string) => page.evaluate((l) => (document.querySelector(`[data-testid="mobile-annotation-bar"] button[aria-label="${l}"]`) as HTMLButtonElement)?.click(), label);
     const tool = () => page.evaluate(() => (window as unknown as { __annotationTool?: string }).__annotationTool);
     await expect.poll(tool).toBe('highlighter');
-    await tap('Eraser');
-    await expect.poll(tool).toBe('eraser');
-    await tap('More');
+    await tap('Tools');
     await expect(page.getByRole('menu', { name: 'Tools' })).toBeVisible();
-    await tap('Underline');
+    await tap('Eraser');
     await expect(page.getByRole('menu', { name: 'Tools' })).toBeHidden();
-    await expect.poll(tool).toBe('underline');
-    await expect(page.getByRole('button', { name: 'More', exact: true })).toContainText('Underline');
+    await expect.poll(tool).toBe('eraser');
+    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Eraser');
 
     // Color popover opens and shows the preset swatches.
     await page.evaluate(() => (document.querySelector('button[aria-label="Color"]') as HTMLButtonElement)?.click());
@@ -342,9 +340,9 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     });
     await expect.poll(async () => Math.max(...await edges())).toBeLessThanOrEqual(2);
 
-    const pen = page.getByRole('button', { name: 'Pen', exact: true });
-    await pen.click();
-    await expect(pen).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Tools' }).click();
+    await page.getByRole('button', { name: 'Pen', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Pen');
   });
 
   test('while marking, one finger draws and two zoom the page without leaving a stroke', async ({ page }) => {
@@ -456,8 +454,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByTestId('sets-card-button')).toHaveCount(0);
     await expect(page.locator('#set-picker-top')).toHaveCount(0);
 
-    // Notes sit under More; their sheet slides in.
-    await page.getByRole('button', { name: 'More', exact: true }).click();
+    // Notes sit in the tool pop-up; their sheet slides in.
+    await page.getByRole('button', { name: 'Tools' }).click();
     const notesBtn = page.getByTestId('notes-card-button');
     await expect(notesBtn).toHaveText('Comments');
     await expect(page.getByTestId('notes-card-sheet')).not.toBeInViewport();

@@ -97,9 +97,10 @@ type PreviewRow = Pick<Homework, 'surah' | 'ayah_start' | 'ayah_end' | 'page_sta
 
 /**
  * Human "action target" for a whole prescription group, e.g.
- *   - single surah:   "Al-Baqara 1-20"  (whole surah → "1-286")
- *   - multiple surahs: "Al-Baqara - An-Nisa"
- *   - page-only rows:  "Juz 30" / "Juz 28-30"
+ *   - single surah:  "Al-Baqara 1-20"  (whole surah → "1-286")
+ *   - several:       "Al-Hujuraat - Al-Hadid" for a consecutive run of whole surahs,
+ *                    otherwise listed: "Al-Faatiha, Al-Mulk, Al-Jinn 1-5"
+ *   - page-only rows: "Juz 30" / "Juz 28-30"
  * The caller prepends the verb (Memorize / Review) and supplies the localized
  * word for "Juz". Pure — no i18n dependency.
  */
@@ -108,24 +109,54 @@ export function homeworkTarget(
   locale: 'en' | 'ar',
   juzWord: string,
 ): string {
-  const withSurah = items.filter((h) => h.surah);
+  const withSurah = items.filter((h) => h.surah).sort((a, b) => a.surah! - b.surah!);
+  const paged = items.filter((h) => !h.surah);
+  const parts: string[] = [];
 
-  if (withSurah.length === 0) {
-    const js = getJuzForPage(Math.min(...items.map((h) => h.page_start)));
-    const je = getJuzForPage(Math.max(...items.map((h) => h.page_end)));
-    return js === je ? `${juzWord} ${js}` : `${juzWord} ${js}-${je}`;
+  if (paged.length > 0) {
+    const js = getJuzForPage(Math.min(...paged.map((h) => h.page_start)));
+    const je = getJuzForPage(Math.max(...paged.map((h) => h.page_end)));
+    parts.push(js === je ? `${juzWord} ${js}` : `${juzWord} ${js}-${je}`);
   }
 
-  if (withSurah.length === 1) {
-    const h = withSurah[0];
+  const span = (h: PreviewRow) => {
     const name = getSurahName(h.surah!, locale);
     const start = h.ayah_start ?? 1;
     const end = h.ayah_end ?? AYAH_COUNTS[h.surah!] ?? start;
     return end !== start ? `${name} ${start}-${end}` : `${name} ${start}`;
-  }
+  };
+  if (items.length === 1 && withSurah.length === 1) return span(withSurah[0]);
 
-  const surahs = withSurah.map((h) => h.surah!).sort((a, b) => a - b);
-  return `${getSurahName(surahs[0], locale)} - ${getSurahName(surahs[surahs.length - 1], locale)}`;
+  for (let i = 0; i < withSurah.length; i++) {
+    const h = withSurah[i];
+    if (h.ayah_start != null) { parts.push(span(h)); continue; }
+    let last = h.surah!;
+    while (withSurah[i + 1]?.ayah_start === null && withSurah[i + 1].surah === last + 1) { last++; i++; }
+    const name = getSurahName(h.surah!, locale);
+    parts.push(last === h.surah ? name : `${name} - ${getSurahName(last, locale)}`);
+  }
+  return parts.join(locale === 'ar' ? '، ' : ', ');
+}
+
+export type MergedLog = ProgressLog & { parts: ProgressLog[] };
+
+/**
+ * A multi-surah homework is one submission, stored as one log per surah (so coverage and
+ * hifth stay exact). Its logs are inserted together, so they share `created_at`.
+ */
+export function mergeLogs(logs: ProgressLog[]): MergedLog[] {
+  const byKey = new Map<string, ProgressLog[]>();
+  for (const l of logs) {
+    const key = l.homework_id ? `${l.membership_id}|${l.created_at}|${l.teacher_status}` : l.id;
+    const parts = byKey.get(key);
+    if (parts) parts.push(l); else byKey.set(key, [l]);
+  }
+  return [...byKey.values()].map((parts) => ({
+    ...parts[0],
+    page_start: Math.min(...parts.map((l) => l.page_start)),
+    page_end: Math.max(...parts.map((l) => l.page_end)),
+    parts,
+  }));
 }
 
 /**

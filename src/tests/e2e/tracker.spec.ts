@@ -311,10 +311,10 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await student.reload();
     await expect(student.locator('.card').filter({ hasText: 'Due' })).toHaveCount(0);
 
-    // 7c) A review over two surahs takes one mark, and it completes both.
+    // 7c) A homework over two surahs is one item: one mark, one graded entry, completes both.
     await teacherCtx.request.post('/api/test/tracker', { data: { seed: {
       homework: [78, 79].map((surah) => ({ id: `hw-rev-${surah}-${membershipId}`, membership_id: membershipId, prescribed_by: TEACHER_ID,
-        group_id: `grp-${membershipId}`, type: 'review', deadline: day(4), page_start: 582, page_end: 583, surah,
+        group_id: `grp-${membershipId}`, type: 'general_revision', deadline: day(4), page_start: 582, page_end: 583, surah,
         ayah_start: null, ayah_end: null, instructions: null, created_at: now })),
     } } });
     await teacher.reload();
@@ -331,6 +331,11 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await teacher.reload();
     await teacher.getByRole('tab', { name: 'Homework' }).click();
     await expect(revHeader).toContainText('Completed');
+
+    // Both surahs were graded as one, so the student's log shows one entry.
+    await student.reload();
+    await student.getByRole('tab', { name: 'Log' }).click();
+    await expect(student.getByText(/Revision\s*·\s*An-Naba - An-Naazi/)).toHaveCount(1);
 
     // 8) Notes are a log type: no Notes tab, no Homework-due card; a text-only
     //    "Note" entry from the Log form lands in the Log feed and survives reload.

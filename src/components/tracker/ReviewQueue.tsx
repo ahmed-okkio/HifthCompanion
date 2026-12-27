@@ -9,6 +9,7 @@ import { fmtDay } from '@/lib/i18n/dates';
 import type { MemberWithProfile, ProgressLog, StatusConfig } from '@/types';
 import { reviewHref } from './ReaderReview';
 import { LogTitle } from './TeacherStudent';
+import { mergeLogs } from '@/lib/homework';
 import { Avatar, Chevron, Icon, SectionTitle, gradePair } from './ui';
 
 const SHOWN = 4;
@@ -33,7 +34,7 @@ export default function ReviewQueue({ logs, students, statusesOf, sets = {}, fro
   const [failed, setFailed] = useState(false);
   const [all, setAll] = useState(false);
 
-  const waiting = logs.filter((l) => !sent.has(l.id));
+  const waiting = mergeLogs(logs).filter((l) => !sent.has(l.id));
   if (waiting.length === 0) return null;
   const first = waiting.find((l) => sets[l.membership_id]);
   const hrefOf = (l: ProgressLog) => `${reviewHref(sets[l.membership_id], l)}&from=${from}`;
@@ -43,7 +44,7 @@ export default function ReviewQueue({ logs, students, statusesOf, sets = {}, fro
     const batch = picked.map((l) => l.id);
     setFailed(false);
     setSent((s) => new Set([...s, ...batch]));
-    const results = await Promise.allSettled(batch.map((id) => gradeLog(id, { teacher_status: picks[id] })));
+    const results = await Promise.allSettled(picked.map((l) => gradeLog(l.parts.map((p) => p.id), { teacher_status: picks[l.id] })));
     const lost = batch.filter((_, i) => results[i].status === 'rejected');
     if (lost.length === 0) return;
     setSent((s) => new Set([...s].filter((id) => !lost.includes(id))));

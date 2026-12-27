@@ -690,19 +690,19 @@ const pageRange = (start?: number | null, end?: number | null) =>
  * signal in the app.
  */
 export async function notifyProgressLogged(
-  logId: string,
+  logIds: string[],
   actorId?: string | null,
 ): Promise<void> {
   await bestEffort('progress_logged', async (db) => {
-    const { data: log } = await db
+    const { data: logs } = await db
       .from('progress_log')
       .select('membership_id, page_start, page_end, log_type')
-      .eq('id', logId)
-      .maybeSingle();
+      .in('id', logIds);
+    const log = logs?.[0];
     if (!log) return;
     const parties = await membershipParties(db, log.membership_id);
     if (!parties?.teacherId) return;
-    const range = pageRange(log.page_start, log.page_end);
+    const range = pageRange(Math.min(...logs.map((l) => l.page_start)), Math.max(...logs.map((l) => l.page_end)));
 
     await deliver(
       db,
@@ -739,19 +739,19 @@ export async function notifyProgressLogged(
 
 /** A teacher reviewed a log. Goes to the student. */
 export async function notifyLogGraded(
-  logId: string,
+  logIds: string[],
   actorId?: string | null,
 ): Promise<void> {
   await bestEffort('log_graded', async (db) => {
-    const { data: log } = await db
+    const { data: logs } = await db
       .from('progress_log')
       .select('membership_id, page_start, page_end, teacher_status, teacher_comment')
-      .eq('id', logId)
-      .maybeSingle();
+      .in('id', logIds);
+    const log = logs?.[0];
     if (!log) return;
     const parties = await membershipParties(db, log.membership_id);
     if (!parties) return;
-    const range = pageRange(log.page_start, log.page_end);
+    const range = pageRange(Math.min(...logs.map((l) => l.page_start)), Math.max(...logs.map((l) => l.page_end)));
 
     await deliver(
       db,

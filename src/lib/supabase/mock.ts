@@ -544,7 +544,8 @@ class MockQueryBuilder {
       }
       if (Array.isArray(this.opValues)) {
         const inserted = rowsToWrite.map((v: Row) => {
-          const defaults = table === 'homework' ? { prescribed_by: this.userId, deadline: null } : {};
+          const defaults = table === 'homework' ? { prescribed_by: this.userId, deadline: null }
+            : table === 'progress_log' ? { homework_id: null, log_date: now.slice(0, 10), updated_at: now, reviewed_at: null } : {};
           const r = { id: rid(), created_at: now, ...defaults, ...v };
           rows.push(r);
           return r;

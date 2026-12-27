@@ -5,7 +5,7 @@ import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import type { CoveringSession } from '@/lib/services/substitution';
 import type { StudentWirdSummary } from '@/lib/services/wird';
 import { markedPages } from '@/lib/services/markedPages';
-import { doneLogCount, groupHomework, homeworkStatus, aggregateStatus } from '@/lib/homework';
+import { doneLogCount, mergeLogs, groupHomework, homeworkStatus, aggregateStatus } from '@/lib/homework';
 import { sectionAgenda, DONE_RETENTION_DAYS } from '@/lib/agenda';
 import { displayName } from '@/lib/displayName';
 import { rangesTotals } from '@/lib/analytics';
@@ -207,7 +207,7 @@ async function rosterSignals(sb: Supa, active: Membership[], circles: Map<string
   const setOf = new Map(((ok(sets) ?? []) as { id: string; user_id: string }[]).map((s) => [s.user_id, s.id]));
   out.sets = Object.fromEntries(active.flatMap((m) => (setOf.has(m.user_id) ? [[m.id, setOf.get(m.user_id)!]] : [])));
   out.reviews = (ok(unreviewed) ?? []) as ProgressLog[];
-  for (const l of out.reviews) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
+  for (const l of mergeLogs(out.reviews)) out.toReview[l.membership_id] = (out.toReview[l.membership_id] ?? 0) + 1;
   const homework = (ok(due) ?? []) as (Homework & { progress_log: Pick<ProgressLog, 'teacher_status'>[] })[];
   for (const m of active) {
     const statuses = circles.get(m.circle_id)?.teacher_statuses ?? [];

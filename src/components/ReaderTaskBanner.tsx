@@ -1,6 +1,6 @@
 'use client';
 
-import { gradeExam, createLog, logAndReview } from '@/lib/tracker/actions';
+import { gradeExam, createLogs, logAndReview } from '@/lib/tracker/actions';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
@@ -70,15 +70,14 @@ export default function ReaderTaskBanner() {
 
   /** `status` null = the student's own plain submission; set = the teacher's graded one. */
   const mark = (status: string | null) => {
-    const h = task?.homework;
-    if (!h) return;
-    const log = {
+    if (!task?.rows.length) return;
+    const logs = task.rows.map((h) => ({
       membership_id: h.membership_id, homework_id: h.id, log_type: h.type,
       page_start: h.page_start, page_end: h.page_end,
       surah: h.surah, ayah_start: h.ayah_start, ayah_end: h.ayah_end,
-    };
+    }));
     return run(
-      () => (status ? logAndReview({ ...log, teacher_status: status }) : createLog(log)),
+      () => (status ? logAndReview(logs.map((log) => ({ ...log, teacher_status: status }))) : createLogs(logs)),
       () => setMarked(true),
     );
   };

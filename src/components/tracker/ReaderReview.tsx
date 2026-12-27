@@ -18,6 +18,7 @@ import { fmtDay } from '@/lib/i18n/dates';
 import type { ProgressLog } from '@/types';
 import { useI18n } from '@/components/I18nProvider';
 import { LogTitle } from './TeacherStudent';
+import { mergeLogs } from '@/lib/homework';
 import { Avatar, Chevron, Icon, gradePair, pageRange } from './ui';
 
 type Overview = Awaited<ReturnType<typeof loadOverview>>;
@@ -55,7 +56,7 @@ export default function ReaderReview({ id }: { id: string }) {
   if (!data) return null;
 
   const sets = data.signals.sets ?? {};
-  const queue = (data.signals.reviews ?? []).filter((l) => sets[l.membership_id]);
+  const queue = mergeLogs(data.signals.reviews ?? []).filter((l) => sets[l.membership_id]);
   const log = queue.find((l) => l.id === id);
   const student = data.students.find((s) => s.id === log?.membership_id);
   if (!log || !student) {
@@ -75,12 +76,13 @@ export default function ReaderReview({ id }: { id: string }) {
     const patch = (reviews: (r: ProgressLog[]) => ProgressLog[]) => qc.setQueryData<Overview>(qk.trackerOverview,
       (d) => d && { ...d, signals: { ...d.signals, reviews: reviews(d.signals.reviews ?? []) } });
     // Optimistic: the next submission opens at once; a failed grade comes back to the list and says so.
-    patch((r) => r.filter((x) => x.id !== log!.id));
+    const ids = log!.parts.map((p) => p.id);
+    patch((r) => r.filter((x) => !ids.includes(x.id)));
     if (next) router.push(`${reviewHref(sets[next.membership_id], next)}&from=${back}`); else setDone(true);
-    gradeLog(log!.id, { teacher_status: status, teacher_comment: text.trim() || null }).then(
+    gradeLog(ids, { teacher_status: status, teacher_comment: text.trim() || null }).then(
       () => qc.invalidateQueries({ queryKey: ['tracker'] }),
       () => {
-        patch((r) => [log!, ...r]);
+        patch((r) => [...log!.parts, ...r]);
         setDone(false);
         window.alert(t('review.failed', { name: displayName(student!) }));
       },

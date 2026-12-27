@@ -1,3 +1,4 @@
+import { mergeLogs } from '@/lib/homework';
 import type { Attendance, Circle, LogRole, LogType, MemorizedRange, Polarity, ProgressLog } from '@/types';
 import {
   getJuzForPage, getSurahForPage, getPageForAyah, getAyahsOnPage, TOTAL_JUZ, TOTAL_PAGES,
@@ -195,7 +196,7 @@ export type StudentRollup = {
 export function rollup(byMembership: Map<string, ProgressLog[]>): StudentRollup[] {
   const out: StudentRollup[] = [];
   for (const [membershipId, logs] of byMembership) {
-    const pending = logs.filter((l) => !l.reviewed_at).length;
+    const pending = mergeLogs(logs.filter((l) => !l.reviewed_at)).length;
     out.push({ membershipId, totals: cumulativeTotals(logs), pending });
   }
   return out.sort((a, b) => b.totals.pages - a.totals.pages);

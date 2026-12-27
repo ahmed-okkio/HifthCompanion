@@ -1,5 +1,5 @@
 import type { AgendaTask, AttendanceStatus, Exam, Homework, ProgressLog, Session, StatusConfig } from '@/types';
-import { aggregateStatus, doneLogCount, groupHomework, homeworkStatus, type HomeworkGroup } from '@/lib/homework';
+import { aggregateStatus, doneLogCount, mergeLogs, groupHomework, homeworkStatus, type HomeworkGroup } from '@/lib/homework';
 import { addDays, localDate } from '@/lib/localDate';
 
 /** Half-width of the live window around a session's scheduled time, in minutes (D1). */
@@ -113,7 +113,7 @@ export function waitingOnYou(
   const openHomework = cards.filter((c) => c.status === 'open').map((c) => c.group)
     .sort((a, b) => dueDay(a).localeCompare(dueDay(b)));
 
-  const ungraded = input.logs.filter((l) => l.reviewed_at === null);
+  const ungraded = mergeLogs(input.logs.filter((l) => l.reviewed_at === null));
 
   const past = input.sessions
     .filter((s) => !s.canceled && new Date(s.scheduled_at).getTime() <= now.getTime())

@@ -91,7 +91,7 @@ function notificationRange(type: LogType, rows: Homework[]): string {
  * to a plain mark rather than failing.
  */
 export async function getHomeworkForBanner(id: string): Promise<
-  { homework: Homework; statuses: StatusConfig[]; submitted: boolean } | null
+  { rows: Homework[]; statuses: StatusConfig[]; submitted: boolean } | null
 > {
   const supabase = await createClient();
   const { data } = await supabase
@@ -107,12 +107,16 @@ export async function getHomeworkForBanner(id: string): Promise<
   };
   const circle = Array.isArray(membership?.circle) ? membership?.circle[0] : membership?.circle;
 
-  const { count } = await supabase
-    .from('progress_log')
-    .select('id', { count: 'exact', head: true })
-    .eq('homework_id', id);
+  // The whole prescription is marked at once: every surah in the group that has no log yet.
+  const siblings = homework.group_id
+    ? (await supabase.from('homework').select('*').eq('group_id', homework.group_id)).data as Homework[] | null
+    : null;
+  const all = siblings?.length ? siblings : [homework];
+  const { data: logged } = await supabase.from('progress_log').select('homework_id').in('homework_id', all.map((h) => h.id));
+  const done = new Set((logged ?? []).map((l) => l.homework_id));
+  const rows = all.filter((h) => !done.has(h.id));
 
-  return { homework, statuses: circle?.teacher_statuses ?? [], submitted: (count ?? 0) > 0 };
+  return { rows, statuses: circle?.teacher_statuses ?? [], submitted: rows.length === 0 };
 }
 
 /** Teacher deletes a whole prescription group (all rows sharing group_id). RLS

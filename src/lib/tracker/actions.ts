@@ -32,6 +32,7 @@ export const deleteCircle = async (id: string) => {
 export const renameCircle = tracked((id: string, name: string) => circle.updateCircleConfig(id, { name }));
 export const postNote = tracked(notes.postNote);
 export const createLog = tracked(logs.createLog);
+export const createLogs = tracked(logs.createLogs);
 export const deleteLog = tracked(logs.deleteLog);
 export const gradeLog = tracked(logs.gradeLog);
 export const logAndReview = tracked(logs.logAndReview);

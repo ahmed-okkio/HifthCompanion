@@ -69,7 +69,8 @@ describe('homeworkTarget', () => {
     expect(homeworkTarget([r({ surah: 1, ayah_start: null, ayah_end: null })], 'en', 'Juz')).toBe('Al-Faatiha 1-7');
   });
   it('multiple surahs → first - last', () => {
-    expect(homeworkTarget([r({ surah: 4 }), r({ surah: 2 })], 'en', 'Juz')).toBe('Al-Baqara - An-Nisaa');
+    expect(homeworkTarget([r({ surah: 4 }), r({ surah: 2 })], 'en', 'Juz')).toBe('Al-Baqara, An-Nisaa');
+    expect(homeworkTarget([49, 50, 51, 67].map((surah) => r({ surah, ayah_start: null })), 'en', 'Juz')).toBe('Al-Hujuraat - Adh-Dhaariyat, Al-Mulk');
   });
   it('page-only rows → single juz', () => {
     expect(homeworkTarget([r({ surah: null, page_start: 582, page_end: 604 })], 'en', 'Juz')).toBe('Juz 30');

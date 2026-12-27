@@ -1,6 +1,6 @@
 'use client';
 
-import { createLog, deleteLog, leaveCircle, postNote } from '@/lib/tracker/actions';
+import { createLog, createLogs, deleteLog, leaveCircle, postNote } from '@/lib/tracker/actions';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { RowMenu } from '@/components/wird/ManageList';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -13,7 +13,7 @@ import { type NewProgressLog } from '@/lib/services/progressLog';
 import { useRouter } from 'next/navigation';
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import { NoteCard } from './NotesThread';
-import { homeworkStatus, doneLogCount, aggregateStatus, focusExamId, groupHomework, nearestFirst, homeworkEntryLabel, homeworkTarget, type HomeworkStatus } from '@/lib/homework';
+import { homeworkStatus, doneLogCount, aggregateStatus, focusExamId, groupHomework, nearestFirst, homeworkEntryLabel, homeworkTarget, mergeLogs, type HomeworkStatus, type MergedLog } from '@/lib/homework';
 import { recurringSlots, sectionSessions } from '@/lib/recurrence';
 import { getSurahForPage, getAyahsOnPage, getPageForAyah, juzPageBounds } from '@/lib/quran';
 import MarkedPagesList from '@/components/MarkedPagesList';
@@ -115,7 +115,7 @@ export default function StudentCircle({
 
   // Log feed: progress logs + notes (both authors), newest first.
   const feed = useMemo(() => [
-    ...logs.map((log) => ({ kind: 'log' as const, ts: log.created_at, log })),
+    ...mergeLogs(logs).map((log) => ({ kind: 'log' as const, ts: log.created_at, log })),
     ...notes.map((note) => ({ kind: 'note' as const, ts: note.created_at, note })),
   ].sort((a, b) => b.ts.localeCompare(a.ts)), [logs, notes]);
 
@@ -128,12 +128,12 @@ export default function StudentCircle({
     vt(() => setLogs((prev) => [log, ...prev]));
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(ids: string[]) {
     // Deleting is decided here — drop the row now, put it back if the write fails.
     const snapshot = logs;
-    vt(() => setLogs((prev) => prev.filter((l) => l.id !== id)));
+    vt(() => setLogs((prev) => prev.filter((l) => !ids.includes(l.id))));
     try {
-      await deleteLog(id);
+      await deleteLog(ids);
     } catch {
       vt(() => setLogs(snapshot));
     }
@@ -506,13 +506,16 @@ function HomeworkCard({
   onCreated: (log: ProgressLog) => void;
 }) {
   const { t, locale, fmtNum } = useI18n();
-  const [attaching, setAttaching] = useState<string | null>(null); // per-entry (row) attach form
+  const [attaching, setAttaching] = useState(false);
   const groupStatus = aggregateStatus(
     items.map((h) => homeworkStatus(h, doneLogCount(linked.get(h.id) ?? [], teacherStatuses), today())),
   );
   const first = items[0];
-  const entryName = (h: Homework) =>
-    homeworkEntryLabel(h, locale, t('homework.juz')) ?? pageRange(t, h.page_start, h.page_end);
+  const target = items.length === 1
+    ? homeworkEntryLabel(first, locale, t('homework.juz')) ?? pageRange(t, first.page_start, first.page_end)
+    : homeworkTarget(items, locale, t('homework.juz'));
+  const logs = mergeLogs(items.flatMap((h) => linked.get(h.id) ?? []));
+  const open = items.filter((h) => homeworkStatus(h, doneLogCount(linked.get(h.id) ?? [], teacherStatuses), today()) === 'open');
 
   return (
     <div className="card flex flex-col gap-2 py-3 px-4">
@@ -529,51 +532,34 @@ function HomeworkCard({
       </div>
       {first.instructions && <span className="text-small text-secondary"><bdi>{first.instructions}</bdi></span>}
 
-      {/* One entry (surah row) per line; linking + status stay per row (H4) */}
-      {items.map((h) => {
-        const linkedLogs = linked.get(h.id) ?? [];
-        const open = homeworkStatus(h, doneLogCount(linkedLogs, teacherStatuses), today()) === 'open';
-        return (
-          <div key={h.id} className={`flex flex-col gap-2 ${items.length > 1 ? 'border-t border-subtle pt-2' : ''}`}>
-            {items.length > 1 && (
-              <span className="text-sm text-primary">
-                {fmtNum(entryName(h))}
-                {h.surah && h.ayah_start == null ? ` ${t('homework.whole')}` : ''}
-              </span>
-            )}
-            {linkedLogs.map((l) => (
-              <div key={l.id} className="text-xs flex items-center gap-1 text-secondary ps-2">
-                <Icon name="check" size={13} /> {pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}
-                {l.student_status ? ` · ${l.student_status}` : ''}
-              </div>
-            ))}
-            <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:flex-1 lg:justify-end">
-              <MushafLink quiet
-                page={h.page_start}
-                /* Row id, not the group's — the student marks THIS entry done. */
-                task={{ kind: 'homework', id: h.id, label: fmtNum(entryName(h)) }}
-              />
-              {open ? (
-                <button onClick={() => setAttaching(h.id)} className={`btn btn-sm ${lead ? 'btn-primary' : 'btn-outline'}`}>
-                  {t('homework.linkSubmission')}
-                </button>
-              ) : (
-                <span className="text-xs text-muted">{t('homework.statusLocked')}</span>
-              )}
-            </div>
-            {attaching === h.id && (
-              <LogForm
-                title={`${t('homework.linkSubmission')}: ${fmtNum(entryName(h))}`}
-                membershipId={membershipId} statuses={statuses}
-                homeworkId={h.id} lockedType={h.type}
-                initialPageStart={h.page_start} initialPageEnd={h.page_end}
-                onCreated={(log) => { onCreated(log); setAttaching(null); }}
-                onClose={() => setAttaching(null)}
-              />
-            )}
-          </div>
-        );
-      })}
+      {logs.map((l) => (
+        <div key={l.id} className="text-xs flex items-center gap-1 text-secondary ps-2">
+          <Icon name="check" size={13} /> {pageRange(t, l.page_start, l.page_end)} · {fmtDay(l.log_date, locale)}
+          {l.student_status ? ` · ${l.student_status}` : ''}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2 max-lg:[&>button]:flex-1 lg:justify-end">
+        <MushafLink quiet
+          page={Math.min(...items.map((h) => h.page_start))}
+          task={{ kind: 'homework', id: first.id, label: fmtNum(target) }}
+        />
+        {open.length > 0 ? (
+          <button onClick={() => setAttaching(true)} className={`btn btn-sm ${lead ? 'btn-primary' : 'btn-outline'}`}>
+            {t('homework.linkSubmission')}
+          </button>
+        ) : (
+          <span className="text-xs text-muted">{t('homework.statusLocked')}</span>
+        )}
+      </div>
+      {attaching && (
+        <LogForm
+          title={`${t('homework.linkSubmission')}: ${fmtNum(target)}`}
+          membershipId={membershipId} statuses={statuses}
+          homework={open} lockedType={first.type}
+          onCreated={(log) => { onCreated(log); setAttaching(false); }}
+          onClose={() => setAttaching(false)}
+        />
+      )}
     </div>
   );
 }
@@ -729,7 +715,7 @@ function LogEntryForm({
 // --- Shared log form (homework-linked attach) --------------------------------
 
 function LogForm({
-  title, onClose, membershipId, statuses, onCreated, homeworkId = null, lockedType,
+  title, onClose, membershipId, statuses, onCreated, homework, lockedType,
   initialPageStart = 1, initialPageEnd = 1,
 }: {
   title: string;
@@ -737,7 +723,8 @@ function LogForm({
   membershipId: string;
   statuses: StatusConfig[];
   onCreated: (log: ProgressLog) => void;
-  homeworkId?: string | null;
+  /** Set = handing these in: one log per row, scoped as the teacher set it. */
+  homework?: Homework[];
   lockedType?: LogType;
   initialPageStart?: number;
   initialPageEnd?: number;
@@ -745,7 +732,7 @@ function LogForm({
   const { t, fmtNum } = useI18n();
   // Prescribed homework has a scope the teacher already set — the student only
   // reports a status. Pages/ayahs are pickable only on a self-raised log.
-  const hideRange = homeworkId != null;
+  const hideRange = homework != null;
   const [logType, setLogType] = useState<LogType>(lockedType ?? 'memorization');
   const [pageStart, setPageStart] = useState(initialPageStart);
   const [pageEnd, setPageEnd] = useState(initialPageEnd);
@@ -780,7 +767,7 @@ function LogForm({
     try {
       const payload: NewProgressLog = {
         membership_id: membershipId,
-        homework_id: homeworkId,
+        homework_id: null,
         log_date: logDate,
         log_type: logType,
         page_start: pageStart,
@@ -791,8 +778,13 @@ function LogForm({
         student_status: status,
         student_notes: note || null,
       };
-      const log = await createLog(payload);
-      onCreated(log);
+      if (homework) {
+        const rows = await createLogs(homework.map((h) => ({
+          ...payload, homework_id: h.id, page_start: h.page_start, page_end: h.page_end,
+          surah: h.surah, ayah_start: h.ayah_start, ayah_end: h.ayah_end,
+        })));
+        rows.forEach(onCreated);
+      } else onCreated(await createLog(payload));
       setNote('');
     } catch (e) {
       // Surface the deadline hard-lock (E4) and any other rejection cleanly.
@@ -870,7 +862,7 @@ function LogForm({
 
 // --- My-logs row -------------------------------------------------------------
 
-function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teacherStatuses: StatusConfig[]; onDelete: (id: string) => void }) {
+function LogRow({ log: l, teacherStatuses, onDelete }: { log: MergedLog; teacherStatuses: StatusConfig[]; onDelete: (ids: string[]) => void }) {
   const { t, locale } = useI18n();
   return (
     <div className="card px-4 py-3"
@@ -886,7 +878,7 @@ function LogRow({ log: l, teacherStatuses, onDelete }: { log: ProgressLog; teach
             /* The 44px target overlaps the line below instead of pushing it down. */
             <div className="-mb-6 relative">
             <RowMenu label={t('common.moreActions')}>
-              <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={() => onDelete(l.id)}>{t('common.delete')}</button>
+              <button type="button" role="menuitem" className="menu-item menu-item-danger" onClick={() => onDelete(l.parts.map((p) => p.id))}>{t('common.delete')}</button>
             </RowMenu>
             </div>
           )}

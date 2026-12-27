@@ -20,7 +20,7 @@ import { SubAssignForm, CoveredBy, AttributionProvider, Attribution } from './su
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import NotesThread from './NotesThread';
 import {
-  homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, type HomeworkStatus,
+  homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, mergeLogs, type HomeworkStatus,
 } from '@/lib/homework';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_PAGES, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
@@ -1145,22 +1145,23 @@ export function HomeworkPanel({
     }
   }
 
-  // Teacher marks a homework directly (no student submission): the graded log
-  // shows at once and is swapped for the server row, or removed if the write fails.
-  async function handleMark(h: Homework, grade: { teacher_status: string; teacher_comment: string | null }) {
+  // Teacher marks a homework directly (no student submission): the graded logs
+  // show at once and are swapped for the server rows, or removed if the write fails.
+  async function handleMark(rows: Homework[], grade: { teacher_status: string; teacher_comment: string | null }) {
     const now = new Date().toISOString();
-    const draft = {
+    const drafts = rows.map((h) => ({
       membership_id: membershipId, homework_id: h.id, log_date: today(), log_type: h.type,
       page_start: h.page_start, page_end: h.page_end, surah: h.surah, ayah_start: h.ayah_start, ayah_end: h.ayah_end,
       student_status: null, student_notes: null,
-    };
-    const tmpId = `pending-${h.id}-${now}`;
-    vt(() => setLogRows((p) => [{ ...draft, ...grade, id: tmpId, reviewed_at: now, created_at: now, updated_at: now }, ...p]));
+    }));
+    const tmp = drafts.map((d) => ({ ...d, ...grade, id: `pending-${d.homework_id}-${now}`, reviewed_at: now, created_at: now, updated_at: now }));
+    const ids = new Set(tmp.map((l) => l.id));
+    vt(() => setLogRows((p) => [...tmp, ...p]));
     try {
-      const log = await logAndReview({ ...draft, ...grade });
-      setLogRows((p) => p.map((l) => (l.id === tmpId ? log : l)));
+      const saved = await logAndReview(drafts.map((d) => ({ ...d, ...grade })));
+      setLogRows((p) => [...saved, ...p.filter((l) => !ids.has(l.id))]);
     } catch (e) {
-      vt(() => setLogRows((p) => p.filter((l) => l.id !== tmpId)));
+      vt(() => setLogRows((p) => p.filter((l) => !ids.has(l.id))));
       throw e;
     }
   }
@@ -1285,7 +1286,7 @@ function PrescriptionCard({
   onGraded: (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => void;
   onEditDeadline: (ids: string[], value: string) => void;
   onDelete: (ids: string[]) => void;
-  onMark: (h: Homework, grade: { teacher_status: string; teacher_comment: string | null }) => Promise<void>;
+  onMark: (rows: Homework[], grade: { teacher_status: string; teacher_comment: string | null }) => Promise<void>;
 }) {
   const { t, fmtNum } = useI18n();
   const [open, setOpen] = useState(false);
@@ -1294,14 +1295,13 @@ function PrescriptionCard({
   const entryName = (h: Homework) =>
     fmtNum(homeworkEntryLabel(h, locale, t('homework.juz')) ?? pageRange(t, h.page_start, h.page_end));
   const instr = group.items.find((h) => h.instructions)?.instructions;
-  // A review over several surahs is one piece of work: one ✓/✗ for all of it.
-  const oneMark = group.items[0].type !== 'memorization' && group.items.length > 1;
-  const groupLogs = oneMark ? group.items.flatMap((h) => logsByHomework.get(h.id) ?? []) : [];
+  // Several surahs are one homework: one target, one submissions list, one ✓/✗.
+  const logs = mergeLogs(group.items.flatMap((h) => logsByHomework.get(h.id) ?? []));
   const unmarked = group.items.filter((h) => (linkedCount.get(h.id) ?? 0) === 0);
-  // The same verdict lands on every surah's log; say it once. Logs the student wrote on stay whole.
-  const isBare = (l: ProgressLog) => !!l.reviewed_at && !l.student_status && !l.student_notes;
-  const verdicts = [...new Map(groupLogs.filter(isBare).map((l) => [`${l.teacher_status}|${l.teacher_comment}`, l])).values()];
-  const written = groupLogs.filter((l) => !isBare(l));
+  const [first] = group.items;
+  const target = group.items.length === 1
+    ? `${entryName(first)}${first.surah && first.ayah_start == null ? ` ${t('homework.whole')}` : ''}`
+    : fmtNum(homeworkTarget(group.items, locale, t('homework.juz')));
 
   return (
         <div className="card flex flex-col gap-2 py-3 px-4"
@@ -1334,64 +1334,33 @@ function PrescriptionCard({
             {t('homework.deadline')}: {fmtDate(group.items[0].deadline, locale)}
           </span>
         )}
-        {group.items.map((h) => {
-          const subs = logsByHomework.get(h.id) ?? [];
-          return (
-            <div key={h.id} className="flex flex-col gap-2 border-t border-subtle pt-2">
-              {/* The prescription target */}
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  {t('homework.prescribedLabel')}
-                </span>
-                <span className="text-sm font-medium text-primary">
-                  {entryName(h)}
-                  {h.surah && h.ayah_start == null ? ` ${t('homework.whole')}` : ''}
-                </span>
-                <MushafLink
-                  page={h.page_start}
-                  setId={setId}
-                  /* The ROW id, not the group's: marking copies this entry's own scope.
-                     gradeable — a teacher or covering sub marks the work from the mushaf. */
-                  task={{ kind: 'homework', id: h.id, gradeable: true,
-                          label: entryName(h) }}
-                />
-              </div>
-              {/* Student submissions logged against it — indented under a subhead */}
-              {!oneMark && <div className="flex flex-col gap-1 ms-3 ps-3 border-s-2 border-subtle">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  {t('homework.submissions')}
-                </span>
-                {subs.length === 0
-                  ? <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>
-                  : subs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
-                {(linkedCount.get(h.id) ?? 0) === 0 && (
-                  <TeacherMark statuses={teacherStatuses} onMark={(grade) => onMark(h, grade)} />
-                )}
-              </div>}
-            </div>
-          );
-        })}
-        {oneMark && (
-          <div className="flex flex-col gap-1 border-t border-subtle pt-2">
+        <div className="flex flex-col gap-2 border-t border-subtle pt-2">
+          {/* The prescription target */}
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('homework.prescribedLabel')}
+            </span>
+            <span className="text-sm font-medium text-primary">{target}</span>
+            <MushafLink
+              page={Math.min(...group.items.map((h) => h.page_start))}
+              setId={setId}
+              /* gradeable — a teacher or covering sub marks the whole homework from the mushaf. */
+              task={{ kind: 'homework', id: first.id, gradeable: true, label: target }}
+            />
+          </div>
+          {/* Student submissions logged against it — indented under a subhead */}
+          <div className="flex flex-col gap-1 ms-3 ps-3 border-s-2 border-subtle">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted">
               {t('homework.submissions')}
             </span>
-            {groupLogs.length === 0 && <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>}
-            {written.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
-            {verdicts.map((l) => (
-              <div key={l.id} className="flex flex-col gap-0.5">
-                <div className="text-xs text-accent">
-                  {l.teacher_status ? <GradeMark label={l.teacher_status} statuses={teacherStatuses} /> : t('grade.reviewed')}
-                  {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
-                </div>
-                <Attribution actorId={l.graded_by} />
-              </div>
-            ))}
+            {logs.length === 0
+              ? <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>
+              : logs.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
             {unmarked.length > 0 && (
-              <TeacherMark statuses={teacherStatuses} onMark={async (grade) => { await Promise.all(unmarked.map((h) => onMark(h, grade))); }} />
+              <TeacherMark statuses={teacherStatuses} onMark={(grade) => onMark(unmarked, grade)} />
             )}
           </div>
-        )}
+        </div>
         {canPrescribe && (
           <ActionButton
             onClick={() => { if (confirm(t('homework.deleteConfirm'))) onDelete(ids); }}
@@ -1988,9 +1957,10 @@ export function ExamCard({
 // --- A single student log with an inline grader (G1-G4) -----------------------
 
 /** "Memorization · Al-Mulk 1–30": what a log covers, by name when the surah is known. */
-export function LogTitle({ log: l }: { log: ProgressLog }) {
+export function LogTitle({ log: l }: { log: ProgressLog & { parts?: ProgressLog[] } }) {
   const { t, locale, fmtNum } = useI18n();
   const ayahs = l.ayah_start ? ` ${fmtNum(l.ayah_start)}${l.ayah_end && l.ayah_end !== l.ayah_start ? `–${fmtNum(l.ayah_end)}` : ''}` : '';
+  if (l.parts && l.parts.length > 1) return <>{t(`logType.${l.log_type}`)} · {fmtNum(homeworkTarget(l.parts, locale, t('homework.juz')))}</>;
   return <>{t(`logType.${l.log_type}`)} · {l.surah ? `${getSurahName(l.surah, locale)}${ayahs}` : pageRange(t, l.page_start, l.page_end)}</>;
 }
 
@@ -2000,7 +1970,7 @@ export function LogTitle({ log: l }: { log: ProgressLog }) {
 export function GradeableLog({
   log: l, statuses, onGraded, divided = false, inReview = false,
 }: {
-  log: ProgressLog;
+  log: ProgressLog & { parts?: ProgressLog[] };
   statuses: StatusConfig[];
   onGraded: (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => void;
   /** Already under a "To review" heading: no chip saying it again. */
@@ -2020,8 +1990,9 @@ export function GradeableLog({
     setBusy(true);
     try {
       const grade = { teacher_status: status, teacher_comment: comment || null };
-      await gradeLog(l.id, grade);
-      onGraded(l.id, grade);
+      const ids = (l.parts ?? [l]).map((p) => p.id);
+      await gradeLog(ids, grade);
+      ids.forEach((id) => onGraded(id, grade));
     } finally {
       setBusy(false);
     }

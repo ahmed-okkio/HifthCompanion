@@ -69,8 +69,9 @@ const en = {
 
   // Fixed homework / log types (D7).
   'logType.memorization': 'Memorization',
-  'logType.general_revision': 'General revision',
-  'logType.targeted_revision': 'Targeted revision',
+  'logType.general_revision': 'Revision',
+  // No longer offered; the label stays for entries saved before it was removed.
+  'logType.targeted_revision': 'Revision',
   'logType.note': 'Note',
 
   // Consent / accept screen (D12).
@@ -888,8 +889,8 @@ const ar: Record<MessageKey, string> = {
 
   // أنواع الواجب / السجل الثابتة (D7).
   'logType.memorization': 'حفظ',
-  'logType.general_revision': 'مراجعة عامة',
-  'logType.targeted_revision': 'مراجعة موجهة',
+  'logType.general_revision': 'مراجعة',
+  'logType.targeted_revision': 'مراجعة',
   'logType.note': 'ملاحظة',
 
   // شاشة الموافقة (D12).

@@ -26,7 +26,7 @@ import { displayName } from '@/lib/displayName';
 import { CoveredBy } from './subs';
 import { localDate } from '@/lib/localDate';
 
-const LOG_TYPES: LogType[] = ['memorization', 'general_revision', 'targeted_revision'];
+const LOG_TYPES: LogType[] = ['memorization', 'general_revision'];
 const today = () => localDate();
 
 const STATUS_KEY = {

@@ -37,7 +37,7 @@ import type { MarkedPage } from '@/lib/markedPages';
 import type { StudentWirdSummary } from '@/lib/services/wird';
 import { localDate } from '@/lib/localDate';
 
-const LOG_TYPES: LogType[] = ['memorization', 'general_revision', 'targeted_revision'];
+const LOG_TYPES: LogType[] = ['memorization', 'general_revision'];
 const ATT_STATUSES: AttendanceStatus[] = ['present', 'late', 'absent', 'excused'];
 const today = () => localDate();
 

@@ -338,6 +338,38 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Highlighter');
   });
 
+  test('Move hands the finger back to the page while marking, without turning pages', async ({ page }) => {
+    listenForErrors(page);
+    await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });
+    const wrapperPE = () => page.evaluate(() => (document.querySelector('.canvas-container') as HTMLElement)?.style.pointerEvents);
+    const move = page.getByRole('button', { name: 'Move' });
+    const tools = page.getByRole('button', { name: 'Tools' });
+
+    await page.getByRole('button', { name: 'Draw on the page' }).click();
+    await tools.click();
+    await page.getByRole('button', { name: 'Highlighter' }).click();
+
+    await move.click();
+    await expect(move).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(wrapperPE).toBe('none');
+    // A sideways drag is panning here, not a page swipe.
+    const box = (await page.locator('[data-canvas-ready="true"]').first().boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const y = box.y + 100;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 40, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + 240, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(500);
+    expect(page.url()).toMatch(/reader\/1$/);
+
+    // Picking the tool already held puts the hand down and keeps that tool.
+    await tools.click();
+    await page.getByRole('button', { name: 'Highlighter' }).click();
+    await expect.poll(wrapperPE).not.toBe('none');
+    await expect(move).toHaveAttribute('aria-pressed', 'false');
+    await expect(tools).toContainText('Highlighter');
+  });
+
   test('a finger scrolls the page until the pen button, and again after Done', async ({ page }) => {
     listenForErrors(page);
     await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });

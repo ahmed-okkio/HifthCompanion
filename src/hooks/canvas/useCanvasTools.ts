@@ -95,9 +95,10 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
   }, [selectedSetId]);
 
   // Mobile only: 'move' lets a finger scroll the page (canvas ignores touch); 'draw' captures
-  // touch to annotate. Default 'move' so users don't draw by accident when scrolling. Desktop
+  // touch to annotate. Default 'move' so users don't draw by accident when scrolling. 'hand' is
+  // marking with the finger handed back to the browser, to pan and pinch a zoomed page. Desktop
   // (mouse) always draws regardless of this — the gating effect below is width-scoped.
-  const [interactionMode, setInteractionMode] = useState<'move' | 'draw'>('move');
+  const [interactionMode, setInteractionMode] = useState<'move' | 'draw' | 'hand'>('move');
 
   const handleToolClick = useCallback((t: Tool) => {
     setActiveTool(prev => prev === t ? 'pen' : t);

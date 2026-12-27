@@ -157,7 +157,7 @@ function AnnotationCanvasInner(
   // next leaf in from the left edge of a right-to-left book.
   // ponytail: plain touch events, no gesture lib. Off in draw mode so strokes aren't eaten.
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const swipeProps = controlled || interactionMode === 'draw' ? {} : {
+  const swipeProps = controlled || interactionMode !== 'move' ? {} : {
     onTouchStart: (e: React.TouchEvent) => {
       const p = e.touches[0];
       touchStart.current = { x: p.clientX, y: p.clientY };
@@ -222,7 +222,7 @@ function AnnotationCanvasInner(
         )}
 
         {/* Reviewing on a phone: the verdict card, with its own arrows, takes that space. */}
-        {!controlled && !testing && !reviewing && interactionMode === 'draw' && (
+        {!controlled && !testing && !reviewing && interactionMode !== 'move' && (
         <MobileAnnotationBar
           activeTool={activeTool}
           activeColor={activeColor}
@@ -231,7 +231,10 @@ function AnnotationCanvasInner(
           canClear={hasMarks}
           saving={saving}
           onDone={() => setInteractionMode('move')}
-          onToolClick={handleToolClick}
+          moving={interactionMode === 'hand'}
+          onMoveToggle={() => setInteractionMode(m => (m === 'hand' ? 'draw' : 'hand'))}
+          // Picking the tool already held only puts the hand down; it must not toggle back to pen.
+          onToolClick={t => (interactionMode === 'hand' && t === activeTool ? setInteractionMode('draw') : handleToolClick(t))}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
           onRedo={handleRedo}
@@ -395,7 +398,7 @@ function AnnotationCanvasInner(
                   onClick={() => setInteractionMode('draw')}
                   title={t('annot.markPage')}
                   aria-label={t('annot.markPage')}
-                  className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode === 'draw' ? 'invisible' : ''}`}
+                  className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode !== 'move' ? 'invisible' : ''}`}
                 >
                   <span className="contents [&>svg]:size-5.5">{TOOL_ICONS.pen}</span>
                 </button>

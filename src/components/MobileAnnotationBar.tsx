@@ -13,6 +13,9 @@ interface Props {
   /** Canvas has something to clear. */
   canClear: boolean;
   saving: boolean;
+  /** The finger pans and zooms the page instead of marking it. */
+  moving: boolean;
+  onMoveToggle: () => void;
   onToolClick: (t: Tool) => void;
   onColorChange: (c: string) => void;
   onUndo: () => void;
@@ -51,7 +54,7 @@ function pinToVisibleScreen(el: HTMLDivElement | null) {
 
 /** Phone, while marking the page: takes the tab bar's place until Done, so only one bar ever shows. */
 export default function MobileAnnotationBar({
-  activeTool, activeColor, canUndo, canRedo, canClear, saving,
+  activeTool, activeColor, canUndo, canRedo, canClear, saving, moving, onMoveToggle,
   onToolClick, onColorChange, onUndo, onRedo, onClear, onDone,
 }: Props) {
   const { t } = useI18n();
@@ -164,10 +167,23 @@ export default function MobileAnnotationBar({
           title={t('annot.tools')}
           aria-label={t('annot.tools')}
           aria-expanded={open === 'tools'}
-          className={`${triggerCls} min-w-13 px-1 text-green-600 [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-13 px-1 ${moving ? 'text-secondary' : 'text-green-600'} [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           {TOOL_ICONS[activeTool]}
           <span className={labelCls}>{toolLabel(activeTool)}</span>
+        </button>
+
+        <button
+          onClick={() => { close(); onMoveToggle(); }}
+          title={t('annot.move')}
+          aria-label={t('annot.move')}
+          aria-pressed={moving}
+          className={`${triggerCls} min-w-12 px-1 ${moving ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+          </svg>
+          <span className={labelCls}>{t('annot.move')}</span>
         </button>
 
         {/* Color selector — shows current color dot */}

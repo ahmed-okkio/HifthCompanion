@@ -289,7 +289,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
       await expect(tabs).toBeHidden();
       await page.getByRole('button', { name: 'Done' }).click();
       await expect(tabs).toBeVisible();
-      await expect(mobileBar).toHaveCount(0);
+      await expect(mobileBar).toBeHidden();
     }
   });
 
@@ -393,13 +393,19 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // Reading: the canvas ignores pointer events so a finger swiping the image scrolls.
     expect(await wrapperPE()).toBe('none');
 
-    // Marking: the canvas captures touch again.
-    await page.getByRole('button', { name: 'Draw on the page' }).click();
+    // Marking: the canvas captures touch again, and the pen button is gone as soon as the bar shows.
+    const pen = await page.getByRole('button', { name: 'Draw on the page' }).evaluate(async (el: HTMLElement) => {
+      el.click();
+      while (!document.querySelector('[data-marking]')) await new Promise(requestAnimationFrame);
+      return getComputedStyle(el).visibility;
+    });
+    expect(pen).toBe('hidden');
     await expect.poll(wrapperPE).not.toBe('none');
 
     // Done hands the page back to the finger.
     await page.getByRole('button', { name: 'Done' }).click();
     await expect.poll(wrapperPE).toBe('none');
+    await expect(page.getByTestId('mobile-annotation-bar')).toBeHidden();
   });
 
   test('Surahs and Annotations are separate sheets: the surah name opens one, the page menu the other', async ({ page, context }) => {

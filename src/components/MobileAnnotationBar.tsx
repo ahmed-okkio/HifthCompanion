@@ -6,6 +6,8 @@ import type { MessageKey } from '@/lib/i18n/dictionaries';
 import { mountedSheets, openSheet } from './MobileSheet';
 
 interface Props {
+  /** Slid up while marking; otherwise off screen and inert. */
+  open: boolean;
   activeTool: Tool;
   activeColor: string;
   canUndo: boolean;
@@ -58,7 +60,7 @@ function pinToVisibleScreen(el: HTMLDivElement | null) {
 
 /** Phone, while marking the page: takes the tab bar's place until Done, so only one bar ever shows. */
 export default function MobileAnnotationBar({
-  activeTool, activeColor, canUndo, canRedo, canClear, saving,
+  activeTool, activeColor, canUndo, canRedo, canClear, saving, open: shown,
   onToolClick, onColorChange, onUndo, onRedo, onClear, onDone,
 }: Props) {
   const { t } = useI18n();
@@ -93,11 +95,11 @@ export default function MobileAnnotationBar({
     <div
       ref={pinToVisibleScreen}
       data-testid="mobile-annotation-bar"
-      data-marking
+      data-marking={shown || undefined}
       /* iOS Safari bug: position:fixed + backdrop-filter on the SAME
          element drops the fixed behaviour on scroll — keep this fixed layer plain; any
          surface/blur lives on the inner wrapper. */
-      className="fixed inset-x-0 bottom-0 z-45 origin-bottom-left lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-45 origin-bottom-left transition-[translate,visibility] duration-300 ease-sheet motion-reduce:transition-none lg:hidden ${shown ? 'translate-y-0' : 'translate-y-full invisible'}`}
     >
       {/* Opaque surface: translucent glass let page content (e.g. the Sets card) read through the controls. */}
       <div className="relative h-(--tab-bar-h) border-t border-subtle bg-surface-main">
@@ -244,7 +246,7 @@ export default function MobileAnnotationBar({
         </button>
 
         {/* Back to reading: the tab bar returns and a finger moves the page again. */}
-        <button type="button" onClick={onDone} className="btn btn-primary px-2">{t('annot.done')}</button>
+        <button type="button" onClick={() => { close(); onDone(); }} className="btn btn-primary px-2">{t('annot.done')}</button>
       </div>
       </div>
     </div>

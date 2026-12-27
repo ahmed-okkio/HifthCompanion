@@ -222,8 +222,9 @@ function AnnotationCanvasInner(
         )}
 
         {/* Reviewing on a phone: the verdict card, with its own arrows, takes that space. */}
-        {!controlled && !testing && !reviewing && interactionMode !== 'move' && (
+        {!controlled && !testing && !reviewing && (
         <MobileAnnotationBar
+          open={interactionMode !== 'move'}
           activeTool={activeTool}
           activeColor={activeColor}
           canUndo={canUndo}
@@ -396,7 +397,7 @@ function AnnotationCanvasInner(
                   onClick={startMarking}
                   title={t('annot.markPage')}
                   aria-label={t('annot.markPage')}
-                  className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode !== 'move' ? 'invisible' : ''}`}
+                  className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode !== 'move' ? 'invisible transition-none!' : ''}`}
                 >
                   <span className="contents [&>svg]:size-5.5">{TOOL_ICONS.pen}</span>
                 </button>

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { type Tool, ALL_TOOLS, TOOL_ICONS, PRESET_COLORS } from '@/lib/canvasTools';
+import { type Tool, TOOL_ICONS, PRESET_COLORS } from '@/lib/canvasTools';
 import { useI18n } from '@/components/I18nProvider';
 import type { MessageKey } from '@/lib/i18n/dictionaries';
 import { mountedSheets, openSheet } from './MobileSheet';
@@ -23,6 +23,9 @@ interface Props {
   onClear: () => void;
   onDone: () => void;
 }
+
+// Highlighting is the common job on a phone, so it leads.
+const PHONE_TOOLS: Tool[] = ['highlighter', 'eraser', 'pen', 'underline', 'text'];
 
 type Popover = 'tools' | 'colors' | null;
 
@@ -111,7 +114,7 @@ export default function MobileAnnotationBar({
       {open === 'tools' && (
         <div role="menu" data-tool-picker aria-label={t('annot.tools')} className={`${cardCls} inset-x-2`}>
           <div className="flex">
-          {ALL_TOOLS.map((t, i) => [i === 3 && notesItem, (
+          {PHONE_TOOLS.map((t, i) => [i === 3 && notesItem, (
             <button
               key={t}
               onClick={() => { onToolClick(t); close(); }}
@@ -124,16 +127,6 @@ export default function MobileAnnotationBar({
             </button>
           )])}
           </div>
-          {canClear && (
-            <button
-              onClick={() => { onClear(); close(); }}
-              title={t('annot.clearAll')}
-              aria-label={t('annot.clearAll')}
-              className="btn btn-danger-ghost mt-1 w-full rounded-md"
-            >
-              {t('annot.clearPage')}
-            </button>
-          )}
         </div>
       )}
 
@@ -160,14 +153,15 @@ export default function MobileAnnotationBar({
       )}
 
       {/* The bar row — evenly-spaced controls, always fits (no horizontal scroll). */}
-      <div data-testid="mobile-annotation-row" className="relative z-2 flex items-center justify-around gap-1 px-2 pt-0.75">
+      <div data-testid="mobile-annotation-row" className="relative z-2 flex items-center justify-around px-1 pt-0.75">
         {/* Tool selector — shows active tool + chevron */}
         <button
-          onClick={() => toggle('tools')}
+          // While moving, the first tap picks the held tool up; the next opens the list.
+          onClick={() => (moving ? (close(), onToolClick(activeTool)) : toggle('tools'))}
           title={t('annot.tools')}
           aria-label={t('annot.tools')}
           aria-expanded={open === 'tools'}
-          className={`${triggerCls} min-w-13 px-1 ${moving ? 'text-secondary' : 'text-green-600'} [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-11 px-0.5 ${moving ? 'text-secondary' : 'text-green-600'} [&>svg]:h-5 [&>svg]:w-5 ${open === 'tools' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           {TOOL_ICONS[activeTool]}
           <span className={labelCls}>{toolLabel(activeTool)}</span>
@@ -178,7 +172,7 @@ export default function MobileAnnotationBar({
           title={t('annot.move')}
           aria-label={t('annot.move')}
           aria-pressed={moving}
-          className={`${triggerCls} min-w-12 px-1 ${moving ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
+          className={`${triggerCls} min-w-11 px-0.5 ${moving ? 'bg-accent-muted text-green-600' : 'text-secondary'}`}
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
@@ -192,7 +186,7 @@ export default function MobileAnnotationBar({
           title={t('annot.color')}
           aria-label={t('annot.color')}
           aria-expanded={open === 'colors'}
-          className={`${triggerCls} min-w-12 px-1 text-secondary ${open === 'colors' ? 'bg-accent-muted' : 'bg-transparent'}`}
+          className={`${triggerCls} min-w-11 px-0.5 text-secondary ${open === 'colors' ? 'bg-accent-muted' : 'bg-transparent'}`}
         >
           <span
             className="h-5 w-5 rounded-full ring-1 ring-inset ring-default"
@@ -208,7 +202,7 @@ export default function MobileAnnotationBar({
           suppressHydrationWarning
           title={t('annot.undo')}
           aria-disabled={!canUndo}
-          className={`${triggerCls} min-w-12 px-1 text-secondary ${!canUndo ? disabledCls : ''}`}
+          className={`${triggerCls} min-w-11 px-0.5 text-secondary ${!canUndo ? disabledCls : ''}`}
         >
           <svg data-mirror className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
@@ -222,7 +216,7 @@ export default function MobileAnnotationBar({
           suppressHydrationWarning
           title={t('annot.redo')}
           aria-disabled={!canRedo}
-          className={`${triggerCls} min-w-12 px-1 text-secondary ${!canRedo ? disabledCls : ''}`}
+          className={`${triggerCls} min-w-11 px-0.5 text-secondary max-[359px]:hidden ${!canRedo ? disabledCls : ''}`}
         >
           <svg data-mirror className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6" />
@@ -230,8 +224,22 @@ export default function MobileAnnotationBar({
           <span className={labelCls}>{t('annot.redo')}</span>
         </button>
 
+        {/* In the open, not inside a menu; Undo brings the page back. */}
+        <button
+          onClick={() => { close(); onClear(); }}
+          disabled={!canClear}
+          title={t('annot.clearPage')}
+          aria-label={t('annot.clearPage')}
+          className={`${triggerCls} min-w-11 px-0.5 text-danger ${!canClear ? disabledCls : ''}`}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </svg>
+          <span className={labelCls}>{t('annot.clear')}</span>
+        </button>
+
         {/* Back to reading: the tab bar returns and a finger moves the page again. */}
-        <button type="button" onClick={onDone} className="btn btn-primary px-4">{t('annot.done')}</button>
+        <button type="button" onClick={onDone} className="btn btn-primary px-3">{t('annot.done')}</button>
       </div>
       </div>
     </div>

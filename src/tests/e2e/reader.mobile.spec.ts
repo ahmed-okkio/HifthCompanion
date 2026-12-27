@@ -71,7 +71,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
   // Bar controls never overlap each other or spill out of the bar, and the bar is
   // opaque so page text (e.g. the Sets card) can't read through behind them.
-  for (const width of [393, 360]) {
+  for (const width of [393, 360, 320]) {
     test(`bar controls fit without overlap at ${width}px`, async ({ page }) => {
       listenForErrors(page);
       await page.setViewportSize({ width, height: 851 });
@@ -81,7 +81,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
       const m = await bar.evaluate((el) => {
         const row = el.querySelector('[data-testid="mobile-annotation-row"]')!;
         const box = row.getBoundingClientRect();
-        const btns = [...row.children].map((c) => c.getBoundingClientRect());
+        const btns = [...row.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 0);
         const overlap = btns.some((a, i) => btns.slice(i + 1).some((b) => a.right > b.left + 0.5));
         const inside = btns.every((b) => b.left >= box.left - 0.5 && b.right <= box.right + 0.5);
         return { overlap, inside, bg: getComputedStyle(el.firstElementChild!).backgroundColor };
@@ -303,7 +303,10 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
     // Tool popover opens; selecting a tool applies it and closes the popover.
     // JS-dispatch the triggers (the Next dev indicator overlaps the leftmost button in dev).
-    await page.evaluate(() => (document.querySelector('button[aria-label="Tools"]') as HTMLButtonElement)?.click());
+    const tapTools = () => page.evaluate(() => (document.querySelector('button[aria-label="Tools"]') as HTMLButtonElement)?.click());
+    await tapTools();
+    await expect(page.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'false');
+    await tapTools();
     await expect(page.getByRole('menu', { name: 'Tools' })).toBeVisible();
     await page.evaluate(() => {
       const grid = document.querySelector('[role="menu"][aria-label="Tools"]');
@@ -334,22 +337,21 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect.poll(async () => Math.max(...await edges())).toBeLessThanOrEqual(2);
 
     await page.getByRole('button', { name: 'Tools' }).click();
-    await page.getByRole('button', { name: 'Highlighter' }).click();
-    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Highlighter');
+    await page.getByRole('button', { name: 'Tools' }).click();
+    await page.getByRole('button', { name: 'Pen', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Pen');
   });
 
-  test('Move hands the finger back to the page while marking, without turning pages', async ({ page }) => {
+  test('marking opens on Move, which leaves the finger to the page without turning it', async ({ page }) => {
     listenForErrors(page);
     await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });
     const wrapperPE = () => page.evaluate(() => (document.querySelector('.canvas-container') as HTMLElement)?.style.pointerEvents);
     const move = page.getByRole('button', { name: 'Move' });
     const tools = page.getByRole('button', { name: 'Tools' });
 
+    // Marking opens on Move, holding the highlighter.
     await page.getByRole('button', { name: 'Draw on the page' }).click();
-    await tools.click();
-    await page.getByRole('button', { name: 'Highlighter' }).click();
-
-    await move.click();
+    await expect(tools).toContainText('Highlighter');
     await expect(move).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(wrapperPE).toBe('none');
     // A sideways drag is panning here, not a page swipe.
@@ -362,7 +364,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await page.waitForTimeout(500);
     expect(page.url()).toMatch(/reader\/1$/);
 
-    // Picking the tool already held puts the hand down and keeps that tool.
+    // One tap picks the held tool up; choosing it again from the list keeps it.
+    await tools.click();
     await tools.click();
     await page.getByRole('button', { name: 'Highlighter' }).click();
     await expect.poll(wrapperPE).not.toBe('none');
@@ -382,8 +385,9 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // Reading: the canvas ignores pointer events so a finger swiping the image scrolls.
     expect(await wrapperPE()).toBe('none');
 
-    // Marking: the canvas captures touch again.
+    // Marking: picking the tool up captures touch again.
     await page.getByRole('button', { name: 'Draw on the page' }).click();
+    await page.getByRole('button', { name: 'Tools' }).click();
     await expect.poll(wrapperPE).not.toBe('none');
 
     // Done hands the page back to the finger.
@@ -440,6 +444,7 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.locator('#set-picker-top')).toHaveCount(0);
 
     // Notes sit in the tool picker; their sheet slides in.
+    await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('button', { name: 'Tools' }).click();
     const notesBtn = page.getByTestId('notes-card-button');
     await expect(notesBtn).toHaveText('Comments');

@@ -266,7 +266,7 @@ export function useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet =
     interactionMode: canvasTools.interactionMode, setInteractionMode: canvasTools.setInteractionMode,
     setSelectedSetId, setActiveColor, setOpacity, setPenWidth, setEraserSize,
     handleUndo: persistence.handleUndo, handleRedo: persistence.handleRedo,
-    handleClear: persistence.handleClear, handleToolClick: canvasTools.handleToolClick,
+    handleClear: persistence.handleClear, handleToolClick: canvasTools.handleToolClick, startMarking: canvasTools.startMarking,
     updateSelectedSetInUrl,
     onHoverEnter: canvasTools.onHoverEnter, onHoverLeave: canvasTools.onHoverLeave, onHoverCancelLeave: canvasTools.onHoverCancelLeave,
     applyBackingForZoom: viewport.applyBackingForZoom,

@@ -77,7 +77,7 @@ function AnnotationCanvasInner(
     canUndo, canRedo, hasMarks, canvasReady, canvasSize, pageMaxHeightOffset, hoveredTool, hoverPos,
     interactionMode, setInteractionMode,
     setActiveColor, setOpacity, setPenWidth, setEraserSize,
-    handleUndo, handleRedo, handleClear, handleToolClick,
+    handleUndo, handleRedo, handleClear, handleToolClick, startMarking,
     updateSelectedSetInUrl, onHoverEnter, onHoverLeave, onHoverCancelLeave,
     applyBackingForZoom,
   } = useAnnotationCanvas({ pageNum, imageUrl, sets, user, lockedSet, tools, onCommit, onSaved, visibleWidth: crop?.width });
@@ -233,8 +233,8 @@ function AnnotationCanvasInner(
           onDone={() => setInteractionMode('move')}
           moving={interactionMode === 'hand'}
           onMoveToggle={() => setInteractionMode(m => (m === 'hand' ? 'draw' : 'hand'))}
-          // Picking the tool already held only puts the hand down; it must not toggle back to pen.
-          onToolClick={t => (interactionMode === 'hand' && t === activeTool ? setInteractionMode('draw') : handleToolClick(t))}
+          // Picking the tool already held only puts the hand down; it never toggles back to pen.
+          onToolClick={t => (t === activeTool ? setInteractionMode('draw') : handleToolClick(t))}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
           onRedo={handleRedo}
@@ -395,7 +395,7 @@ function AnnotationCanvasInner(
                 <ReaderWird page={pageNum} />
                 <button
                   type="button"
-                  onClick={() => setInteractionMode('draw')}
+                  onClick={startMarking}
                   title={t('annot.markPage')}
                   aria-label={t('annot.markPage')}
                   className={`btn ${wirdOpen ? 'bg-surface-main text-green-600 shadow-e1' : 'btn-primary'} btn-icon size-13! rounded-full ${interactionMode !== 'move' ? 'invisible' : ''}`}

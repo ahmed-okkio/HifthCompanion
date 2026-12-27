@@ -10,6 +10,7 @@ test('phone: a mark offers a note without opening the keyboard', async ({ page }
   await page.goto(`/reader/1?set=${setId}`);
   await expect(page.locator('[data-canvas-ready="true"]')).toBeVisible();
   await page.getByRole('button', { name: 'Draw on the page' }).click();
+  await page.getByRole('button', { name: 'Tools' }).click(); // marking opens on Move; this picks up the highlighter
   const box = (await page.locator('.upper-canvas').boundingBox())!;
   const draw = async () => {
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);

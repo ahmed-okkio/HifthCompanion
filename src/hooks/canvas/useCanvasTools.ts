@@ -106,6 +106,12 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
     setInteractionMode('draw');
   }, [setActiveTool]);
 
+  // The phone's pen button: move around first, with the highlighter ready to pick up.
+  const startMarking = useCallback(() => {
+    setActiveTool('highlighter');
+    setInteractionMode('hand');
+  }, [setActiveTool]);
+
   // Mobile move/draw gating: in 'move' mode (and below the lg breakpoint) the Fabric upper
   // canvas ignores pointer events so a finger scrolls the page instead of drawing. Desktop
   // (>= 1024px, mouse) always draws. Re-applied on mode change, canvas (re)ready, and resize.
@@ -486,6 +492,6 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
 
   return {
     hoveredTool, hoverPos, interactionMode, setInteractionMode,
-    handleToolClick, onHoverEnter, onHoverLeave, onHoverCancelLeave
+    handleToolClick, startMarking, onHoverEnter, onHoverLeave, onHoverCancelLeave
   };
 }

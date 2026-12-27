@@ -311,6 +311,27 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await student.reload();
     await expect(student.locator('.card').filter({ hasText: 'Due' })).toHaveCount(0);
 
+    // 7c) A review over two surahs takes one mark, and it completes both.
+    await teacherCtx.request.post('/api/test/tracker', { data: { seed: {
+      homework: [78, 79].map((surah) => ({ id: `hw-rev-${surah}-${membershipId}`, membership_id: membershipId, prescribed_by: TEACHER_ID,
+        group_id: `grp-${membershipId}`, type: 'review', deadline: day(4), page_start: 582, page_end: 583, surah,
+        ayah_start: null, ayah_end: null, instructions: null, created_at: now })),
+    } } });
+    await teacher.reload();
+    await teacher.getByRole('tab', { name: 'Homework' }).click();
+    const revHeader = teacher.getByRole('button', { name: /^Review/ });
+    await revHeader.click();
+    const revCard = teacher.locator('.card').filter({ has: revHeader });
+    await expect(revCard.getByRole('button', { name: 'Pass' })).toHaveCount(1);
+    await revCard.getByRole('button', { name: 'Pass' }).click();
+    await revCard.getByRole('button', { name: 'Mark reviewed' }).click();
+    await expect(revCard.getByText('Completed')).toBeVisible();
+    await revHeader.click(); // moved to Past, so it re-mounted collapsed
+    await expect(revCard.getByRole('img', { name: 'Pass' })).toHaveCount(1);
+    await teacher.reload();
+    await teacher.getByRole('tab', { name: 'Homework' }).click();
+    await expect(revHeader).toContainText('Completed');
+
     // 8) Notes are a log type: no Notes tab, no Homework-due card; a text-only
     //    "Note" entry from the Log form lands in the Log feed and survives reload.
     await expect(student.getByRole('tab', { name: 'Notes' })).toHaveCount(0);

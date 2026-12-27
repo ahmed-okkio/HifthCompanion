@@ -1294,6 +1294,14 @@ function PrescriptionCard({
   const entryName = (h: Homework) =>
     fmtNum(homeworkEntryLabel(h, locale, t('homework.juz')) ?? pageRange(t, h.page_start, h.page_end));
   const instr = group.items.find((h) => h.instructions)?.instructions;
+  // A review over several surahs is one piece of work: one ✓/✗ for all of it.
+  const oneMark = group.items[0].type !== 'memorization' && group.items.length > 1;
+  const groupLogs = oneMark ? group.items.flatMap((h) => logsByHomework.get(h.id) ?? []) : [];
+  const unmarked = group.items.filter((h) => (linkedCount.get(h.id) ?? 0) === 0);
+  // The same verdict lands on every surah's log; say it once. Logs the student wrote on stay whole.
+  const isBare = (l: ProgressLog) => !!l.reviewed_at && !l.student_status && !l.student_notes;
+  const verdicts = [...new Map(groupLogs.filter(isBare).map((l) => [`${l.teacher_status}|${l.teacher_comment}`, l])).values()];
+  const written = groupLogs.filter((l) => !isBare(l));
 
   return (
         <div className="card flex flex-col gap-2 py-3 px-4"
@@ -1349,7 +1357,7 @@ function PrescriptionCard({
                 />
               </div>
               {/* Student submissions logged against it — indented under a subhead */}
-              <div className="flex flex-col gap-1 ms-3 ps-3 border-s-2 border-subtle">
+              {!oneMark && <div className="flex flex-col gap-1 ms-3 ps-3 border-s-2 border-subtle">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted">
                   {t('homework.submissions')}
                 </span>
@@ -1359,10 +1367,31 @@ function PrescriptionCard({
                 {(linkedCount.get(h.id) ?? 0) === 0 && (
                   <TeacherMark statuses={teacherStatuses} onMark={(grade) => onMark(h, grade)} />
                 )}
-              </div>
+              </div>}
             </div>
           );
         })}
+        {oneMark && (
+          <div className="flex flex-col gap-1 border-t border-subtle pt-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+              {t('homework.submissions')}
+            </span>
+            {groupLogs.length === 0 && <span className="text-xs text-muted">{t('homework.noSubmissionsYet')}</span>}
+            {written.map((l, i) => <GradeableLog key={l.id} log={l} statuses={teacherStatuses} onGraded={onGraded} divided={i > 0} />)}
+            {verdicts.map((l) => (
+              <div key={l.id} className="flex flex-col gap-0.5">
+                <div className="text-xs text-accent">
+                  {l.teacher_status ? <GradeMark label={l.teacher_status} statuses={teacherStatuses} /> : t('grade.reviewed')}
+                  {l.teacher_comment ? ` — ${l.teacher_comment}` : ''}
+                </div>
+                <Attribution actorId={l.graded_by} />
+              </div>
+            ))}
+            {unmarked.length > 0 && (
+              <TeacherMark statuses={teacherStatuses} onMark={async (grade) => { await Promise.all(unmarked.map((h) => onMark(h, grade))); }} />
+            )}
+          </div>
+        )}
         {canPrescribe && (
           <ActionButton
             onClick={() => { if (confirm(t('homework.deleteConfirm'))) onDelete(ids); }}

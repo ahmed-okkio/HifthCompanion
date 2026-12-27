@@ -613,8 +613,8 @@ function StudentSessions({
   // (T1). `held` keeps a just-marked or just-cancelled row where it is for a
   // beat instead of dropping it straight into History.
   const sections = useMemo(
-    () => sectionSessions(rule, sessions, floatingNow(), 28, held),
-    [rule, sessions, held],
+    () => sectionSessions(rule, sessions, now ?? floatingNow(), 28, held),
+    [rule, sessions, held, now], // the ticking clock unlocks attendance on an open page
   );
   // Save the schedule; the list re-derives from `rule` (no Generate button, T1).
   async function handleSave() {

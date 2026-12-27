@@ -154,6 +154,12 @@ describe('sectionSessions', () => {
     expect(upcoming[0].scheduled_at).toBe('2026-07-13T17:00:00.000Z');
   });
 
+  it('the soonest session is markable from an hour before it starts', () => {
+    const at = (iso: string) => sectionSessions(rule, [], new Date(iso)).nextEditable;
+    expect(at('2026-07-06T16:00:00Z')).toBe(true);
+    expect(at('2026-07-06T15:59:00Z')).toBe(false);
+  });
+
   it('a rescheduled row suppresses the virtual twin at its original slot', () => {
     const now = new Date('2026-07-03T09:00:00Z'); // Fri; Monday 07-06 slot is future
     // Row moved off the 07-06 17:00 Monday to Tuesday 07-07 15:00.

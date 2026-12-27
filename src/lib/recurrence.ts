@@ -1,4 +1,5 @@
 import type { Recurrence, Session } from '@/types';
+import { isLive } from '@/lib/agenda';
 import { toZonedTime, fromZonedTime, getTimezoneOffset } from 'date-fns-tz';
 
 // ---------------------------------------------------------------------------
@@ -209,7 +210,8 @@ export function sectionSessions(
     next = pastOrNow[pastOrNow.length - 1]; // most recent at-or-before now
     nextEditable = true;
   } else if (future.length) {
-    next = future[0]; // nothing to mark yet → soonest upcoming, display-only (T4)
+    next = future[0]; // soonest upcoming (T4)
+    nextEditable = isLive(next.scheduled_at, now, false); // students arrive early
     upcoming = future.slice(1);
   }
 
@@ -233,9 +235,9 @@ export function nextSessionDate(
   rows: Session[],
   now: Date = new Date(),
 ): string | null {
-  const { next, nextEditable, upcoming } = sectionSessions(rule, rows, now);
-  // `next` is a past/now slot when editable — the future one is then upcoming[0].
-  const slot = nextEditable ? upcoming[0] : next ?? upcoming[0];
+  const { next, upcoming } = sectionSessions(rule, rows, now);
+  // `next` may be a past slot still awaiting attendance — then the future one is upcoming[0].
+  const slot = next && new Date(next.scheduled_at) > now ? next : upcoming[0];
   if (!slot) return null;
   return new Date(slot.scheduled_at).toLocaleDateString('en-CA'); // local YYYY-MM-DD
 }

@@ -29,6 +29,26 @@ const triggerCls = 'flex h-13 flex-col items-center justify-center gap-0.5 round
 const disabledCls = 'pointer-events-none [&>svg]:opacity-40';
 const labelCls = 'text-micro font-semibold leading-none';
 
+/** Pinch zoom leaves fixed elements on the unzoomed layout, off screen. Keep the bar on the
+ *  bottom edge of what is visible, at its normal size. */
+function pinToVisibleScreen(el: HTMLDivElement | null) {
+  const vv = window.visualViewport;
+  if (!el || !vv) return;
+  const place = () => {
+    // offsetTop/Left ignore the transform, so this never compounds.
+    el.style.transform = vv.scale > 1.01
+      ? `translate(${vv.offsetLeft - el.offsetLeft}px, ${vv.offsetTop + vv.height - el.offsetTop - el.offsetHeight}px) scale(${1 / vv.scale})`
+      : '';
+  };
+  place();
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  return () => {
+    vv.removeEventListener('resize', place);
+    vv.removeEventListener('scroll', place);
+  };
+}
+
 /** Phone, while marking the page: takes the tab bar's place until Done, so only one bar ever shows. */
 export default function MobileAnnotationBar({
   activeTool, activeColor, canUndo, canRedo, canClear, saving,
@@ -57,12 +77,13 @@ export default function MobileAnnotationBar({
 
   return (
     <div
+      ref={pinToVisibleScreen}
       data-testid="mobile-annotation-bar"
       data-marking
       /* iOS Safari bug: position:fixed + backdrop-filter on the SAME
          element drops the fixed behaviour on scroll — keep this fixed layer plain; any
          surface/blur lives on the inner wrapper. */
-      className="fixed inset-x-0 bottom-0 z-45 lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-45 origin-bottom-left lg:hidden"
     >
       {/* Opaque surface: translucent glass let page content (e.g. the Sets card) read through the controls. */}
       <div className="relative h-(--tab-bar-h) border-t border-subtle bg-surface-main">
@@ -79,7 +100,7 @@ export default function MobileAnnotationBar({
         <div
           aria-hidden
           onClick={close}
-          className="fixed inset-0 z-1 bg-transparent"
+          className="absolute inset-x-0 bottom-0 z-1 h-screen bg-transparent"
         />
       )}
 

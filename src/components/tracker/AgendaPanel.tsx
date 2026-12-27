@@ -12,9 +12,11 @@ import { addItem, setDone, updateBody } from '@/lib/tracker/actions';
 import { useState, type ReactNode } from 'react';
 import { useClientValue } from '@/hooks/useClientValue';
 import { useI18n } from '@/components/I18nProvider';
-import type { AgendaTask, Exam, Homework, ProgressLog, Session } from '@/types';
+import type { AgendaTask, Exam, Homework, ProgressLog, Session, StatusConfig } from '@/types';
 import { fmtDay, fmtWeekday } from '@/lib/i18n/dates';
 import { isStale, waitingOnYou } from '@/lib/agenda';
+import { homeworkTarget } from '@/lib/homework';
+import { localDate } from '@/lib/localDate';
 import { useSynced, ActionButton, SectionTitle, EmptyState, Chevron, Icon, isPending, tempId, vt, vtName } from './ui';
 
 const DAY = 24 * 60 * 60_000;
@@ -34,11 +36,11 @@ export default function AgendaPanel({
   /** Room for two columns: the plan, and what is coming beside it. */
   beside?: boolean;
   /** Props the page already loaded; the waiting-on-you block derives from these (F7). */
-  context?: { homework: Homework[]; logs: ProgressLog[]; sessions: Session[]; exams: Exam[] };
+  context?: { homework: Homework[]; logs: ProgressLog[]; sessions: Session[]; exams: Exam[]; teacherStatuses: StatusConfig[] };
   /** Switches the parent's tab — the block links into the existing surfaces (F2). */
   onNavigate?: (tab: string) => void;
 }) {
-  const { t, fmtNum } = useI18n();
+  const { t, fmtNum, locale } = useI18n();
   const [items, setItems] = useSynced(initial);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
@@ -121,6 +123,25 @@ export default function AgendaPanel({
 
       {noSessions ? scheduleLink : sessionCard}
 
+      {waiting && now && waiting.openHomework.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <SectionTitle>{t('homework.title')}</SectionTitle>
+          {waiting.openHomework.map(({ key, items: rows }) => {
+            const { deadline, type } = rows[0];
+            return (
+              <WaitingRow key={key} icon="list" onClick={onNavigate && (() => onNavigate('homework'))}>
+                <span className="block">{`${t(type === 'memorization' ? 'homework.verbMemorize' : 'homework.verbReview')} ${fmtNum(homeworkTarget(rows, locale, t('homework.juz')))}`}</span>
+                {deadline && (
+                  <span className={`block text-caption ${deadline === localDate(undefined, now) ? 'text-warning-strong font-semibold' : 'text-muted'}`}>
+                    {deadline === localDate(undefined, now) ? t('homework.dueToday') : t('homework.dueOn', { date: fmtDay(deadline, locale) })}
+                  </span>
+                )}
+              </WaitingRow>
+            );
+          })}
+        </div>
+      )}
+
       {waiting?.exam && now && examDaysAway(waiting.exam, now) > 0 && (
         <WaitingRow icon="cap" onClick={onNavigate && (() => onNavigate('homework'))}>
           {t('waiting.exam', { n: fmtNum(examDaysAway(waiting.exam, now)) })}
@@ -176,7 +197,7 @@ export default function AgendaPanel({
 }
 
 const examDaysAway = (exam: { scheduled_date: string }, now: Date) =>
-  Math.round((Date.parse(exam.scheduled_date) - Date.parse(now.toISOString().slice(0, 10))) / DAY);
+  Math.round((Date.parse(exam.scheduled_date) - Date.parse(localDate(undefined, now))) / DAY);
 
 /** "Needs attention" (F1–F4). Renders nothing when there is nothing to do (F6);
  *  an exam still ahead sits under the next session instead. */

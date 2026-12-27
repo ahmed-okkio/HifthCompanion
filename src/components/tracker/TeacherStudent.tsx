@@ -186,7 +186,7 @@ export default function TeacherStudent({
             beside={!isMobile && !hasExtras}
             hasSchedule={sessionsState.weekdays.length > 0}
             /* F7: already-loaded props, no extra fetch. */
-            context={{ homework: homeworkState.items, logs: homeworkState.logRows, sessions: sessionsState.sessions, exams: initialExams }}
+            context={{ homework: homeworkState.items, logs: homeworkState.logRows, sessions: sessionsState.sessions, exams: initialExams, teacherStatuses: circle.teacher_statuses }}
             onNavigate={setTab}
             /* E2/E3: the same StudentSessions component, rendering only its Next
                card — not a second copy of it. */

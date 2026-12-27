@@ -130,11 +130,12 @@ describe('waitingOnYou (F1-F7)', () => {
     expect(waitingOnYou(EMPTY, NOW)).toBeNull();
   });
 
-  it('F1: homework due today with no submission counts; due tomorrow does not', () => {
+  it('F1: homework due today is open, not overdue, until the day has passed', () => {
     const dueToday = hw({ deadline: TODAY });
     const dueTomorrow = hw({ deadline: date(1) });
-    const w = waitingOnYou({ ...EMPTY, homework: [dueToday, dueTomorrow] }, NOW)!;
-    expect(w.dueHomework.map((h) => h.id)).toEqual([dueToday.id]);
+    const w = waitingOnYou({ ...EMPTY, homework: [dueTomorrow, dueToday] }, NOW)!;
+    expect(w.dueHomework).toEqual([]);
+    expect(w.openHomework.map((g) => g.items[0].id)).toEqual([dueToday.id, dueTomorrow.id]);
   });
 
   it('F1: overdue homework counts, and a linked submission clears it', () => {
@@ -144,11 +145,14 @@ describe('waitingOnYou (F1-F7)', () => {
       { ...EMPTY, homework: [overdue, submitted], logs: [log({ homework_id: submitted.id, reviewed_at: days(0) })] },
       NOW,
     )!;
-    expect(w.dueHomework.map((h) => h.id)).toEqual([overdue.id]);
+    expect(w.dueHomework.map((g) => g.items[0].id)).toEqual([overdue.id]);
+    expect(w.openHomework).toEqual([]);
   });
 
-  it('F1: homework with no deadline is never listed', () => {
-    expect(waitingOnYou({ ...EMPTY, homework: [hw({ deadline: null })] }, NOW)).toBeNull();
+  it('F1: homework with no deadline is open, never overdue', () => {
+    const w = waitingOnYou({ ...EMPTY, homework: [hw({ deadline: null })] }, NOW)!;
+    expect(w.dueHomework).toEqual([]);
+    expect(w.openHomework).toHaveLength(1);
   });
 
   it('F2: only ungraded submissions are listed', () => {

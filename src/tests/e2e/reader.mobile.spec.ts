@@ -317,6 +317,27 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByRole('menu', { name: 'Colors' })).toBeVisible();
   });
 
+  test('pinch zoomed, the marking bar stays on the visible screen and picks a tool', async ({ page }) => {
+    listenForErrors(page);
+    await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await page.getByRole('button', { name: 'Draw on the page' }).dispatchEvent('click'); // CDP zoom throws off pointer hit-testing
+
+    // Bar edges measured against the visual viewport, in on-screen pixels.
+    const edges = () => page.getByTestId('mobile-annotation-bar').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const vv = window.visualViewport!;
+      return [r.left - vv.offsetLeft, r.right - vv.offsetLeft - vv.width, r.bottom - vv.offsetTop - vv.height]
+        .map((d) => Math.round(Math.abs(d * vv.scale)));
+    });
+    await expect.poll(async () => Math.max(...await edges())).toBeLessThanOrEqual(2);
+
+    await page.getByRole('button', { name: 'Tools' }).click();
+    await page.getByRole('button', { name: 'Highlighter' }).click();
+    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Highlighter');
+  });
+
   test('a finger scrolls the page until the pen button, and again after Done', async ({ page }) => {
     listenForErrors(page);
     await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });

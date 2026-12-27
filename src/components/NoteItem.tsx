@@ -79,15 +79,28 @@ export default function NoteItem({
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-2">
-              <p
-                dir="auto"
-                className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word text-small leading-relaxed text-primary"
-              >
-                {note.body}
+            <p
+              dir="auto"
+              className="whitespace-pre-wrap wrap-break-word text-small leading-relaxed text-primary"
+            >
+              {note.body}
+            </p>
+            {/* Timestamp (+ page badge in spread mode) */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {pageBadge && <span className="badge badge-muted text-micro">{pageBadge}</span>}
+              {/* Legacy notes predate author_id and simply show no author line (D6). */}
+              {note.author_id && (
+                <p className="text-meta text-muted">
+                  {t(note.author_id === currentUserId ? 'notes.authorYou' : 'notes.authorOther')}
+                </p>
+              )}
+              <p className="text-meta text-muted">
+                {fmtNum(new Date(note.created_at).toLocaleDateString(undefined, {
+                  month: 'short', day: 'numeric', year: 'numeric',
+                }))}
               </p>
               {!readOnly && (
-                <div className="flex gap-1 items-start shrink-0">
+                <div className="ms-auto flex gap-1">
                   {/* Link/unlink — always visible so a note's linked state is legible at a glance. */}
                   <button
                     onClick={e => { e.stopPropagation(); onLink?.(note); }}
@@ -118,21 +131,6 @@ export default function NoteItem({
                   </div>
                 </div>
               )}
-            </div>
-            {/* Timestamp (+ page badge in spread mode) */}
-            <div className="mt-2 flex items-center gap-2">
-              {pageBadge && <span className="badge badge-muted text-micro">{pageBadge}</span>}
-              {/* Legacy notes predate author_id and simply show no author line (D6). */}
-              {note.author_id && (
-                <p className="text-meta text-muted">
-                  {t(note.author_id === currentUserId ? 'notes.authorYou' : 'notes.authorOther')}
-                </p>
-              )}
-              <p className="text-meta text-muted">
-                {fmtNum(new Date(note.created_at).toLocaleDateString(undefined, {
-                  month: 'short', day: 'numeric', year: 'numeric',
-                }))}
-              </p>
             </div>
           </>
         )}

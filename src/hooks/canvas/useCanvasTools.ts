@@ -95,10 +95,10 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
   }, [selectedSetId]);
 
   // Mobile only: 'move' lets a finger scroll the page (canvas ignores touch); 'draw' captures
-  // touch to annotate. Default 'move' so users don't draw by accident when scrolling. 'hand' is
-  // marking with the finger handed back to the browser, to pan and pinch a zoomed page. Desktop
+  // touch to annotate (two fingers still pan and pinch). Default 'move' so users don't draw by
+  // accident when scrolling. Desktop
   // (mouse) always draws regardless of this — the gating effect below is width-scoped.
-  const [interactionMode, setInteractionMode] = useState<'move' | 'draw' | 'hand'>('move');
+  const [interactionMode, setInteractionMode] = useState<'move' | 'draw'>('move');
 
   const handleToolClick = useCallback((t: Tool) => {
     setActiveTool(prev => prev === t ? 'pen' : t);
@@ -106,10 +106,10 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
     setInteractionMode('draw');
   }, [setActiveTool]);
 
-  // The phone's pen button: move around first, with the highlighter ready to pick up.
+  // The phone's pen button: highlighting is the common job there.
   const startMarking = useCallback(() => {
     setActiveTool('highlighter');
-    setInteractionMode('hand');
+    setInteractionMode('draw');
   }, [setActiveTool]);
 
   // Mobile move/draw gating: in 'move' mode (and below the lg breakpoint) the Fabric upper
@@ -134,12 +134,50 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
       for (const el of [wrapper, upper, lower]) {
         if (!el) continue;
         el.style.pointerEvents = allowDraw ? '' : 'none';
-        el.style.touchAction = allowDraw ? (el === upper ? 'none' : '') : 'pan-y';
+        // Safari lacks 'pinch-zoom'; there the touchmove guard below stops one-finger scrolling.
+        const drawAction = !isMobile ? 'none' : CSS.supports('touch-action', 'pinch-zoom') ? 'pinch-zoom' : 'manipulation';
+        el.style.touchAction = allowDraw ? (el === upper ? drawAction : '') : 'pan-y';
       }
     };
     apply();
     window.addEventListener('resize', apply);
     return () => window.removeEventListener('resize', apply);
+  }, [interactionMode, canvasReady, fabricRef]);
+
+  // Phone marking: one finger marks, two move and zoom the page. Fabric cancels every touch,
+  // so keep two-finger ones for the browser and drop whatever the first finger had started.
+  useEffect(() => {
+    const canvas = fabricRef.current as unknown as (fabric.Canvas & {
+      wrapperEl?: HTMLElement; allowTouchScrolling: boolean; mainTouchId: number | null; _isCurrentlyDrawing: boolean; contextTop: CanvasRenderingContext2D;
+    }) | null;
+    const wrapper = canvas?.wrapperEl;
+    if (!canvas || !wrapper || interactionMode !== 'draw' || window.innerWidth >= 1024) return;
+    const wasScrolling = canvas.allowTouchScrolling;
+    canvas.allowTouchScrolling = true; // our touchmove guard decides instead
+
+    const onStart = (e: TouchEvent) => {
+      const onCanvas = wrapper.contains(e.target as Node);
+      if (onCanvas) e.preventDefault = () => {};
+      if (e.touches.length < 2) {
+        // A gesture the browser takes over can end in touchcancel, which Fabric never hears.
+        if (onCanvas) canvas.mainTouchId = null;
+        return;
+      }
+      if (onCanvas) e.stopPropagation(); // a second finger never starts a stroke
+      if (canvas._isCurrentlyDrawing) {
+        canvas._isCurrentlyDrawing = false;
+        canvas.clearContext(canvas.contextTop);
+      }
+      canvas.fire('gesture:cancel');
+    };
+    const onMove = (e: TouchEvent) => { if (e.touches.length === 1 && e.cancelable) e.preventDefault(); };
+    document.addEventListener('touchstart', onStart, { capture: true, passive: true });
+    wrapper.addEventListener('touchmove', onMove, { passive: false });
+    return () => {
+      canvas.allowTouchScrolling = wasScrolling;
+      document.removeEventListener('touchstart', onStart, { capture: true });
+      wrapper.removeEventListener('touchmove', onMove);
+    };
   }, [interactionMode, canvasReady, fabricRef]);
 
   const onHoverEnter = useCallback((t: Tool, pos: { top: number; left: number }) => {
@@ -200,6 +238,7 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
     const prevCursor = upper?.style.cursor ?? '';
     if (upper) upper.style.cursor = 'none';
 
+    let erased: fabric.Object[] = [];
     const eraseAt = (p: { x: number; y: number }) => {
       let removed = false;
       for (const o of canvas.getObjects().slice()) {
@@ -207,14 +246,14 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
         const cx = Math.max(b.left, Math.min(p.x, b.left + b.width));
         const cy = Math.max(b.top, Math.min(p.y, b.top + b.height));
         const dx = p.x - cx, dy = p.y - cy;
-        if (dx * dx + dy * dy <= r * r) { canvas.remove(o); removed = true; }
+        if (dx * dx + dy * dy <= r * r) { canvas.remove(o); erased.push(o); removed = true; }
       }
       if (removed) canvas.renderAll();
       return removed;
     };
 
     let down = false, didErase = false;
-    const onDown = (opt: fabric.IEvent) => { down = true; if (eraseAt(canvas.getPointer(opt.e))) didErase = true; };
+    const onDown = (opt: fabric.IEvent) => { down = true; erased = []; if (eraseAt(canvas.getPointer(opt.e))) didErase = true; };
     const onMove = (opt: fabric.IEvent) => {
       const p = canvas.getPointer(opt.e);
       if (!isTouch(opt.e)) cursorEl.style.display = 'block';
@@ -224,12 +263,21 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
     };
     const onUp = () => { down = false; if (didErase) { didErase = false; commit(true); void saveNow(); } };
     const onOut = () => { cursorEl.style.display = 'none'; };
+    const onCancel = () => {
+      down = false;
+      if (!didErase) return;
+      didErase = false;
+      canvas.add(...erased);
+      commit(true); void saveNow();
+    };
 
+    canvas.on('gesture:cancel', onCancel);
     canvas.on('mouse:down', onDown);
     canvas.on('mouse:move', onMove);
     canvas.on('mouse:up', onUp);
     canvas.on('mouse:out', onOut);
     return () => {
+      canvas.off('gesture:cancel', onCancel);
       canvas.off('mouse:down', onDown);
       canvas.off('mouse:move', onMove);
       canvas.off('mouse:up', onUp);
@@ -480,10 +528,18 @@ export function useCanvasTools({ fabricRef, tools, user, selectedSetId, pageNum,
       }
     };
 
+    const handleCancel = () => {
+      if (!isDrawing) return;
+      isDrawing = false;
+      if (shape) { canvas.remove(shape); shape = null; commit(true); }
+    };
+
+    canvas.on('gesture:cancel', handleCancel);
     canvas.on('mouse:down', handleMouseDown);
     canvas.on('mouse:move', handleMouseMove);
     canvas.on('mouse:up', handleMouseUp);
     return () => {
+      canvas.off('gesture:cancel', handleCancel);
       canvas.off('mouse:down', handleMouseDown);
       canvas.off('mouse:move', handleMouseMove);
       canvas.off('mouse:up', handleMouseUp);

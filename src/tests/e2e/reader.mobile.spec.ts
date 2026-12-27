@@ -71,19 +71,25 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
 
   // Bar controls never overlap each other or spill out of the bar, and the bar is
   // opaque so page text (e.g. the Sets card) can't read through behind them.
-  for (const width of [393, 360, 320]) {
-    test(`bar controls fit without overlap at ${width}px`, async ({ page }) => {
+  for (const [width, locale] of [[393, 'en'], [360, 'en'], [320, 'en'], [360, 'ar']] as const) {
+    test(`bar controls fit without overlap at ${width}px ${locale}`, async ({ page, context }) => {
       listenForErrors(page);
       await page.setViewportSize({ width, height: 851 });
-      await page.getByRole('button', { name: 'Draw on the page' }).click();
+      if (locale === 'ar') {
+        await context.addCookies([{ name: 'locale', value: 'ar', domain: 'localhost', path: '/' }]);
+        await page.reload({ waitUntil: 'networkidle' });
+      }
+      await page.locator('.page-arrows button.rounded-full').click();
       const bar = page.getByTestId('mobile-annotation-bar');
       await expect(bar).toBeVisible({ timeout: 10000 });
       const m = await bar.evaluate((el) => {
         const row = el.querySelector('[data-testid="mobile-annotation-row"]')!;
         const box = row.getBoundingClientRect();
-        const btns = [...row.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 0);
+        const btns = [...row.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width > 0).sort((a, b) => a.left - b.left); // RTL runs the other way
         const overlap = btns.some((a, i) => btns.slice(i + 1).some((b) => a.right > b.left + 0.5));
-        const inside = btns.every((b) => b.left >= box.left - 0.5 && b.right <= box.right + 0.5);
+        const inside = btns.every((b) => b.left >= box.left - 0.5 && b.right <= box.right + 0.5)
+          // A label wider than its button spills into the neighbour without moving any box.
+          && [...row.children].every((c) => c.scrollWidth <= c.clientWidth + 1);
         return { overlap, inside, bg: getComputedStyle(el.firstElementChild!).backgroundColor };
       });
       expect(m.overlap).toBe(false);
@@ -301,19 +307,19 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     });
     expect(rowFits, 'toolbar row must not overflow horizontally').toBe(true);
 
-    // Tool popover opens; selecting a tool applies it and closes the popover.
+    // The common tools are one tap; the rest sit under More, which shows the one held.
     // JS-dispatch the triggers (the Next dev indicator overlaps the leftmost button in dev).
-    const tapTools = () => page.evaluate(() => (document.querySelector('button[aria-label="Tools"]') as HTMLButtonElement)?.click());
-    await tapTools();
-    await expect(page.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'false');
-    await tapTools();
+    const tap = (label: string) => page.evaluate((l) => (document.querySelector(`[data-testid="mobile-annotation-bar"] button[aria-label="${l}"]`) as HTMLButtonElement)?.click(), label);
+    const tool = () => page.evaluate(() => (window as unknown as { __annotationTool?: string }).__annotationTool);
+    await expect.poll(tool).toBe('highlighter');
+    await tap('Eraser');
+    await expect.poll(tool).toBe('eraser');
+    await tap('More');
     await expect(page.getByRole('menu', { name: 'Tools' })).toBeVisible();
-    await page.evaluate(() => {
-      const grid = document.querySelector('[role="menu"][aria-label="Tools"]');
-      (grid?.querySelector('button[aria-label="Highlighter"]') as HTMLButtonElement)?.click();
-    });
+    await tap('Underline');
     await expect(page.getByRole('menu', { name: 'Tools' })).toBeHidden();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __annotationTool?: string }).__annotationTool)).toBe('highlighter');
+    await expect.poll(tool).toBe('underline');
+    await expect(page.getByRole('button', { name: 'More', exact: true })).toContainText('Underline');
 
     // Color popover opens and shows the preset swatches.
     await page.evaluate(() => (document.querySelector('button[aria-label="Color"]') as HTMLButtonElement)?.click());
@@ -336,41 +342,43 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     });
     await expect.poll(async () => Math.max(...await edges())).toBeLessThanOrEqual(2);
 
-    await page.getByRole('button', { name: 'Tools' }).click();
-    await page.getByRole('button', { name: 'Tools' }).click();
-    await page.getByRole('button', { name: 'Pen', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Tools' })).toContainText('Pen');
+    const pen = page.getByRole('button', { name: 'Pen', exact: true });
+    await pen.click();
+    await expect(pen).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('marking opens on Move, which leaves the finger to the page without turning it', async ({ page }) => {
+  test('while marking, one finger draws and two zoom the page without leaving a stroke', async ({ page }) => {
     listenForErrors(page);
     await page.waitForSelector('[data-canvas-ready="true"]', { timeout: 15000 });
-    const wrapperPE = () => page.evaluate(() => (document.querySelector('.canvas-container') as HTMLElement)?.style.pointerEvents);
-    const move = page.getByRole('button', { name: 'Move' });
-    const tools = page.getByRole('button', { name: 'Tools' });
-
-    // Marking opens on Move, holding the highlighter.
+    const setId = await seedSet(page.request, 'E2E Two Finger');
+    await page.goto(`/reader/1?set=${setId}`);
+    await expect(page.locator('[data-canvas-ready="true"]').first()).toBeVisible();
+    const strokes = () => page.evaluate(() => (window as unknown as { fabricCanvas: { getObjects(): unknown[] } }).fabricCanvas.getObjects().length);
     await page.getByRole('button', { name: 'Draw on the page' }).click();
-    await expect(tools).toContainText('Highlighter');
-    await expect(move).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(wrapperPE).toBe('none');
-    // A sideways drag is panning here, not a page swipe.
-    const box = (await page.locator('[data-canvas-ready="true"]').first().boundingBox())!;
+    const box = (await page.locator('.upper-canvas').boundingBox())!;
     const cdp = await page.context().newCDPSession(page);
-    const y = box.y + 100;
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 40, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + 240, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.waitForTimeout(500);
-    expect(page.url()).toMatch(/reader\/1$/);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x, y: box.y + 100, id })) });
+    const before = await strokes();
 
-    // One tap picks the held tool up; choosing it again from the list keeps it.
-    await tools.click();
-    await tools.click();
-    await page.getByRole('button', { name: 'Highlighter' }).click();
-    await expect.poll(wrapperPE).not.toBe('none');
-    await expect(move).toHaveAttribute('aria-pressed', 'false');
-    await expect(tools).toContainText('Highlighter');
+    // Two fingers spreading apart, the first landing a moment before the second.
+    const mid = box.x + box.width / 2;
+    await touch('touchStart', mid - 30);
+    await touch('touchStart', mid - 30, mid + 30);
+    for (let d = 40; d <= 140; d += 20) await touch('touchMove', mid - d, mid + d);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => window.visualViewport!.scale)).toBeGreaterThan(1.5);
+    expect(await strokes()).toBe(before);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+
+    // One finger still draws, and doesn't scroll or turn the page.
+    await touch('touchStart', box.x + 40);
+    for (let x = 60; x <= 240; x += 20) await touch('touchMove', box.x + x);
+    await touch('touchEnd');
+    await expect.poll(strokes).toBe(before + 1);
+    expect(page.url()).toContain(`/reader/1?set=${setId}`);
+    await page.getByRole('button', { name: 'Clear page' }).click();
+    await expect.poll(strokes).toBe(0);
   });
 
   test('a finger scrolls the page until the pen button, and again after Done', async ({ page }) => {
@@ -385,9 +393,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     // Reading: the canvas ignores pointer events so a finger swiping the image scrolls.
     expect(await wrapperPE()).toBe('none');
 
-    // Marking: picking the tool up captures touch again.
+    // Marking: the canvas captures touch again.
     await page.getByRole('button', { name: 'Draw on the page' }).click();
-    await page.getByRole('button', { name: 'Tools' }).click();
     await expect.poll(wrapperPE).not.toBe('none');
 
     // Done hands the page back to the finger.
@@ -443,9 +450,8 @@ test.describe('Mobile reader layout (Pixel 5)', () => {
     await expect(page.getByTestId('sets-card-button')).toHaveCount(0);
     await expect(page.locator('#set-picker-top')).toHaveCount(0);
 
-    // Notes sit in the tool picker; their sheet slides in.
-    await page.getByRole('button', { name: 'Tools' }).click();
-    await page.getByRole('button', { name: 'Tools' }).click();
+    // Notes sit under More; their sheet slides in.
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     const notesBtn = page.getByTestId('notes-card-button');
     await expect(notesBtn).toHaveText('Comments');
     await expect(page.getByTestId('notes-card-sheet')).not.toBeInViewport();

@@ -231,10 +231,8 @@ function AnnotationCanvasInner(
           canClear={hasMarks}
           saving={saving}
           onDone={() => setInteractionMode('move')}
-          moving={interactionMode === 'hand'}
-          onMoveToggle={() => setInteractionMode(m => (m === 'hand' ? 'draw' : 'hand'))}
-          // Picking the tool already held only puts the hand down; it never toggles back to pen.
-          onToolClick={t => (t === activeTool ? setInteractionMode('draw') : handleToolClick(t))}
+          // Tapping the held tool keeps it; it never toggles back to pen.
+          onToolClick={t => { if (t !== activeTool) handleToolClick(t); }}
           onColorChange={setActiveColor}
           onUndo={handleUndo}
           onRedo={handleRedo}

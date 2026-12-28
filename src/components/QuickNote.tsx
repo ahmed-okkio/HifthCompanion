@@ -5,6 +5,7 @@ import type { fabric } from 'fabric';
 import { useI18n } from '@/components/I18nProvider';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { ICON_PATHS } from '@/components/PanelCard';
+import { Icon } from '@/components/tracker/ui';
 import type { NoteAdd } from '@/components/NotesPanel';
 
 interface Props {
@@ -197,6 +198,16 @@ export default function QuickNote({ fabricRef, setId, pageNum, canvasReady }: Pr
         <svg className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden>
           <path d="M12 19V5M5 12l7-7 7 7" />
         </svg>
+      </button>
+      <button
+        type="button"
+        aria-label={t('common.close')}
+        // As above: a blur here would save what was meant to be dropped.
+        onPointerDown={e => e.preventDefault()}
+        onClick={close}
+        className="flex size-8 shrink-0 items-center justify-center rounded-full text-secondary hover:text-primary"
+      >
+        <Icon name="x" size={16} />
       </button>
       {draft.failed && <p role="alert" className="absolute inset-x-0 top-full mt-1 rounded-md bg-surface-main px-3 py-1 text-caption text-danger shadow-e2">{t('notes.saveFailed')}</p>}
     </form>,

@@ -135,6 +135,12 @@ test.describe('Quick note on a new mark', () => {
     const input = page.getByTestId('quick-note').locator('input');
 
     await stroke(0.2);
+    await page.keyboard.type('discard me');
+    await page.getByTestId('quick-note').getByRole('button', { name: 'Close' }).click();
+    await expect(input).toBeHidden();
+    await expect(page.locator('[data-note-badge]')).toHaveCount(0);
+
+    await stroke(0.28);
     await expect(input).toBeFocused();
     await stroke(0.35); // no text: the first mark gets no note
     await expect(input).toBeFocused();

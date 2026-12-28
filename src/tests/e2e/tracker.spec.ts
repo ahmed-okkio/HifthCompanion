@@ -445,6 +445,38 @@ test.describe('Progression Tracker (Two-actor)', () => {
     await expect(page.getByTestId('review-queue')).toHaveCount(0); // stored, not only hidden
   });
 
+  test('homework marked needs work moves to the next session', async ({ page, context }) => {
+    page.on('console', (msg) => { if (msg.type() === 'error' && !`${msg.text()} ${msg.location().url}`.includes('fonts.gstatic.com')) throw new Error(`[Browser Error] ${msg.text()}`); });
+    const teacher = await asNewUser(context);
+    const n = teacher.slice(0, 8);
+    const now = new Date().toISOString();
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const member = (id: string, user_id: string, role: string) => ({ id, circle_id: `${n}h`, user_id, role, status: 'active', joined_at: now,
+      schedule: role === 'student' ? { weekdays: [0, 1, 2, 3, 4, 5, 6], time: '12:00', timezone: 'UTC' } : null });
+    const res = await page.request.post('/api/test/tracker', { data: { seed: {
+      profiles: [{ id: `${n}-s`, first_name: 'Amal', last_name: 'Test' }],
+      circle: [{ id: `${n}h`, name: 'Redo', teacher_id: teacher, invite_code: `${n}h`, student_statuses: [], teacher_statuses: [{ label: 'Good', polarity: 'positive' }, { label: 'Redo', polarity: 'negative' }], created_at: now }],
+      membership: [member(`${n}-t`, teacher, 'teacher'), member(`${n}-m`, `${n}-s`, 'student')],
+      homework: [{ id: `${n}-hw`, membership_id: `${n}-m`, group_id: null, type: 'memorization', surah: 114, ayah_start: null, ayah_end: null, page_start: 604, page_end: 604, deadline: day(-3), instructions: null, prescribed_by: teacher, created_at: now }],
+    } } });
+    expect(res.ok()).toBe(true);
+
+    await page.goto(`/tracker/${n}h/student/${n}-m`);
+    await page.getByRole('tab', { name: /Homework/ }).click();
+    const deadline = page.locator('input[type="date"]');
+    await page.getByText('An-Naas').click();
+    await expect(deadline).toHaveValue(day(-3));
+    const saved = page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['next-action']);
+    await page.getByRole('button', { name: 'Needs work' }).click();
+    await page.getByRole('button', { name: 'Mark reviewed' }).click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await page.getByRole('tab', { name: /Homework/ }).click();
+    await page.getByText('An-Naas').click();
+    await expect(deadline).not.toHaveValue(day(-3));
+    expect(await deadline.inputValue() >= day(0)).toBe(true);
+  });
+
   test('many circles and long names: the page opens at its top and student rows stay on screen', async ({ page, context }) => {
     page.on('console', (msg) => { if (msg.type() === 'error') throw new Error(`[Browser Error] ${msg.text()}`); });
     const teacher = await asNewUser(context);

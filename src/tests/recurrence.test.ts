@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { recurringSlots, missingSlots, sectionSessions, nextSessionDate, shiftRule } from '../lib/recurrence';
+import { recurringSlots, missingSlots, sectionSessions, nextSessionDate, redoDueDate, shiftRule } from '../lib/recurrence';
+import { pushDeadlines } from '../lib/homework';
 import type { Recurrence, Session } from '../types';
 
 // Fixed Monday for determinism: 2026-06-29 is a Monday (UTC).
@@ -234,5 +235,23 @@ describe('shiftRule', () => {
     const utc = shiftRule(london, 'UTC', WINTER);
     expect(shiftRule(utc, 'Europe/London', SUMMER).time).toBe('18:00');
     expect(shiftRule(utc, 'Asia/Riyadh', SUMMER).time).toBe(shiftRule(utc, 'Asia/Riyadh', WINTER).time);
+  });
+});
+
+describe('redoDueDate', () => {
+  const rule = { weekdays: [1], time: '17:00', timezone: 'UTC' };
+  it('skips the session being graded in, early or late', () => {
+    expect(redoDueDate(rule, [], new Date('2026-07-06T16:30:00Z'), 'UTC')).toBe('2026-07-13');
+    expect(redoDueDate(rule, [], new Date('2026-07-06T17:30:00Z'), 'UTC')).toBe('2026-07-13');
+    expect(redoDueDate(rule, [], new Date('2026-07-04T09:00:00Z'), 'UTC')).toBe('2026-07-06');
+  });
+});
+
+describe('pushDeadlines', () => {
+  const hw = (id: string, group_id: string | null, deadline: string | null) => ({ id, group_id, deadline });
+  it('moves the failed group forward only', () => {
+    const items = [hw('a', 'g', '2026-07-06'), hw('b', 'g', '2026-07-06'), hw('c', null, '2026-07-06'), hw('d', null, null), hw('e', null, '2026-08-01')];
+    expect(pushDeadlines(items, ['a', 'd', 'e'], '2026-07-13').map((h) => h.deadline))
+      .toEqual(['2026-07-13', '2026-07-13', '2026-07-06', null, '2026-08-01']);
   });
 });

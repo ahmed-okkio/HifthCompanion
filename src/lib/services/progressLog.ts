@@ -6,6 +6,8 @@ import { createClientAction } from '@/lib/supabase/server';
 import { notifyProgressLogged, notifyLogGraded } from '@/lib/email/notify';
 import type { LogType, Polarity, ProgressLog, StatusConfig } from '@/types';
 import { logToMemorizedRanges } from '@/lib/analytics';
+import { pushRedoDeadlines } from '@/lib/services/redo';
+import { getMyProfile } from '@/lib/services/profile';
 
 export type NewProgressLog = {
   membership_id: string;
@@ -80,6 +82,7 @@ export async function logAndReview(inputs: (NewProgressLog & {
       /* non-fatal — the grade already landed */
     }
   }
+  if (data![0]?.teacher_status) await redo(supabase, data!, data![0].teacher_status);
   return data!;
 }
 
@@ -111,10 +114,11 @@ export async function gradeLog(
   grade: { teacher_status?: string | null; teacher_comment?: string | null },
 ): Promise<void> {
   const supabase = await createClientAction();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('progress_log')
     .update({ ...grade, reviewed_at: new Date().toISOString() })
-    .in('id', ids);
+    .in('id', ids)
+    .select('membership_id, homework_id');
   if (error) throw error;
 
   // Approving a memorization submission (positive-polarity status) folds the
@@ -128,6 +132,20 @@ export async function gradeLog(
         /* non-fatal — the grade already landed */
       }
     }
+    await redo(supabase, data ?? [], grade.teacher_status);
+  }
+}
+
+/** Best-effort, like the hifth credit: the grade has landed either way. */
+async function redo(
+  supabase: Awaited<ReturnType<typeof createClientAction>>,
+  logs: Parameters<typeof pushRedoDeadlines>[1],
+  status: string,
+): Promise<void> {
+  try {
+    await pushRedoDeadlines(supabase, logs, status, async () => (await getMyProfile())?.timezone);
+  } catch (e) {
+    console.error('[redo] deadline not moved', e);
   }
 }
 

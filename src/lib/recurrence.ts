@@ -1,5 +1,6 @@
 import type { Recurrence, Session } from '@/types';
-import { isLive } from '@/lib/agenda';
+import { isLive, LIVE_WINDOW_MINUTES } from '@/lib/agenda';
+import { localDate } from '@/lib/localDate';
 import { toZonedTime, fromZonedTime, getTimezoneOffset } from 'date-fns-tz';
 
 // ---------------------------------------------------------------------------
@@ -234,10 +235,17 @@ export function nextSessionDate(
   rule: Recurrence | null,
   rows: Session[],
   now: Date = new Date(),
+  timeZone?: string | null,
 ): string | null {
   const { next, upcoming } = sectionSessions(rule, rows, now);
   // `next` may be a past slot still awaiting attendance — then the future one is upcoming[0].
   const slot = next && new Date(next.scheduled_at) > now ? next : upcoming[0];
   if (!slot) return null;
-  return new Date(slot.scheduled_at).toLocaleDateString('en-CA'); // local YYYY-MM-DD
+  return localDate(timeZone, new Date(slot.scheduled_at));
+}
+
+/** When redone work is due: the next session, not counting the one being graded in (it may
+ *  be up to an hour early). */
+export function redoDueDate(rule: Recurrence | null, rows: Session[], now: Date = new Date(), timeZone?: string | null): string | null {
+  return nextSessionDate(rule, rows, new Date(now.getTime() + LIVE_WINDOW_MINUTES * 60_000), timeZone);
 }

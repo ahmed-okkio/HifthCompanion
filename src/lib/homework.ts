@@ -37,6 +37,19 @@ export function doneLogCount(
 }
 
 /**
+ * Moves the deadline of each failed prescription (its whole group) out to `to`. Never pulls
+ * one earlier, and undated work stays undated. Untouched rows keep their identity.
+ */
+export function pushDeadlines<T extends Pick<Homework, 'id' | 'group_id' | 'deadline'>>(
+  items: T[],
+  failedIds: string[],
+  to: string | null,
+): T[] {
+  const failed = new Set(items.filter((h) => failedIds.includes(h.id)).map((h) => h.group_id ?? h.id));
+  return items.map((h) => (to && h.deadline && h.deadline < to && failed.has(h.group_id ?? h.id) ? { ...h, deadline: to } : h));
+}
+
+/**
  * Best-effort page bounds for a whole surah (H6). Surah S spans from its first
  * page to the page before the next surah's first page; the last surah ends 604.
  * Kept only for reader-linking / back-compat — grading is by surah/ayah, not page.

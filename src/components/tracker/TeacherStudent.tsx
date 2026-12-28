@@ -15,12 +15,12 @@ import type {
 } from '@/types';
 import { DEFAULT_SESSION_MINUTES, SESSION_LENGTHS } from '@/types';
 import { displayName } from '@/lib/displayName';
-import { sectionSessions, floatingNow, nextSessionDate, shiftRule, type SessionSlot } from '@/lib/recurrence';
+import { sectionSessions, floatingNow, nextSessionDate, redoDueDate, shiftRule, type SessionSlot } from '@/lib/recurrence';
 import { SubAssignForm, CoveredBy, AttributionProvider, Attribution } from './subs';
 import type { NoteWithAuthor } from '@/lib/services/membershipNotes';
 import NotesThread from './NotesThread';
 import {
-  homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, mergeLogs, type HomeworkStatus,
+  homeworkStatus, doneLogCount, aggregateStatus, groupHomework, homeworkEntryLabel, homeworkTarget, mergeLogs, type HomeworkStatus, pushDeadlines,
 } from '@/lib/homework';
 import { AYAH_COUNTS, TOTAL_JUZ, TOTAL_PAGES, TOTAL_SURAHS, getSurahName, getSurahForPage, spreadUrl } from '@/lib/quran';
 import { useSynced,
@@ -124,7 +124,8 @@ export default function TeacherStudent({
   // 0014 I1: shared by both StudentSessions mounts — see useSessionsState.
   const sessionsState = useSessionsState(initialSessions, member.schedule);
   // Homework/logs live here too, so the KPI + Agenda counts move with them.
-  const homeworkState = useHomeworkState(initialHomework, logs, circle.teacher_statuses);
+  const homeworkState = useHomeworkState(initialHomework, logs, circle.teacher_statuses,
+    redoDueDate(sessionsState.rule, sessionsState.sessions));
   // Annotations live in the desktop profile column; below lg they become a tab.
   const isMobile = useIsMobile();
   const hasExtras = !isMobile && (!!wirdSummary || markedPages.length > 0);
@@ -1036,11 +1037,19 @@ export type Entry =
  * panel, so prescribing/grading/submitting also updates the KPIs and the Agenda
  * tab live — no page refresh, and no reset when a tab switch unmounts the panel.
  */
-export function useHomeworkState(initialHomework: Homework[], initialLogs: ProgressLog[], teacherStatuses: StatusConfig[]) {
+export function useHomeworkState(initialHomework: Homework[], initialLogs: ProgressLog[], teacherStatuses: StatusConfig[], redoDue: string | null = null) {
   const [items, setItems] = useSynced(initialHomework);
   const [logRows, setLogRows] = useSynced(initialLogs);
-  const onGraded = (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) =>
+  // The server moves a failed prescription to the next session (pushRedoDeadlines); mirror it.
+  const pushRedo = (homeworkIds: string[], status: string | null) => {
+    if (teacherStatuses.find((s) => s.label === status)?.polarity !== 'negative') return;
+    setItems((p) => pushDeadlines(p, homeworkIds, redoDue));
+  };
+  const onGraded = (id: string, grade: { teacher_status: string | null; teacher_comment: string | null }) => {
+    const homeworkId = logRows.find((l) => l.id === id)?.homework_id;
+    if (homeworkId) pushRedo([homeworkId], grade.teacher_status);
     setLogRows((p) => p.map((l) => (l.id === id ? { ...l, ...grade, reviewed_at: new Date().toISOString() } : l)));
+  };
   // Linked-log count per prescription drives derived status (D10/B4); failed grades don't count.
   const linkedCount = useMemo(() => {
     const byHw = new Map<string, ProgressLog[]>();
@@ -1051,7 +1060,7 @@ export function useHomeworkState(initialHomework: Homework[], initialLogs: Progr
     () => items.filter((h) => homeworkStatus(h, linkedCount.get(h.id) ?? 0, today()) === 'open').length,
     [items, linkedCount],
   );
-  return { items, setItems, logRows, setLogRows, onGraded, linkedCount, openCount };
+  return { items, setItems, logRows, setLogRows, onGraded, pushRedo, linkedCount, openCount };
 }
 
 export type HomeworkState = ReturnType<typeof useHomeworkState>;
@@ -1071,7 +1080,7 @@ export function HomeworkPanel({
   canPrescribe?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { items, setItems, logRows, setLogRows, onGraded, linkedCount } = state;
+  const { items, setItems, logRows, setLogRows, onGraded, pushRedo, linkedCount } = state;
 
   // Logs linked to a prescription (nested under its card) vs open self-submissions.
   const logsByHomework = useMemo(() => {
@@ -1156,12 +1165,13 @@ export function HomeworkPanel({
     }));
     const tmp = drafts.map((d) => ({ ...d, ...grade, id: `pending-${d.homework_id}-${now}`, reviewed_at: now, created_at: now, updated_at: now }));
     const ids = new Set(tmp.map((l) => l.id));
-    vt(() => setLogRows((p) => [...tmp, ...p]));
+    const before = items;
+    vt(() => { setLogRows((p) => [...tmp, ...p]); pushRedo(rows.map((h) => h.id), grade.teacher_status); });
     try {
       const saved = await logAndReview(drafts.map((d) => ({ ...d, ...grade })));
       setLogRows((p) => [...saved, ...p.filter((l) => !ids.has(l.id))]);
     } catch (e) {
-      vt(() => setLogRows((p) => p.filter((l) => !ids.has(l.id))));
+      vt(() => { setLogRows((p) => p.filter((l) => !ids.has(l.id))); setItems(before); });
       throw e;
     }
   }
